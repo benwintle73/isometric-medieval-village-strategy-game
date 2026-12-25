@@ -800,7 +800,7 @@ func title(can_continue: bool) -> void:
 	_big_btn(v, "The Bell Before Winter", func(): main.start_new())
 	_big_btn(v, "Controls", func(): controls(func(): main.go_title()))
 	_big_btn(v, "Settings", func(): settings(func(): main.go_title()))
-	_big_btn(v, "Quit", func(): main.quit())
+	if not OS.has_feature("web"): _big_btn(v, "Quit", func(): main.quit())
 
 func _rule() -> Control:
 	var c := ColorRect.new()
@@ -865,6 +865,7 @@ func settings(back: Callable) -> void:
 		h.add_child(s)
 		v.add_child(h)
 	for r in [["Full screen", "fullscreen"], ["Scroll when the pointer touches the edge", "edge"], ["Slow to normal pace when danger appears", "slow"], ["Show hints", "hints"]]:
+		if r[1] == "fullscreen" and OS.has_feature("web"): continue
 		var c := CheckButton.new()
 		c.text = r[0]
 		c.focus_mode = Control.FOCUS_NONE

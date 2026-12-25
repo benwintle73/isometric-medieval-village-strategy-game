@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wattle & Woe</title>
+<meta name="claude:search" content="A playable isometric medieval village strategy game. You look after six named villagers through one growing season, sow and reap barley, and choose between restoring an old warning bell and training guards before winter. Drawn like an inked storybook. Village sim, colony builder, real-time strategy.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="WATTLE">
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+body{background:#ede0c2;color:#34261f;overflow:hidden;touch-action:none;font:18px/1.5 Georgia,'Times New Roman',serif}
+#canvas{display:block}#canvas:focus{outline:none}
+#status{position:absolute;inset:0;background:#ede0c2;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}
+#status img{width:148px;height:148px}
+h1{margin:0;font-size:46px;line-height:1.05;font-weight:400;font-variant:small-caps}
+#status p{margin:0;max-width:34em}
+progress{width:min(300px,80vw);height:12px;accent-color:#a4501f}
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" aria-label="Wattle and Woe, the game"></canvas>
+<div id="status">
+<img src="index.icon.png" alt="">
+<h1>Wattle &amp; Woe</h1>
+<p id="note" role="status">Waking the village</p>
+<progress id="bar" max="1"></progress>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+const note = document.getElementById('note'), bar = document.getElementById('bar');
+const fail = (t) => { note.textContent = t; bar.remove(); };
+const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+if (missing.length) fail('This browser cannot run the game. Missing: ' + missing.join(', '));
+else new Engine($GODOT_CONFIG).startGame({
+	onProgress: (now, total) => {
+		note.textContent = 'Waking the village: ' + (now / 1048576).toFixed(0) + (total ? ' of ' + (total / 1048576).toFixed(0) : '') + ' MB';
+		if (total) bar.value = now / total;
+	},
+}).then(() => document.getElementById('status').remove(), (e) => fail('The game could not start: ' + (e.message || e)));
+}
+</script>
+</body>
+</html>

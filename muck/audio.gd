@@ -36,12 +36,13 @@ func fetch(small: bool) -> void:
 	if not OS.has_feature("web"):
 		for n in [f, "voices_full.bin"]: if words.is_empty() and FileAccess.file_exists("res://voices/" + n): _hear(FileAccess.get_file_as_bytes("res://voices/" + n))
 		return
-	var url = JavaScriptBridge.eval("new URL('%s?v=%d', location.href).href" % [f, VOICES], true)
-	for go in 3:
-		var h := HTTPRequest.new(); add_child(h); h.request(str(url)); var r: Array = await h.request_completed; h.queue_free()
-		if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200: _hear(r[3]); return
-		await get_tree().create_timer(3.0 * (go + 1)).timeout
-const VOICES := 2        # add one when the recordings change, so nobody keeps the old ones
+	# the browser fetches it, not HTTPRequest: that one unpacks a file the browser has already unpacked, and fails
+	JavaScriptBridge.eval("""window.muckVoices=null;(async()=>{for(let i=1;i<5;i++){try{const r=await fetch('%s?v=%d');if(r.ok){window.muckVoices=await r.arrayBuffer();return}}catch(e){}await new Promise(f=>setTimeout(f,3000*i))}console.error('The voices did not arrive')})()""" % [f, VOICES], true)
+	while words.is_empty():
+		await get_tree().create_timer(0.5).timeout
+		if JavaScriptBridge.eval("!!window.muckVoices", true):
+			_hear(JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices)); JavaScriptBridge.eval("window.muckVoices=null", true); return
+const VOICES := 3        # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())

@@ -598,7 +598,8 @@ func _pair(a: U, b: U) -> bool:
 	for u in units: if u.kind == "folk" and u.home == h.id and u.mate < 0 and u.age >= D.ADULT: u.home = -1
 	a.home = h.id; b.home = h.id
 	ev("hearts", {"at": b.pos, "id": b.id})
-	if not a.name in D.DAUGHTERS and not b.name in D.DAUGHTERS: say(b, "love")
+	if not a.name in D.DAUGHTERS and not b.name in D.DAUGHTERS:
+		say(b, "love"); ev("nookie", {"b": h.id, "at": h.mid(), "dad": a.id, "mum": b.id})
 	note("%s and %s have set up home together." % [a.name, b.name], "good", h.mid())
 	return true
 

@@ -99,6 +99,7 @@ func _title_cam() -> void:
 	view.shift = Vector2(0, -0.02) if hud.tall or not hud.phone else Vector2(-0.26, 0); view.want_zoom = 40.0 if hud.tall else 30.0; view.zoom = view.want_zoom
 
 func start(n: int, s: Sim = null) -> void:
+	frisky.clear(); busy = 0.0
 	reset_ui(); screen = "play"; ended = false
 	if s: sim = s
 	else: sim = Sim.new(); sim.new_game(n); 
@@ -146,7 +147,7 @@ func _process(dt: float) -> void:
 			if _has_save(): DirAccess.remove_absolute(SAVE)
 			hud.ending()
 	view.refresh(dt, gs)
-	if screen == "play": hud.refresh(dt); _noises(dt)
+	if screen == "play": hud.refresh(dt); _noises(dt); _nookie(dt)
 	audio.mood(dt, view.night_k(), sim.season() == 3)
 
 func _keys(dt: float) -> void:
@@ -184,11 +185,22 @@ func noise(k: String, u: U) -> void:
 	if k in ["fart", "cowfart"]:
 		view.burst(Vector3(u.pos.x - u.face.x * 0.3, 0.55, u.pos.y - u.face.y * 0.3), Color(0.46, 0.52, 0.20), 7, 0.5, 1.6, "dust", 0.0)
 		if k == "fart" and not kid and u.inside < 0 and randf() < 0.6: get_tree().create_timer(0.9).timeout.connect(func(): if screen == "play" and u.alive: sim.say(u, "pardon"))
-func _hey(e: Dictionary, loud: float) -> void:
-	var u := sim.unit(e.dad if randf() < 0.5 else e.mum) if sim and screen == "play" else null
+## one hut at a time, so each is heard: the bed starts, one of them calls out, then the other answers
+var frisky: Array = []
+var busy := 0.0
+func _nookie(dt: float) -> void:
+	busy -= dt
+	if busy > 0 or frisky.is_empty(): return
+	var e: Dictionary = frisky.pop_front(); busy = 8.0
+	var loud := clampf(1.25 - e.at.distance_to(view.focus) / 24.0, 0.6, 1.0)      # loud enough to hear wherever you are looking
+	view.event({"e": "rock", "b": e.b}); audio.play("bed", loud, 0.05)
+	for k in 2: get_tree().create_timer(1.2 + 3.0 * k).timeout.connect(_hey.bind(e, loud, k))
+func _hey(e: Dictionary, loud: float, k: int) -> void:
+	var u := sim.unit(e.dad if k == 0 else e.mum) if sim and screen == "play" else null
 	if u == null: return
-	var tx: String = D.TALK.nookie[0] if randf() < 0.4 else D.TALK.nookie.pick_random()
-	audio.voice(u.id, u.girl, false, tx, loud, true); hud.over.rise(Vector3(e.at.x, 2.4, e.at.y), tx, Color(1, 0.62, 0.55)); audio.play("bed", loud, 0.05, 0.5)
+	var tx: String = D.TALK.nookie[0] if k == 0 else D.TALK.nookie.slice(1).pick_random()
+	audio.voice(4 if k == 0 else u.id, u.girl, false, tx, loud, true); audio.play("bed", loud, 0.05, 0.5)      # 4: the man who says it clearest
+	hud.over.rise(Vector3(e.at.x, 2.4 + 0.5 * k, e.at.y), tx, Color(1, 0.62, 0.55), 5.0)
 func _event(e: Dictionary) -> void:
 	view.event(e)
 	if screen != "play": return
@@ -210,10 +222,7 @@ func _event(e: Dictionary) -> void:
 		"hearts": audio.play("love"); audio.play("kiss")
 		"born": audio.play("baby", 0.5); audio.play("cry", 0.85 * maxf(0.35, near.call(e.at)), 0.08, 2.0)
 		"nookie":
-			var loud: float = near.call(e.at)
-			if loud > 0.1 and Time.get_ticks_msec() / 1000.0 - last_noise.get("bed", -99.0) > 4.0:
-				last_noise["bed"] = Time.get_ticks_msec() / 1000.0; audio.play("bed", loud, 0.05)
-				get_tree().create_timer(1.5).timeout.connect(_hey.bind(e, loud))
+			if frisky.size() < 3 and not frisky.any(func(f): return f.b == e.b): frisky.append(e)
 		"trained": audio.play("magic", 0.8)
 		"moo", "fenced": audio.play("moo", 0.7, 0.12, 0.6)
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)

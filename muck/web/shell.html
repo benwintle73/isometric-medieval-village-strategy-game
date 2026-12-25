@@ -30,6 +30,7 @@ $GODOT_HEAD_INCLUDE
 <script src="$GODOT_URL"></script>
 <script>
 {
+if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: sound even with the side switch on silent
 const note = document.getElementById('note'), bar = document.getElementById('bar');
 const fail = (t) => { note.textContent = t; bar.remove(); };
 const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });

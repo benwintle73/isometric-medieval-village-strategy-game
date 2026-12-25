@@ -631,13 +631,13 @@ class Over extends Control:
 	var floats: Array = []
 	var frame := Rect2()
 	func _init() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func say(id: int, s: String, long := 0.0) -> void: says[id] = [s, maxf(2.8, long + 0.5)]
-	func rise(p: Vector3, s: String, c := Color(1, 0.90, 0.45)) -> void:
+	func say(id: int, s: String, long := 0.0) -> void: says[id] = [s, maxf(3.0 + s.length() * 0.09, long + 2.0)]      # time to read it, and then some
+	func rise(p: Vector3, s: String, c := Color(1, 0.90, 0.45), life := 1.8) -> void:
 		for f in floats: if f[0].distance_to(p) < 0.8 and f[2] > 1.1: p.y += 0.45
-		floats.append([p, s, 1.5, c])
+		floats.append([p, s, life, c, 1.5 / life])
 	func _process(d: float) -> void:
 		for k in says.keys(): says[k][1] -= d; if says[k][1] <= 0: says.erase(k)
-		for f in floats.duplicate(): f[2] -= d; f[0].y += d * 0.7; if f[2] <= 0: floats.erase(f)
+		for f in floats.duplicate(): f[2] -= d; f[0].y += d * 0.7 * f[4]; if f[2] <= 0: floats.erase(f)
 	func _draw() -> void:
 		var v: View = hud.main.view; var s := hud.sim; if s == null or v.sim != s: return
 		var fo := hud.head_font; var taken: Array = []
@@ -666,6 +666,6 @@ class Over extends Control:
 				taken.append(r); draw_style_box(Hud.round_(Color(0.10, 0.08, 0.065, 0.90 * a), 12), r); if foot == r.end.y: draw_colored_polygon(PackedVector2Array([Vector2(p.x - 6, r.end.y - 0.5), Vector2(p.x + 6, r.end.y - 0.5), Vector2(p.x, r.end.y + 8)]), Color(0.10, 0.08, 0.065, 0.90 * a))
 				draw_string(hud.bold_font, r.position + Vector2(10, 19), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Hud.INK, a))
 		for f in floats:
-			var p := v.on_screen(f[0]); var w := fo.get_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x; var a := clampf(f[2] * 2.0, 0, 1)
-			draw_string_outline(fo, p - Vector2(w * 0.5, 0), f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.06, 0.04, 0.03, a)); draw_string(fo, p - Vector2(w * 0.5, 0), f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(f[3], a))
+			var p := v.on_screen(f[0]); var sz := 24 if f[4] < 0.5 else 18; var w := fo.get_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var a := clampf(f[2] * 2.0, 0, 1)
+			draw_string_outline(fo, p - Vector2(w * 0.5, 0), f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 5, Color(0.06, 0.04, 0.03, a)); draw_string(fo, p - Vector2(w * 0.5, 0), f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(f[3], a))
 		if frame.size != Vector2.ZERO: draw_rect(frame.abs(), Color(1, 1, 1, 0.15)); draw_rect(frame.abs(), Color(1, 1, 1, 0.9), false, 2)

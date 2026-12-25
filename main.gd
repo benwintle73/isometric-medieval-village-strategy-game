@@ -29,6 +29,14 @@ var moved_cam := false
 var opts := {"fullscreen": true, "edge": false, "slow": true, "hints": true}
 var refresh_t := 0.0
 var sfx_t := 0.0
+# fingers
+var touch := false
+var phone := false
+var fingers := {}
+var press_t := 0
+var ghost_p := Vector2.ZERO
+var ghost_note := ""
+var ghost_bad := true
 
 func _ready() -> void:
 	load_settings()
@@ -63,6 +71,8 @@ func _ready() -> void:
 	if OS.has_environment("WW_FAST"):   # software-rendered test runs
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 		RenderingServer.directional_shadow_atlas_set_size(1024, true)
+	get_window().size_changed.connect(_fit)
+	_fit()
 	apply_settings()
 	get_tree().auto_accept_quit = false
 	go_title()
@@ -73,6 +83,26 @@ func _notification(what: int) -> void:
 func quit() -> void:
 	if playing and sim and sim.result == "": save_game(true)
 	get_tree().quit()
+
+## Small screens get bigger paper and a different arrangement of it.
+func _fit() -> void:
+	var css := Vector2(get_window().size)
+	if OS.has_feature("web"): css /= maxf(DisplayServer.screen_get_scale(), 1.0)
+	var small: bool = OS.has_environment("WW_PHONE") or (OS.has_feature("web") or OS.has_feature("mobile")) and minf(css.x, css.y) < 600
+	var land := css.x > css.y
+	if small:
+		touch = touch or DisplayServer.is_touchscreen_available() or OS.has_environment("WW_PHONE")
+		get_window().content_scale_size = Vector2i(int(400.0 * css.x / css.y), 400) if land else Vector2i(400, int(400.0 * css.y / css.x))
+	else: get_window().content_scale_size = Vector2i(1440, 810)
+	if small and not phone:   # a phone's screen is far finer than the drawing needs
+		get_viewport().scaling_3d_scale = 0.75
+		RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	world.zoom_max = 46.0 if small and not land else 34.0
+	if small != phone or (small and land != hud.land):
+		phone = small
+		hud.relayout.call_deferred(small, land)
+
+func _start_zoom() -> float: return 26.0 if phone and not hud.land else 17.0
 
 # ------------------------------------------------------------------ flow
 
@@ -86,7 +116,7 @@ func go_title() -> void:
 		sim.events.clear()
 		world.bind(sim)
 	world.focus_goal = Vector3(15, 0, 25)
-	world.zoom_goal = 19
+	world.zoom_goal = 19.0 if not phone else 30.0
 	speed = 1
 	hud.show_game(false)
 	hud.clear_toasts()
@@ -117,7 +147,7 @@ func _reset_view() -> void:
 	hud.roster_sig = ""; hud.goals_sig = ""; hud.alert_sig = ""; hud.panel_sig = ""
 	world.hide_ghost()
 	world.focus_goal = Vector3(14.6, 0, 25.4)
-	world.zoom_goal = 17
+	world.zoom_goal = _start_zoom()
 
 func resume() -> void:
 	modal_open = false
@@ -244,6 +274,17 @@ func begin_place(type: String) -> void:
 	aim = ""
 	placing = "" if placing == type else type
 	if placing == "": world.hide_ghost()
+	elif touch: ghost_p = world.ground_at(overlay.size * Vector2(0.5, 0.42))
+
+func cancel_aim() -> void:
+	placing = ""
+	aim = ""
+	world.hide_ghost()
+
+func confirm_place() -> void:
+	if placing != "" and act(sim.cmd_place(placing, _ghost_tile())):
+		audio.play("place")
+		cancel_aim()
 
 func press_order(kind: String) -> void:
 	if selection.is_empty(): return
@@ -286,15 +327,73 @@ func _give(c: Dictionary) -> void:
 			return
 	if act(sim.cmd_order(selection, c.order)):
 		sim.flags["ordered"] = true
-		var m := overlay.get_global_mouse_position()
+		var m := press_at if touch else overlay.get_global_mouse_position()
 		overlay.float_text(world.ground_at(m), c.label, Style.INK)
 	if not Input.is_key_pressed(KEY_SHIFT): aim = ""
 
 # ------------------------------------------------------------------ input
 
+## Two fingers move and zoom the page. One finger arrives below as an emulated mouse.
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		touch = true
+		if e.pressed: fingers[e.index] = e.position
+		else: fingers.erase(e.index)
+		if fingers.size() > 1: pressing = false; panning = false
+	elif e is InputEventScreenDrag and fingers.has(e.index):
+		if fingers.size() == 2 and playing and not modal_open:
+			var o: Vector2 = fingers.values()[0] if fingers.keys()[1] == e.index else fingers.values()[1]
+			var was: Vector2 = fingers[e.index]
+			_zoom(clampf(was.distance_to(o) / maxf(e.position.distance_to(o), 20.0), 0.8, 1.25), (e.position + o) * 0.5)
+			_pan_pixels((was - e.position) * 0.5)
+		fingers[e.index] = e.position
+
+func _touch_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		if not pressing: return
+		if panning or e.position.distance_to(press_at) > 12:
+			_pan_pixels(-e.relative if panning else press_at - e.position)
+			panning = true
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			press_at = e.position
+			press_t = Time.get_ticks_msec()
+			pressing = fingers.size() < 2
+			panning = false
+			return
+		if pressing and not panning: _tap(e.position)
+		pressing = false
+		panning = false
+
+func _tap(at: Vector2) -> void:
+	if placing != "":
+		ghost_p = world.ground_at(at)
+		return
+	if aim != "":
+		var c := _targeted(world.ground_at(at), at)
+		if c.has("err"): act(c.err.replace("Click", "Tap") + ".")
+		else: _give(c)
+		return
+	var v := world.pick_villager(at, 1.5 if selection.is_empty() else 1.0)
+	if v >= 0 and not (selection.size() == 1 and selection[0] == v):   # tapping where they already stand means the ground
+		select([v], false, Time.get_ticks_msec() - press_t > 420)
+		return
+	if not selection.is_empty():
+		var c := _context(at)
+		if not c.is_empty() and c.get("order", {}).get("kind", "move") != "move":
+			_give(c)
+			return
+	selection = []
+	sel_building = world.pick_building(at)
+	if sel_building >= 0: audio.play("click", 0.7)
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo: _key(e)
 	if modal_open or not playing: return
+	if e is InputEventMouse and e.device == InputEvent.DEVICE_ID_EMULATION:
+		_touch_input(e)
+		return
+	if e is InputEventMouseMotion and e.relative != Vector2.ZERO and not phone: touch = false   # a real mouse took over
 	if e is InputEventMouseButton:
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP: if e.pressed: _zoom(0.88)
@@ -399,11 +498,11 @@ func _key(e: InputEventKey) -> void:
 			for k in l.size(): if selection.size() and l[k].id == selection[0]: i = k
 			if l.size(): select([l[(i + 1) % l.size()].id], true)
 
-func _zoom(k: float) -> void:
-	var m := overlay.get_global_mouse_position()
+func _zoom(k: float, at := Vector2(-1, -1)) -> void:
+	var m := at if at.x >= 0 else overlay.get_global_mouse_position()
 	var before := world.ground_at(m)
 	var old := world.zoom_goal
-	world.zoom_goal = clampf(world.zoom_goal * k, 8.5, 34.0)
+	world.zoom_goal = clampf(world.zoom_goal * k, 8.5, world.zoom_max)
 	var f := 1.0 - world.zoom_goal / old
 	world.focus_goal += Vector3(before.x - world.focus_goal.x, 0, before.y - world.focus_goal.z) * f
 	moved_cam = true
@@ -435,7 +534,7 @@ func _pan_keys(dt: float) -> void:
 
 func _ghost_tile() -> Vector2i:
 	var d: Dictionary = D.BUILDINGS[placing]
-	var p := world.ground_at(overlay.get_global_mouse_position())
+	var p := ghost_p if touch else world.ground_at(overlay.get_global_mouse_position())
 	return Vector2i((p - Vector2(d.w, d.h) * 0.5).round())
 
 func _hover() -> void:
@@ -444,6 +543,16 @@ func _hover() -> void:
 	hover_villager = -1
 	hover_building = -1
 	if modal_open or not playing or overlay.dragging: return
+	if touch:
+		if placing != "":
+			var t := _ghost_tile()
+			var why := sim.can_place(placing, t)
+			if why == "" and sim.coin < D.BUILDINGS[placing].coin: why = "Not enough coin"
+			world.show_ghost(placing, t, why == "")
+			ghost_bad = why != ""
+			ghost_note = why if ghost_bad else _place_note(placing, t)
+			if not phone: overlay.hover_label = ghost_note
+		return
 	var on_ui := get_viewport().gui_get_hovered_control() != null
 	if on_ui and placing == "":
 		return
@@ -492,6 +601,8 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	if sim == null: return
 	if not modal_open: _pan_keys(dt)
+	var free: Rect2 = hud.clear_view()
+	world.off_goal = free.get_center() / hud.size - Vector2(0.5, 0.5) if hud.size.y > 0 else Vector2.ZERO
 	if not playing: world.focus_goal = Vector3(15 + sin(world.clock * 0.05) * 3, 0, 25 + cos(world.clock * 0.04) * 2)
 	if speed > 0 and (not modal_open or not playing):
 		acc += dt * speed
@@ -514,6 +625,7 @@ func _process(dt: float) -> void:
 		refresh_t = 0.12
 		hud.refresh(sim)
 		_hints(0.12)
+		if phone: hud.tidy()
 
 func _events() -> void:
 	var evs := sim.events
@@ -602,7 +714,7 @@ func _hint_list() -> Array:
 	var bridge := s.first("bridge", false)
 	var poor := s.hardship().filter(func(h): return h.why == "poor")
 	# id, when to show, text, when it has been learned
-	return [
+	var list := [
 		["raid", not s.raid.is_empty() and s.raid.warned and not s.raid.out, "The bell buys you time. Folk go in at dusk, but anyone under an order stays out and carries on. Select the people you can risk and right-click the field.", s.raid.is_empty() or s.raid.get("over", false)],
 		["sight", s.creatures.any(func(c): return c.state != "flee") and s.raid.get("seen", false), "Press H to call everyone in, or right-click a creature to send people at it. Untrained folk fight badly. Indoors, they cannot be touched.", s.creatures.is_empty()],
 		["poor", not poor.is_empty(), "A household has run out of coin. Lower the price of a meal at the top of the page. The purse fills more slowly, but people eat.", poor.is_empty()],
@@ -620,6 +732,15 @@ func _hint_list() -> Array:
 		["price", s.day() >= 2 and s.coin < 10, "The purse is nearly empty. Raising the price of a meal fills it, and squeezes the poorest house first. Click the market to see who has what.", s.coin >= 14 or s.flags.has("price_hint")],
 		["wood", s.season() == 2 and s.stored("timber") < s.hearths_needed() * 4, "Winter fires burn %d timber a night. Four nights is %d. You have %d." % [s.hearths_needed(), s.hearths_needed() * 4, s.stored("timber")], s.stored("timber") >= s.hearths_needed() * 4 or s.season() == 3],
 	]
+	if touch:
+		var say := {"select": "Tap someone to meet them. Hold to add another. Drag to look around, pinch to zoom.",
+			"order": "Now tap a field, tree or site. %s will see to it." % (sel.name if sel and selection.size() == 1 else "They"),
+			"clear": "%s will do that first, then go back to routine. The red pennant marks an order; Clear ends it early." % (ordered.name if ordered else ""),
+			"camera": "Drag to look around. Pinch to zoom.",
+			"field": "One field will not see everyone through winter. Press Build and mark out another. Dark river soil yields more, and lies nearer the marsh.",
+			"pause": "|| stops the clock. You can still look, order and build."}
+		for h in list: if say.has(h[0]): h[2] = say[h[0]]
+	return list
 
 func dismiss_hint() -> void:
 	if hint_id != "": sim.flags["h_" + hint_id] = true
@@ -640,7 +761,7 @@ func _hints(dt: float) -> void:
 					hud.show_hint("")
 				elif h[3] or hint_age > 40: dismiss_hint()
 				else:
-					if hud.hint_text.text != h[2]: hud.show_hint(h[2])
+					if hud.hint_text.text != hud.words(h[2]) or not hud.hint_card.visible: hud.show_hint(h[2])
 					return
 		return
 	if hint_age < 1.0: return

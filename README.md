@@ -27,6 +27,8 @@ A mission is about 27 minutes at normal speed, less if you hurry the quiet days.
 | Tab, F | Next person, find the selected person |
 | F5, F9, Esc | Save, load, menu |
 
+On a phone: tap someone, then tap what they should do. Hold a person to add them, drag to look around, pinch to zoom. Upright or sideways.
+
 ## Two ways to win
 
 - **The bell.** Scout the far bank, mend the crossing, hang the bell. It warns you hours ahead and calls people in. You lose working evenings.
@@ -41,6 +43,7 @@ Open the folder in Godot 4.8 and press F5, or `godot --path .`
     tools/verify.sh                       rules: missed harvest, hunger, guards, orders, saves, nine years of village life
     tools/sweep.sh "bell guard" "1 2 3"   whole missions by each strategy, without a window
     tools/ui.sh                           real mouse and keyboard events in the real window
+    tools/phone.sh                        finger events in the phone layout, upright and sideways
     tools/mission.sh                      both routes from first page to last, in the window
     godot --headless --export-release Windows|macOS|Linux|Web
 

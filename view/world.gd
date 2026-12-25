@@ -24,6 +24,9 @@ var focus := Vector3(16, 0, 24)
 var focus_goal := Vector3(16, 0, 24)
 var zoom := 17.0
 var zoom_goal := 17.0
+var zoom_max := 34.0
+var off_goal := Vector2.ZERO    # where on the screen the focus should sit, as a share of it
+var off := Vector2.ZERO
 var clock := 0.0
 var snow := 0.0
 var bare := 0.0
@@ -594,13 +597,17 @@ func _sync_sky(dt: float) -> void:
 func _sync_camera(dt: float) -> void:
 	focus_goal.x = clampf(focus_goal.x, 2, 46)
 	focus_goal.z = clampf(focus_goal.z, 2, 46)
-	zoom_goal = clampf(zoom_goal, 8.5, 34.0)
+	zoom_goal = clampf(zoom_goal, 8.5, zoom_max)
 	var k := 1.0 - exp(-dt * 11.0)
 	focus = focus.lerp(focus_goal, k) if dt > 0 else focus_goal
 	zoom = lerpf(zoom, zoom_goal, k) if dt > 0 else zoom_goal
 	shake = maxf(0.0, shake - dt * 2.5)
 	rig.position = focus + Vector3(sin(clock * 53.0), 0, cos(clock * 47.0)) * shake * 0.12
 	cam.size = zoom
+	off = off.lerp(off_goal, k) if dt > 0 else off_goal
+	var sz := get_viewport().get_visible_rect().size
+	cam.h_offset = -off.x * zoom * sz.x / sz.y
+	cam.v_offset = off.y * zoom
 
 # ------------------------------------------------------------------ picking
 
@@ -614,9 +621,9 @@ func ground_at(screen: Vector2) -> Vector2:
 func screen_of(p: Vector3) -> Vector2:
 	return cam.unproject_position(p)
 
-func pick_villager(screen: Vector2) -> int:
+func pick_villager(screen: Vector2, reach := 1.0) -> int:
 	var best := -1
-	var bd := maxf(20.0, 560.0 / zoom)
+	var bd := maxf(20.0, 560.0 / zoom) * reach
 	for id in actors:
 		var a: Actor = actors[id]
 		if not a.visible: continue

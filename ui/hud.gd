@@ -30,6 +30,19 @@ var shelter_btn: Button
 var game_ui: Array = []
 var banner: Label
 var banner_t := 0.0
+# phones get their own arrangement of the same paper
+var phone := false
+var land := false
+var shy: Array = []            # pieces that only appear when wanted
+var goals_card: Style.Paper
+var goals_scroll: ScrollContainer
+var foot: VBoxContainer
+var sheet: Style.Paper         # the build menu
+var action: Style.Paper        # "tap where..." and "build here"
+var action_text: Label
+var action_ok: Button
+var more := false
+var reopen := Callable()
 
 class Calendar extends Control:
 	var main
@@ -49,7 +62,7 @@ class Calendar extends Control:
 		var h := 15.0
 		for i in 4:
 			draw_rect(Rect2(w * i / 4.0, y, w / 4.0, h), cols[i])
-			draw_string(Style.head, Vector2(w * i / 4.0 + 5, y - 5), Defs.SEASONS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Style.INK if s.season() == i else Color(Style.FADED, 0.7))
+			draw_string(Style.head, Vector2(w * i / 4.0 + 5, y - 5), Defs.SEASONS[i] if w > 260 else Defs.SEASONS[i].left(3), HORIZONTAL_ALIGNMENT_LEFT, -1, 13 if w < 200 else 16 if w < 400 else 17, Style.INK if s.season() == i else Color(Style.FADED, 0.7))
 		for i in 17: draw_line(Vector2(w * i / 16.0, y + (0.0 if i % 4 == 0 else 8.0)), Vector2(w * i / 16.0, y + h), Style.INK, 2.0 if i % 4 == 0 else 1.0)
 		draw_rect(Rect2(0, y, w, h), Style.INK, false, 2.0)
 		# the frost, and the final night
@@ -68,6 +81,7 @@ class Calendar extends Control:
 		draw_colored_polygon(PackedVector2Array([Vector2(x, y + h - 2), Vector2(x - 7, y + h + 10), Vector2(x + 7, y + h + 10)]), Style.RED)
 		draw_line(Vector2(x, y), Vector2(x, y + h), Style.RED, 2.0)
 		# sun and moon
+		if w < 200: return
 		var f := s.frac()
 		var o := Vector2(w - 16, 9)
 		draw_circle(o, 9, Color(0.98, 0.80, 0.30) if f < 0.62 else Color(0.36, 0.42, 0.62), true, -1, true)
@@ -79,9 +93,46 @@ func _ready() -> void:
 	theme = Style.build()
 	pics = Portraits.new()
 	add_child(pics)
-	_build_top()
-	_build_sides()
-	_build_bottom()
+	_build()
+
+func _build() -> void:
+	shy = []
+	if phone: _build_phone()
+	else:
+		_build_top()
+		_build_sides()
+		_build_bottom()
+	shy.append_array([panel, hint_card])
+
+## Lay everything out afresh, after a turn of the phone or a resized window.
+func relayout(p: bool, l: bool) -> void:
+	phone = p; land = l
+	var on: bool = main.playing
+	var had := modal != null
+	close_modal()
+	toasts.clear(); game_ui.clear(); speed_btns.clear(); build_btns.clear(); roster_cards.clear(); res = {}; live = {}
+	for c in get_children():
+		if c != pics:
+			remove_child(c)
+			c.queue_free()
+	goals_sig = ""; alert_sig = ""; roster_sig = ""; panel_sig = ""
+	_build()
+	cal.main = main
+	show_game(on)
+	if on: refresh(main.sim)
+	if had and reopen.is_valid(): reopen.call()
+
+func content_w(w: float) -> float: return minf(w, (get_viewport_rect().size.x if not land else 470.0) - 56.0) if phone else w
+
+## Words for fingers instead of mice.
+func words(t: String) -> String:
+	if not main.touch: return t
+	for q in [["Press H to call", "Press Everyone in to call"], [" The label by the pointer", " The hint"], ["right-clicking", "tapping"], ["Right-click", "Tap"], ["right-click", "tap"], ["Click", "Tap"], ["click", "tap"]]: t = t.replace(q[0], q[1])
+	return t
+
+func _big(b: Button, h := 42) -> Button:
+	if phone: b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, h)
+	return b
 
 func _pin(c: Control, l: float, t: float, r: float, b: float, ol: float, ot: float, or_: float, ob: float, gh := Control.GROW_DIRECTION_END, gv := Control.GROW_DIRECTION_END) -> void:
 	c.anchor_left = l; c.anchor_top = t; c.anchor_right = r; c.anchor_bottom = b
@@ -123,9 +174,46 @@ func _stat(key: String, ic: Control, tip: String, w := 112) -> Control:
 	var a := Style.label("", 20, Style.INK, Style.bold)
 	var b := Style.label("", 14, Style.FADED)
 	v.add_child(a); v.add_child(b)
+	if phone and land: b.visible = false; a.clip_text = false
 	h.add_child(v)
 	res[key] = [a, b]
 	return h
+
+func _price_ctl() -> Control:
+	# the price of a meal, always to hand
+	var pr := HBoxContainer.new()
+	pr.add_theme_constant_override("separation", 4)
+	pr.tooltip_text = "What a household pays for one meal. Dearer meals fill the purse for guards and buildings, and empty the poorest households first."
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", -3)
+	pv.alignment = BoxContainer.ALIGNMENT_CENTER
+	if not phone: pv.add_child(Style.label("Price of a meal", 14, Style.FADED))
+	else: pr.add_child(Style.label("Meal", 16, Style.FADED))
+	var row := HBoxContainer.new()
+	var mi := Style.button("–", "Cheaper", 15); var pl := Style.button("+", "Dearer", 15)
+	for q in [mi, pl]:
+		q.custom_minimum_size = Vector2(40, 40) if phone else Vector2(28, 24)
+		for st in ["normal", "hover", "pressed"]: q.add_theme_stylebox_override(st, Style.box(Style.PAPER2 if st == "normal" else Color(0.99, 0.93, 0.74), Style.INK, 2, 4, 3))
+	price_lbl = Style.label("2 coin", 18, Style.INK, Style.bold)
+	price_lbl.custom_minimum_size.x = 52
+	price_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mi.pressed.connect(func(): main.set_price(-1)); pl.pressed.connect(func(): main.set_price(1))
+	row.add_child(mi); row.add_child(price_lbl); row.add_child(pl)
+	pv.add_child(row)
+	pr.add_child(pv)
+	return pr
+
+func _speed_ctl() -> Control:
+	var sb := HBoxContainer.new()
+	sb.add_theme_constant_override("separation", 3)
+	for i in 4:
+		var b := Style.button(["||", ">", ">>", ">>>"][i], ["Pause. You can still give orders. [Space]", "Normal pace [1]", "Double pace [2]", "Quadruple pace [3]"][i], 16)
+		b.custom_minimum_size = Vector2(40, 42) if phone else Vector2(42, 34)
+		b.toggle_mode = true
+		b.pressed.connect(func(): main.set_speed([0, 1, 2, 4][i]))
+		speed_btns.append(b)
+		sb.add_child(b)
+	return sb
 
 func _build_top() -> void:
 	var bar := Style.Paper.new(16)
@@ -139,42 +227,13 @@ func _build_top() -> void:
 	h.add_child(_stat("food", _icon(pics.thing("goods_grain"), 40), "Meals in the stores, on the market shelf and in people's arms, and how long they will last.", 128))
 	h.add_child(_stat("wood", _icon(pics.thing("goods_timber"), 40), "Timber in the stores. In winter every occupied hearth burns one a night.", 118))
 	h.add_child(_stat("coin", CoinIcon.new(30), "The village purse. Meals bought at market fill it. Wages at dusk empty it: 2 coin a worker, 4 a guard.", 92))
-	# the price of a meal, always to hand
-	var pr := HBoxContainer.new()
-	pr.add_theme_constant_override("separation", 4)
-	pr.tooltip_text = "What a household pays for one meal. Dearer meals fill the purse for guards and buildings, and empty the poorest households first."
-	var pv := VBoxContainer.new()
-	pv.add_theme_constant_override("separation", -3)
-	pv.alignment = BoxContainer.ALIGNMENT_CENTER
-	pv.add_child(Style.label("Price of a meal", 14, Style.FADED))
-	var row := HBoxContainer.new()
-	var mi := Style.button("–", "Cheaper", 15); var pl := Style.button("+", "Dearer", 15)
-	for q in [mi, pl]:
-		q.custom_minimum_size = Vector2(28, 24)
-		for st in ["normal", "hover", "pressed"]: q.add_theme_stylebox_override(st, Style.box(Style.PAPER2 if st == "normal" else Color(0.99, 0.93, 0.74), Style.INK, 2, 4, 3))
-	price_lbl = Style.label("2 coin", 18, Style.INK, Style.bold)
-	price_lbl.custom_minimum_size.x = 52
-	price_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mi.pressed.connect(func(): main.set_price(-1)); pl.pressed.connect(func(): main.set_price(1))
-	row.add_child(mi); row.add_child(price_lbl); row.add_child(pl)
-	pv.add_child(row)
-	pr.add_child(pv)
-	h.add_child(pr)
+	h.add_child(_price_ctl())
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(sp)
 	shelter_btn = Style.button("Everyone in!", "Call everybody indoors until dawn or until the danger has gone. Guards, and anyone under your orders, stay put. [H]")
 	shelter_btn.pressed.connect(func(): main.toggle_shelter())
 	h.add_child(shelter_btn)
-	var sb := HBoxContainer.new()
-	sb.add_theme_constant_override("separation", 3)
-	for i in 4:
-		var b := Style.button(["||", ">", ">>", ">>>"][i], ["Pause. You can still give orders. [Space]", "Normal pace [1]", "Double pace [2]", "Quadruple pace [3]"][i], 16)
-		b.custom_minimum_size = Vector2(42, 34)
-		b.toggle_mode = true
-		b.pressed.connect(func(): main.set_speed([0, 1, 2, 4][i]))
-		speed_btns.append(b)
-		sb.add_child(b)
-	h.add_child(sb)
+	h.add_child(_speed_ctl())
 	var m := Style.button("Menu", "Save, load, settings [Esc]")
 	m.pressed.connect(func(): main.open_menu())
 	h.add_child(m)
@@ -223,10 +282,16 @@ func _build_bottom() -> void:
 	build_bar = HBoxContainer.new()
 	build_bar.add_theme_constant_override("separation", 4)
 	bp.add_child(build_bar)
+	_fill_build(build_bar)
+	_make_hint()
+	_pin(hint_card, 0.5, 1, 0.5, 1, -40, -190, 250, -124, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	game_ui.append(hint_card)
+
+func _fill_build(into: Container) -> void:
 	for k in D.BUILD_ORDER:
 		var d: Dictionary = D.BUILDINGS[k]
 		var b := Style.button("", "")
-		b.custom_minimum_size = Vector2(70, 82)
+		b.custom_minimum_size = Vector2(content_w(376) / 4.0 - 4, 88) if phone else Vector2(70, 82)
 		b.toggle_mode = true
 		var v := VBoxContainer.new()
 		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -237,32 +302,34 @@ func _build_bottom() -> void:
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(ic)
 		var short: String = {"field": "Field", "fishery": "Fishing", "watchpost": "Watch"}.get(k, d.name)
-		var nm := Style.label(short, 14, Style.INK, Style.bold)
+		var nm := Style.label(short, 16 if phone else 14, Style.INK, Style.bold)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(nm)
-		var cst := Style.label(("%dt  " % d.timber if d.timber else "") + "%dc" % d.coin, 13, Style.FADED)
+		var cst := Style.label(("%dt  " % d.timber if d.timber else "") + "%dc" % d.coin, 15 if phone else 13, Style.FADED)
 		cst.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(cst)
 		b.add_child(v)
-		b.pressed.connect(func(): main.begin_place(k))
+		b.pressed.connect(func(): main.begin_place(k); if sheet and phone: sheet.visible = false)
 		b.tooltip_text = "%s: %s%d coin\n%s" % [d.name, "%d timber, " % d.timber if d.timber else "", d.coin, _wrap(d.blurb, 46)]
-		build_bar.add_child(b)
+		if phone: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		into.add_child(b)
 		build_btns[k] = {"b": b, "c": cst}
+
+func _make_hint() -> void:
 	hint_card = Style.Paper.new(14)
 	hint_card.tint = Color(0.99, 0.95, 0.78)
-	_pin(hint_card, 0.5, 1, 0.5, 1, -40, -190, 250, -124, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	var hh := HBoxContainer.new()
 	hh.add_theme_constant_override("separation", 10)
 	hint_text = Style.label("", 17, Style.INK, null, true)
-	hint_text.custom_minimum_size.x = 380
+	hint_text.custom_minimum_size.x = content_w(464) - 84 if phone else 380.0
 	hh.add_child(hint_text)
 	var ok := Style.button("Got it", "", 15)
 	ok.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_big(ok)
 	ok.pressed.connect(func(): main.dismiss_hint())
 	hh.add_child(ok)
 	hint_card.add_child(hh)
 	hint_card.visible = false
-	game_ui.append(hint_card)
 
 static func _wrap(s: String, n: int) -> String:
 	var out := ""; var line := ""
@@ -273,8 +340,176 @@ static func _wrap(s: String, n: int) -> String:
 
 func show_game(on: bool) -> void:
 	for c in game_ui:
-		if c != panel and c != hint_card: c.visible = on
-	if not on: panel.visible = false; hint_card.visible = false
+		if not c in shy: c.visible = on
+	if not on: for c in shy: c.visible = false
+
+func _build_phone() -> void:
+	var bar := Style.Paper.new(10)
+	_pin(bar, 0, 0, 1, 0, -4, -8, 4, 0)
+	game_ui.append(bar)
+	var rows: BoxContainer = HBoxContainer.new() if land else VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 12 if land else 4)
+	bar.add_child(rows)
+	cal = Calendar.new()
+	cal.custom_minimum_size = Vector2(150 if land else 0, 52)
+	cal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_child(cal)
+	var st := HBoxContainer.new()
+	st.add_theme_constant_override("separation", 10)
+	st.add_child(_stat("food", _icon(pics.thing("goods_grain"), 28), "", 0))
+	st.add_child(_stat("wood", _icon(pics.thing("goods_timber"), 28), "", 0))
+	st.add_child(_stat("coin", CoinIcon.new(24), "", 0))
+	for c in st.get_children(): c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_child(st)
+	var ctl := HBoxContainer.new()
+	ctl.add_theme_constant_override("separation", 8)
+	ctl.add_child(_price_ctl())
+	shelter_btn = _big(Style.button("Everyone in!", "", 17))
+	shelter_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shelter_btn.pressed.connect(func(): main.toggle_shelter())
+	ctl.add_child(shelter_btn)
+	var m := _big(Style.button("Menu", "", 17))
+	m.pressed.connect(func(): main.open_menu())
+	ctl.add_child(m)
+	rows.add_child(ctl)
+	# news, under the bar
+	var news := VBoxContainer.new()
+	news.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	news.add_theme_constant_override("separation", 6)
+	_pin(news, 0, 0, 0 if land else 1, 0, 8, 76 if land else 162, 400 if land else -8, 0)
+	goals_card = Style.Paper.new(12)
+	goals_box = VBoxContainer.new()
+	goals_box.add_theme_constant_override("separation", 3)
+	goals_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goals_scroll = ScrollContainer.new()
+	goals_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var gm := MarginContainer.new()
+	gm.add_theme_constant_override("margin_right", 14)
+	gm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gm.add_child(goals_box)
+	goals_scroll.add_child(gm)
+	goals_card.add_child(goals_scroll)
+	alert_box = VBoxContainer.new()
+	toast_box = VBoxContainer.new()
+	for c in [alert_box, toast_box]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_theme_constant_override("separation", 4)
+	for c in [goals_card, alert_box, toast_box]:
+		news.add_child(c)
+		game_ui.append(c)
+	goals_card.visible = false
+	shy.append(goals_card)
+	banner = Style.label("", 42, Style.INK, Style.head)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_color_override("font_outline_color", Style.PAPER)
+	banner.add_theme_constant_override("outline_size", 14)
+	_pin(banner, 0, 0.42, 1, 0.42, 0, 0, 0, 60)
+	banner.modulate.a = 0
+	game_ui.append(banner)
+	# everything the thumb needs, from the bottom up
+	foot = VBoxContainer.new()
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.add_theme_constant_override("separation", 6)
+	var low := -72 if land else -8
+	_pin(foot, 1 if land else 0, 1, 1, 1, -430 if land else 8, low, -8, low, Control.GROW_DIRECTION_BEGIN if land else Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	_make_hint()
+	foot.add_child(hint_card)
+	panel = Style.Paper.new(12)
+	panel.visible = false
+	foot.add_child(panel)
+	action = Style.Paper.new(12)
+	action.tint = Color(0.99, 0.95, 0.78)
+	var av := HBoxContainer.new()
+	av.add_theme_constant_override("separation", 8)
+	action_text = Style.label("", 18, Style.INK, Style.bold, true)
+	action_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	av.add_child(action_text)
+	action_ok = _big(Style.button("Build here", "", 18), 46)
+	action_ok.pressed.connect(func(): main.confirm_place())
+	av.add_child(action_ok)
+	var no := _big(Style.button("Cancel", "", 18), 46)
+	no.pressed.connect(func(): main.cancel_aim())
+	av.add_child(no)
+	action.add_child(av)
+	foot.add_child(action)
+	sheet = Style.Paper.new(10)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	sheet.add_child(grid)
+	_fill_build(grid)
+	foot.add_child(sheet)
+	for c in [action, sheet]:
+		c.visible = false
+		shy.append(c)
+		game_ui.append(c)
+	var dock := Style.Paper.new(8)
+	var dr: BoxContainer = HBoxContainer.new() if land else VBoxContainer.new()
+	dr.add_theme_constant_override("separation", 6)
+	dock.add_child(dr)
+	var sc := ScrollContainer.new()
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	sc.custom_minimum_size.y = 64
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster = HBoxContainer.new()
+	roster.add_theme_constant_override("separation", 5)
+	sc.add_child(roster)
+	dr.add_child(sc)
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 6)
+	tools.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tools.add_child(_speed_ctl())
+	for q in [["Goals", goals_card], ["Build", sheet]]:
+		var b := _big(Style.button(q[0], "", 18))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			var on: bool = not q[1].visible
+			goals_card.visible = false; sheet.visible = false
+			q[1].visible = on
+			main.cancel_aim()
+			if on: main.selection = []; main.sel_building = -1
+			main.audio.play("page", 0.5))
+		tools.add_child(b)
+	dr.add_child(tools)
+	if land: _pin(dock, 0, 1, 1, 1, 4, -4, -4, -4, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	else: foot.add_child(dock)
+	game_ui.append_array([panel, hint_card, dock])
+
+## The part of the page no paper is covering, so the camera can centre on it.
+func clear_view() -> Rect2:
+	var a := Rect2(Vector2.ZERO, size)
+	if not phone or not main.playing: return a
+	if land:
+		a.position.y = 60; a.size.y -= 60 + 72
+		if panel.visible or sheet.visible: a.size.x -= 430
+		return a
+	a.position.y = 160
+	a.size.y = maxf(foot.get_global_rect().position.y - 160, 120)
+	return a
+
+## Small screens hold one conversation at a time.
+func tidy() -> void:
+	if land and main.selection.size() > 1 or more and panel.visible or goals_card.visible or sheet.visible or action.visible: hint_card.visible = false
+	toast_box.visible = not (goals_card.visible or panel.visible and hint_card.visible)
+	alert_box.visible = not goals_card.visible and not (panel.visible and toast_box.visible and toasts.size() > 0)
+
+func _action(sim: Sim) -> void:
+	goals_scroll.custom_minimum_size.y = minf(goals_box.get_combined_minimum_size().y, size.y - (166 if land else 340))
+	var on: bool = main.touch and (main.placing != "" or main.aim != "")
+	action.visible = on
+	if not on: return
+	panel.visible = false
+	hint_card.visible = false
+	action_ok.visible = main.placing != ""
+	if main.placing != "":
+		action_text.text = main.ghost_note
+		action_ok.disabled = main.ghost_bad
+	else:
+		var who: String = sim.villager(main.selection[0]).name if main.selection.size() == 1 else "them"
+		action_text.text = {"move": "Tap where to send %s.", "scout": "Tap somewhere for %s to scout.", "harvest": "Tap a field for %s to work.", "build": "Tap what %s should build or mend.", "guard": "Tap ground, a building or a person for %s to guard."}.get(main.aim, "%s") % who
 
 # ------------------------------------------------------------------ refresh
 
@@ -303,10 +538,11 @@ func refresh(sim: Sim) -> void:
 	_alerts(sim, hard)
 	_roster(sim)
 	_panel(sim)
+	if phone: _action(sim)
 
 func _goals(sim: Sim) -> void:
 	var obs := sim.objectives()
-	var compact: bool = main.sel_building >= 0 or not main.selection.is_empty()
+	var compact: bool = not phone and (main.sel_building >= 0 or not main.selection.is_empty())
 	var sig := str(compact) + str(obs) + str(sim.day()) + str(int(sim.days_to_frost() * 2)) + sim.result
 	if sig == goals_sig: return
 	goals_sig = sig
@@ -336,6 +572,7 @@ func _goals(sim: Sim) -> void:
 			var n := Style.label(o.n, 15, Style.RED if o.get("bad", false) else Style.FADED, Style.bold)
 			h.add_child(n)
 		goals_box.add_child(h)
+	if phone: return
 	var card: Control = goals_box.get_parent()
 	card.size.y = 0
 	(func(): card.size.y = 0).call_deferred()
@@ -355,8 +592,8 @@ func _card(title: String, text: String, tint: Color, col := Style.INK, act: Call
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	if title != "": v.add_child(Style.label(title, 20, col, Style.head))
-	var l := Style.label(text, 16, Style.INK, null, true)
-	l.custom_minimum_size.x = 280
+	var l := Style.label(words(text), 16, Style.INK, null, true)
+	l.custom_minimum_size.x = content_w(280) if not phone else 200.0
 	v.add_child(l)
 	p.add_child(v)
 	if act.is_valid():
@@ -374,8 +611,14 @@ func _alerts(sim: Sim, hard: Array) -> void:
 	alert_sig = sig
 	for c in alert_box.get_children(): c.queue_free()
 	var danger: bool = th[2]
-	_card(th[0], th[1], Color(0.97, 0.80, 0.70) if danger else Style.PAPER, Style.RED if danger else Style.INK,
-		func(): if not sim.creatures.is_empty(): main.look_at_p(sim.creatures[0].pos))
+	if phone:   # room for one thing at a time, the worst first
+		if danger or sim.raid_known >= sim.day(): idle = []; stalled = []; shorts = shorts.slice(0, 0 if danger else 1)
+		elif shorts.size(): shorts = shorts.slice(0, 1); idle = []; stalled = []
+		elif stalled.size(): idle = []
+		if not danger and sim.raid_known < sim.day(): th = []
+	if not th.is_empty():
+		_card(th[0], th[1], Color(0.97, 0.80, 0.70) if danger else Style.PAPER, Style.RED if danger else Style.INK,
+			func(): if not sim.creatures.is_empty(): main.look_at_p(sim.creatures[0].pos))
 	for h in shorts:
 		_card("", h.text, Color(0.98, 0.86, 0.70), Style.RED, func():
 			var m := sim.members(h.h)
@@ -412,6 +655,7 @@ func _roster(sim: Sim) -> void:
 		roster_cards.clear()
 		for v in vs:
 			var c := Mug.new(main, v, pics.person(v) if v.alive and v.age >= D.INFANT_AGE else (null if v.alive else pics.person(v)))
+			if phone: c.mouse_filter = Control.MOUSE_FILTER_PASS
 			roster.add_child(c)
 			roster_cards[v.id] = c
 	for id in roster_cards: roster_cards[id].queue_redraw()
@@ -420,6 +664,8 @@ class Mug extends Control:
 	var main
 	var v
 	var tex: Texture2D
+	var down := Vector2.ZERO
+	var down_t := 0
 	func _init(m, vv, t: Texture2D) -> void:
 		main = m; v = vv; tex = t
 		custom_minimum_size = Vector2(54, 62)
@@ -428,7 +674,12 @@ class Mug extends Control:
 		if not v.alive: return "%s %s\n%s." % [v.name, v.surname, v.cause.capitalize().substr(0, 1) + v.cause.substr(1)]
 		return "%s, %d, %s\n%s%s" % [v.name, v.age, main.job_name(v).to_lower(), v.status, "\n" + v.stall if v.stall != "" else ""]
 	func _gui_input(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and v.alive:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.device == InputEvent.DEVICE_ID_EMULATION:
+			if e.pressed: down = e.global_position; down_t = Time.get_ticks_msec()
+			elif v.alive and e.global_position.distance_to(down) < 14:   # a tap finds them; a long press adds them
+				var hold := Time.get_ticks_msec() - down_t > 420
+				main.select([v.id], not hold, hold)
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and v.alive:
 			main.select([v.id], e.double_click, e.shift_pressed)
 			accept_event()
 	func _draw() -> void:
@@ -466,7 +717,7 @@ func _panel(sim: Sim) -> void:
 		sig = "b%d%s%s" % [b.id, b.done, b.approved]
 	elif sel.size() == 1:
 		var v := sim.villager(sel[0])
-		sig = "v%d%s%d%s" % [v.id, v.occ, v.age, sim.first("watchpost") != null]
+		sig = "v%d%s%d%s%s" % [v.id, v.occ, v.age, sim.first("watchpost") != null, more]
 	elif sel.size() > 1: sig = "g" + str(sel)
 	if sig == "":
 		panel.visible = false
@@ -482,6 +733,9 @@ func _panel(sim: Sim) -> void:
 		else: _panel_building(sim, sim.building(main.sel_building))
 	panel.visible = true
 	_panel_live(sim)
+	if phone:
+		sheet.visible = false; goals_card.visible = false
+		return
 	# paper shrinks with its text
 	panel.offset_top = panel.offset_bottom
 	panel.size.y = 0
@@ -497,8 +751,9 @@ func _orders_row(box: VBoxContainer, can: bool, guard_like := false) -> void:
 		["retreat", "Retreat [R]", "Get indoors now, and stay there until the danger has gone."], ["clear", "Clear [C]", "Forget the order and go back to routine."]]
 	for d in defs:
 		if not can and not d[0] in ["move", "retreat", "clear"]: continue
-		var b := Style.button(d[1], _wrap(d[2], 46), 15)
-		b.custom_minimum_size = Vector2(90, 28)
+		var b := Style.button(d[1].get_slice(" [", 0) if phone else d[1], _wrap(d[2], 46), 17 if phone else 15)
+		if phone: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 42) if phone else Vector2(90, 28)
 		b.pressed.connect(func(): main.press_order(d[0]))
 		g.add_child(b)
 		live["o_" + d[0]] = b
@@ -506,13 +761,13 @@ func _orders_row(box: VBoxContainer, can: bool, guard_like := false) -> void:
 
 func _panel_villager(sim: Sim, v) -> void:
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 376
+	box.custom_minimum_size.x = content_w(376)
 	box.add_theme_constant_override("separation", 5)
 	panel.add_child(box)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	box.add_child(h)
-	h.add_child(_icon(pics.person(v), 86))
+	h.add_child(_icon(pics.person(v), 56 if phone else 86))
 	var n := VBoxContainer.new()
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.add_theme_constant_override("separation", -3)
@@ -520,8 +775,12 @@ func _panel_villager(sim: Sim, v) -> void:
 	n.add_child(Style.label("%s %s" % [v.name, v.surname], 25, Style.INK, Style.head))
 	n.add_child(Style.label("%s, aged %d%s" % [main.job_name(v), v.age, " (guards earn 4 coin a day)" if v.occ == "guard" else ""], 16, Style.INK))
 	live["house"] = Style.label("", 15, Style.FADED, null, true)
-	live.house.custom_minimum_size.x = 270
+	live.house.custom_minimum_size.x = 180 if phone else 270
 	n.add_child(live.house)
+	if phone:
+		live.house.visible = more
+		h.add_child(_more_btn())
+		h.add_child(_shut_btn())
 	var g := GridContainer.new()
 	g.columns = 4
 	g.add_theme_constant_override("h_separation", 8)
@@ -532,42 +791,63 @@ func _panel_villager(sim: Sim, v) -> void:
 		g.add_child(b)
 		live[k[0]] = b
 	box.add_child(g)
+	if phone: g.visible = more   # details and orders take turns
 	live["now"] = Style.label("", 18, Style.INK, Style.bold, true)
 	box.add_child(live.now)
 	live["why"] = Style.label("", 16, Style.FADED, Style.ital, true)
 	box.add_child(live.why)
 	live["order"] = Style.label("", 16, Style.RED, Style.bold, true)
 	box.add_child(live.order)
-	_orders_row(box, v.age >= D.WORK_AGE)
-	if sim.can_work(v):
+	if not (phone and more): _orders_row(box, v.age >= D.WORK_AGE)
+	if sim.can_work(v) and (more or not phone):
 		if v.occ == "guard":
 			var sd := Style.button("Stand down: back to being a %s" % D.OCCUPATIONS[v.prev_occ].name.to_lower(), "Return to civilian work at once.")
 			sd.pressed.connect(func(): main.act(sim.cmd_stand_down(v.id)))
-			box.add_child(sd)
+			box.add_child(_big(sd))
 		else:
-			var tr := HBoxContainer.new()
-			tr.add_theme_constant_override("separation", 3)
+			var tr := HFlowContainer.new()
+			tr.add_theme_constant_override("h_separation", 3)
+			tr.add_theme_constant_override("v_separation", 4)
 			tr.add_child(Style.label("Train as", 15, Style.FADED))
 			for o in D.OCC_ORDER:
 				if o == v.occ or (o == "baker" and sim.first("bakery") == null): continue
-				var b := Style.button(D.OCCUPATIONS[o].name, "%s: %s. A few moments' instruction, free." % [D.OCCUPATIONS[o].name, D.OCCUPATIONS[o].does], 13)
+				var b := Style.button(D.OCCUPATIONS[o].name, "%s: %s. A few moments' instruction, free." % [D.OCCUPATIONS[o].name, D.OCCUPATIONS[o].does], 16 if phone else 13)
+				_big(b, 40)
 				b.add_theme_stylebox_override("normal", Style.box(Style.PAPER2, Style.FADED, 1, 4, 5))
 				b.pressed.connect(func(): main.act(sim.cmd_train(v.id, o)))
 				tr.add_child(b)
 			box.add_child(tr)
 			var gb := Style.button("Train as a guard  (%d coin)" % D.TRAIN_COST, "They leave their work for as long as they serve, and are paid double. Needs a watch post.")
 			gb.pressed.connect(func(): main.act(sim.cmd_train(v.id, "guard")))
-			live["guardbtn"] = gb
+			live["guardbtn"] = _big(gb)
 			box.add_child(gb)
+
+func _more_btn() -> Button:
+	var b := _big(Style.button("Less" if more else "More", "", 16))
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func(): more = not more; refresh(main.sim))
+	return b
+
+func _shut_btn() -> Button:
+	var b := _big(Style.button("X", "", 16))
+	b.custom_minimum_size.x = 42
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func(): main.selection = []; main.sel_building = -1; refresh(main.sim))
+	return b
 
 func _panel_group(sim: Sim) -> void:
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 376
+	box.custom_minimum_size.x = content_w(376)
 	box.add_theme_constant_override("separation", 3)
 	panel.add_child(box)
-	box.add_child(Style.label("%d people" % main.selection.size(), 24, Style.INK, Style.head))
+	var top := HBoxContainer.new()
+	var tl := Style.label("%d people" % main.selection.size(), 24, Style.INK, Style.head)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(tl)
+	if phone: top.add_child(_shut_btn())
+	box.add_child(top)
 	live["rows"] = []
-	for id in main.selection.slice(0, 9):
+	for id in main.selection.slice(0, 4 if phone else 9):
 		var v := sim.villager(id)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
@@ -582,22 +862,23 @@ func _panel_group(sim: Sim) -> void:
 
 func _panel_building(sim: Sim, b) -> void:
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 376
+	box.custom_minimum_size.x = content_w(376)
 	box.add_theme_constant_override("separation", 5)
 	panel.add_child(box)
 	var d: Dictionary = D.BUILDINGS[b.type]
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	box.add_child(h)
-	h.add_child(_icon(pics.thing({"bell": "bell_frame"}.get(b.type, b.type)), 78))
+	h.add_child(_icon(pics.thing({"bell": "bell_frame"}.get(b.type, b.type)), 56 if phone else 78))
 	var n := VBoxContainer.new()
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.add_theme_constant_override("separation", -2)
 	h.add_child(n)
 	n.add_child(Style.label(d.name, 25, Style.INK, Style.head))
 	var bl := Style.label(d.blurb, 15, Style.FADED, null, true)
-	bl.custom_minimum_size.x = 280
+	bl.custom_minimum_size.x = 200 if phone else 280
 	n.add_child(bl)
+	if phone: h.add_child(_shut_btn())
 	live["now"] = Style.label("", 17, Style.INK, null, true)
 	box.add_child(live.now)
 	if b.type != "field" and b.done:
@@ -607,7 +888,7 @@ func _panel_building(sim: Sim, b) -> void:
 	if not b.done and not b.approved:
 		var a := Style.button("Set people to work on it")
 		a.pressed.connect(func(): main.act(sim.cmd_approve(b.id)))
-		box.add_child(a)
+		box.add_child(_big(a))
 	if b.type == "bell" and b.done:
 		var c := CheckButton.new()
 		c.text = "Ring everyone indoors before a raid"
@@ -619,7 +900,7 @@ func _panel_building(sim: Sim, b) -> void:
 		var x := Style.button("Give up on it" if not b.done else "Pull it down", "Half the timber comes back." if b.done else "Everything already carried here goes back to the barn.", 14)
 		x.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		x.pressed.connect(func(): main.sel_building = -1; main.act(sim.cmd_demolish(b.id)))
-		box.add_child(x)
+		box.add_child(_big(x))
 
 func _goods(b) -> String:
 	var parts := []
@@ -667,7 +948,7 @@ func _panel_live(sim: Sim) -> void:
 				"bell": t = "Rings by midday when a raid is coming, and unsettles anything from the marsh."
 				"bridge": t = "Sound underfoot."
 				"well": t = "Good water."
-		live.now.text = t
+		live.now.text = words(t)
 		if live.has("hp"): live.hp.put(b.hp / D.BUILDINGS[b.type].hp)
 		return
 	if live.has("rows"):
@@ -688,7 +969,7 @@ func _panel_live(sim: Sim) -> void:
 	elif v.hunger_why == "none": why = "Hungry: there is no food left anywhere."
 	elif v.rest < 15 and why == "": why = "Exhausted, and working at half pace."
 	elif v.health < 40 and why == "": why = "Hurt. Rest indoors mends people fastest."
-	live.why.text = why
+	live.why.text = words(why)
 	live.why.visible = why != ""
 	live.why.add_theme_color_override("font_color", Style.RED if v.hunger_why != "" else Style.FADED)
 	live.order.text = "Your order: %s." % sim.order_text(v) if not v.order.is_empty() else ""
@@ -707,8 +988,8 @@ func toast(text: String, kind: String, pos: Vector2) -> void:
 		toasts.pop_back()
 	var p := Style.Paper.new(10)
 	p.tint = {"threat": Color(0.97, 0.80, 0.70), "death": Color(0.80, 0.77, 0.75), "good": Color(0.90, 0.94, 0.76), "warn": Color(0.99, 0.90, 0.70), "season": Color(0.99, 0.95, 0.78)}.get(kind, Style.PAPER)
-	var l := Style.label(text, 16, Style.RED if kind in ["threat", "death"] else Style.INK, null, true)
-	l.custom_minimum_size.x = 440
+	var l := Style.label(words(text), 16, Style.RED if kind in ["threat", "death"] else Style.INK, null, true)
+	l.custom_minimum_size.x = content_w(440)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -718,7 +999,7 @@ func toast(text: String, kind: String, pos: Vector2) -> void:
 		p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: main.look_at_p(pos))
 	toast_box.add_child(p)
 	toasts.append({"n": p, "text": text, "t": {"threat": 9.0, "death": 12.0, "season": 9.0}.get(kind, 6.0) + text.length() * 0.02})
-	while toasts.size() > 3:
+	while toasts.size() > (1 if phone else 3):
 		toasts[0].n.queue_free()
 		toasts.pop_front()
 
@@ -740,9 +1021,9 @@ func clear_toasts() -> void:
 	toasts.clear()
 
 func show_hint(text: String) -> void:
-	hint_text.text = text
+	hint_text.text = words(text)
 	hint_card.visible = text != ""
-	if text != "":
+	if text != "" and not phone:
 		hint_card.offset_top = hint_card.offset_bottom
 		hint_card.size.y = 0
 
@@ -767,18 +1048,33 @@ func _modal(w := 460, dim := 0.35) -> VBoxContainer:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal.add_child(c)
-	var p := Style.Paper.new(30)
+	var p := Style.Paper.new(16 if phone else 30)
 	c.add_child(p)
 	var v := VBoxContainer.new()
-	v.custom_minimum_size.x = w
+	v.custom_minimum_size.x = content_w(w)
 	v.add_theme_constant_override("separation", 9)
-	p.add_child(v)
+	if phone:   # long pages scroll
+		var sc := ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.custom_minimum_size.x = content_w(w)
+		sc.add_child(v)
+		sc.scroll_deadzone = 10
+		var col := VBoxContainer.new()   # what is under the scroll stays put
+		col.add_child(sc)
+		p.add_child(col)
+		v.set_meta("foot", col)
+		var tall := func(h: float): sc.custom_minimum_size.y = minf(h, size.y - 40 - (56 if col.get_child_count() > 1 else 0))
+		col.child_entered_tree.connect(func(_c): tall.call(v.get_combined_minimum_size().y))
+		v.resized.connect(func(): tall.call(v.size.y))
+		v.minimum_size_changed.connect(func(): tall.call(v.get_combined_minimum_size().y))
+	else: p.add_child(v)
 	return v
 
 func _big_btn(v: Container, text: String, f: Callable, on := true) -> Button:
 	var b := Style.button(text, "", 21)
 	b.add_theme_font_override("font", Style.head)
-	b.custom_minimum_size = Vector2(280, 42)
+	b.custom_minimum_size = Vector2(280, 48 if phone else 42)
+	if phone: b.mouse_filter = Control.MOUSE_FILTER_PASS   # so a swipe that starts on a button still scrolls
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.disabled = not on
 	b.pressed.connect(func(): main.audio.play("page"); f.call())
@@ -792,8 +1088,9 @@ func _center(v: Container, text: String, size: int, col := Style.INK, font: Font
 	return l
 
 func title(can_continue: bool) -> void:
+	reopen = func(): title(main.has_save())
 	var v := _modal(430, 0.12)
-	_center(v, "Wattle & Woe", 66, Style.INK, Style.head)
+	_center(v, "Wattle & Woe", 50 if phone else 66, Style.INK, Style.head)
 	_center(v, "a small hamlet, six people, and everybody's opinion", 20, Style.FADED, Style.ital)
 	v.add_child(_rule())
 	if can_continue: _big_btn(v, "Continue", func(): main.load_latest())
@@ -809,21 +1106,23 @@ func _rule() -> Control:
 	return c
 
 func intro() -> void:
+	reopen = intro
 	var v := _modal(600, 0.30)
-	_center(v, "The Bell Before Winter", 40, Style.INK, Style.head)
+	_center(v, "The Bell Before Winter", (34 if phone else 40), Style.INK, Style.head)
 	var l := _center(v, "Little Dampling has a barn, a well, a river, one field and six people, all of whom have been meaning to speak to you.", 20, Style.INK, Style.ital)
-	l.custom_minimum_size.x = 580
+	l.custom_minimum_size.x = content_w(580)
 	v.add_child(_rule())
 	for t in ["You have one growing season. Sow in spring, reap in autumn, and get it indoors before the frost, because there is nothing to eat in a snowdrift.",
 		"Things live in the marsh to the south. They come up at dusk, and there are more of them every time. They want the barley. They are not fussy.",
 		"Across the broken crossing is an old bell that used to give warning. Mend the crossing and hang it, or spend that labour on a watch of your own. There are not enough hands to do both in comfort."]:
 		var q := Style.label(t, 18, Style.INK, null, true)
-		q.custom_minimum_size.x = 580
+		q.custom_minimum_size.x = content_w(580)
 		v.add_child(q)
 	_center(v, "Bring at least four of the six through winter, and keep the Long Barn standing until the last dawn.", 19, Style.RED, Style.bold)
-	_big_btn(v, "Begin", func(): close_modal(); main.resume())
+	_big_btn(v.get_meta("foot", v), "Begin", func(): close_modal(); main.resume())
 
 func menu() -> void:
+	reopen = menu
 	var v := _modal(360)
 	_center(v, "Paused", 40, Style.INK, Style.head)
 	_big_btn(v, "Carry on", func(): close_modal(); main.resume())
@@ -835,22 +1134,25 @@ func menu() -> void:
 	_big_btn(v, "Leave for the title page", func(): main.save_game(); main.go_title())
 
 func controls(back: Callable) -> void:
+	reopen = func(): controls(back)
 	var v := _modal(620)
 	_center(v, "Controls", 38, Style.INK, Style.head)
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 24)
-	for r in [["Left click", "Select a person or building. Drag a box for several; Shift adds."], ["Right click", "Give the order the cursor describes: sow, reap, build, carry, scout, escort, attack or move."],
+	var touch_help := [["Tap", "Select a person or building."], ["Then tap a target", "Give the order: a field, tree, site, creature. Buttons do the rest."], ["Hold a person", "Add them to the selection."], ["Drag", "Look around."], ["Pinch", "Zoom."], ["||", "Pause. Orders and building still work."], ["X", "Let go of whoever is selected."], ["Saving", "Every dawn, or from the menu."]]
+	for r in touch_help if main.touch else [["Left click", "Select a person or building. Drag a box for several; Shift adds."], ["Right click", "Give the order the cursor describes: sow, reap, build, carry, scout, escort, attack or move."],
 		["W A S D, arrows, middle drag", "Look around. The wheel zooms."], ["Space", "Pause. Orders and building still work."], ["1  2  3", "Pace"],
 		["M V B L T G R", "Move, field, build, haul, scout, guard, retreat"], ["C", "Clear the order"], ["H", "Everyone indoors, or out again"], ["Tab, F", "Next person; find the selected person"], ["F5, F9", "Save, load. The game also saves itself every dawn."], ["Esc", "Cancel, or open the menu"]]:
-		var a := Style.label(r[0], 17, Style.INK, Style.bold); a.custom_minimum_size.x = 200
+		var a := Style.label(r[0], 17, Style.INK, Style.bold); a.custom_minimum_size.x = 110 if phone else 200; a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		g.add_child(a)
-		var b := Style.label(r[1], 17, Style.INK, null, true); b.custom_minimum_size.x = 390
+		var b := Style.label(r[1], 17, Style.INK, null, true); b.custom_minimum_size.x = content_w(376) - 134 if phone else 390.0
 		g.add_child(b)
 	v.add_child(g)
 	_big_btn(v, "Back", back)
 
 func settings(back: Callable) -> void:
+	reopen = func(): settings(back)
 	var v := _modal(440)
 	_center(v, "Settings", 38, Style.INK, Style.head)
 	for r in [["Music", "music"], ["Sounds", "sound"]]:
@@ -865,9 +1167,10 @@ func settings(back: Callable) -> void:
 		h.add_child(s)
 		v.add_child(h)
 	for r in [["Full screen", "fullscreen"], ["Scroll when the pointer touches the edge", "edge"], ["Slow to normal pace when danger appears", "slow"], ["Show hints", "hints"]]:
-		if r[1] == "fullscreen" and OS.has_feature("web"): continue
+		if r[1] == "fullscreen" and OS.has_feature("web") or r[1] == "edge" and main.touch: continue
 		var c := CheckButton.new()
 		c.text = r[0]
+		if phone: c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.custom_minimum_size.y = 44
 		c.focus_mode = Control.FOCUS_NONE
 		c.button_pressed = main.opts[r[1]]
 		c.toggled.connect(func(on): main.opts[r[1]] = on; main.apply_settings(); main.save_settings())
@@ -879,16 +1182,17 @@ const FATES := {
 	"maud": "says she has seen worse winters, and lists them.", "col": "went fishing on the first clear morning, and took two rods.", "tamsin": "has started on the barn roof. It leans."}
 
 func ending(sim: Sim) -> void:
+	reopen = func(): ending(sim)
 	var win := sim.result == "win"
 	var v := _modal(660, 0.45)
 	_center(v, "The Thaw" if win else "The Hamlet Is Lost", 46, Style.GREEN if win else Style.RED, Style.head)
-	_center(v, sim.result_why, 19, Style.INK, Style.bold).custom_minimum_size.x = 640
+	_center(v, sim.result_why, 19, Style.INK, Style.bold).custom_minimum_size.x = content_w(640)
 	v.add_child(_rule())
 	for p in sim.villagers:
 		if not p.starter: continue
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
-		var ic := _icon(pics.person(p), 42)
+		var ic := _icon(pics.person(p), 34 if phone else 42)
 		if not p.alive: ic.modulate = Color(0.4, 0.38, 0.38, 0.7)
 		h.add_child(ic)
 		var tx := "%s %s" % [p.name, FATES.get(p.trait_, "came through.") if win else "is still here, for now."] if p.alive else "%s %s." % [p.name, p.cause]
@@ -899,9 +1203,9 @@ func ending(sim: Sim) -> void:
 		v.add_child(h)
 	v.add_child(_rule())
 	var st: Dictionary = sim.stats
-	_center(v, "%d reaped, %d lost to frost, %d eaten or stolen by the marsh. %d meals served, %d fish caught. %d born, %d wed." % [st.reaped, st.lost_frost, st.eaten + maxi(0, st.stolen), st.meals, st.caught, st.born, st.wed], 16, Style.FADED).custom_minimum_size.x = 640
-	if not win: _center(v, advice(sim), 18, Style.INK, Style.bold).custom_minimum_size.x = 640
-	else: _center(v, _verdict(sim), 18, Style.INK, Style.ital).custom_minimum_size.x = 640
+	_center(v, "%d reaped, %d lost to frost, %d eaten or stolen by the marsh. %d meals served, %d fish caught. %d born, %d wed." % [st.reaped, st.lost_frost, st.eaten + maxi(0, st.stolen), st.meals, st.caught, st.born, st.wed], 16, Style.FADED).custom_minimum_size.x = content_w(640)
+	if not win: _center(v, advice(sim), 18, Style.INK, Style.bold).custom_minimum_size.x = content_w(640)
+	else: _center(v, _verdict(sim), 18, Style.INK, Style.ital).custom_minimum_size.x = content_w(640)
 	if win: _big_btn(v, "Stay on for another year", func(): main.keep_playing())
 	if not win and main.has_save(): _big_btn(v, "Back to the last dawn", func(): main.load_latest())
 	_big_btn(v, "Play the mission again", func(): main.start_new())

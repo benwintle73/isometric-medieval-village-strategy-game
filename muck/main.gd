@@ -399,7 +399,8 @@ func _hold(p: Vector2) -> void:
 	var h := under(p)
 	if h.has("u") and h.u.kind == "folk":
 		if h.u.id in picked: picked.erase(h.u.id)
-		else: picked.append(h.u.id)
+		else:
+			picked.append(h.u.id); sim.say(h.u, "select" if h.u.job == "" and h.u.grown() else (h.u.job if h.u.job != "" else "kid"))
 		audio.play("pick"); if OS.has_feature("web") or OS.has_feature("mobile"): Input.vibrate_handheld(20)
 		site_id = -1; _reopen()
 func _aim(p: Vector2) -> void:

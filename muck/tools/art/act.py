@@ -17,10 +17,11 @@ HOW={'nookie':"Bursting with naughty excitement and delight, whooping, laughing,
 'pardon':"Embarrassed but pleased with themselves, trying not to laugh.",'kid':"Excited and playful.",'dear':"Outraged at the price, muttering.",'cow':"Coaxing a stubborn cow, patient and friendly.",'milk':"Startled and amused.",'soldier':"Puffed up and over-confident.",'wizard':"Mysterious and theatrical, slightly unhinged.",'priest':"Solemn and pompous, then mischievous.",
 'chop':"Working hard, a little out of breath, satisfied.",'mine':"Working hard, straining, grumbling.",'select':"Answering when called, relaxed and natural.",'order':"Agreeing to a job, natural, off-hand."}
 OTHER="Chatting to a neighbour, natural, dry humour, relaxed timing."
+ONLY=open(a[2]+'/only.txt').read().split() if os.path.exists(a[2]+'/only.txt') else []      # retakes
 def key(l): return next(k for k,ls in V.TALK.items() if l in ls)
 if __name__=='__main__':
     d,o=a[1:3]; seed=int(a[3]) if len(a)>3 else 1; dt=getattr(torch,a[4]) if len(a)>4 else torch.bfloat16; most=int(a[5]) if len(a)>5 else 10**6; os.makedirs(o,exist_ok=True); torch.set_num_threads(4)
-    todo=sorted([(v,l) for v,l in V.jobs() if not os.path.exists(f'{o}/{V.name(v,l)}.wav')],key=lambda j:len(j[1]))[:most]; print(len(todo),'to do',flush=True)
+    todo=sorted([(v,l) for v,l in V.jobs() if not os.path.exists(f'{o}/{V.name(v,l)}.wav') and (not ONLY or V.name(v,l) in ONLY)],key=lambda j:len(j[1]))[:most]; print(len(todo),'to do',flush=True)
     m=Qwen3TTSModel.from_pretrained(d,device_map='cpu',dtype=dt); B=16
     for i in range(0,len(todo),B):
         js=todo[i:i+B]; torch.manual_seed(seed*1000+i); t=time.time(); n=max(len(l) for _,l in js)

@@ -42,7 +42,7 @@ func fetch(small: bool) -> void:
 		await get_tree().create_timer(0.5).timeout
 		if JavaScriptBridge.eval("!!window.muckVoices", true):
 			_hear(JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices)); JavaScriptBridge.eval("window.muckVoices=null", true); return
-const VOICES := 4        # add one when the recordings change, so nobody keeps the old ones
+const VOICES := 5        # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())

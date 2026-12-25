@@ -67,7 +67,7 @@ const DAUGHTERS := ["Ruby", "Ella", "Tahlia", "Jazmin"]          # the first gir
 
 const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie"]     # not in front of the children
 const TALK := {
-	"nookie": ["Hey hey!", "Wahey!", "Oi oi!", "Ooh, you devil!", "Mind the candle!", "Not with the cow watching!"],
+	"nookie": ["Hey heyyy!", "Wahey!", "Oi oi!", "Ooh, you devil!", "Mind the candle!", "Not with the cow watching!"],
 	"pardon": ["Pardon me.", "Better out than in.", "It was the cow.", "Who stepped on a duck?", "Ooh, that one had a tune.", "That's the turnips talking.", "Did somebody tread on a frog?"],
 	"chop": ["Timber!", "Sorry, tree. It's you or the hut.", "Nice bit of wood, that.", "I've been eyeing you up, tree.", "Stand back! I've no idea where it'll land.", "I'm a lumberjack now. Mother will weep."],
 	"mine": ["Rocks. My favourite.", "This one looks like the King.", "I hit it. It hit back.", "Hard work, rocks. Clue's in the name.", "Thick as a brick? I'll show you a brick."],

@@ -42,16 +42,17 @@ func fetch(small: bool) -> void:
 		await get_tree().create_timer(0.5).timeout
 		if JavaScriptBridge.eval("!!window.muckVoices", true):
 			_hear(JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices)); JavaScriptBridge.eval("window.muckVoices=null", true); return
-const VOICES := 3        # add one when the recordings change, so nobody keeps the old ones
+const VOICES := 4        # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
 	tape = b.slice(4 + n); lead = tape.slice(0, int(head.lead)); words = head.say
+func who(id: int, girl: bool, kid: bool) -> String: return ("kid%d" % (id % 2)) if kid else (("girl%d" if girl else "man%d") % ((id / 2) % 3))
 func voice(id: int, girl: bool, kid: bool, tx: String, v := 1.0, first := false) -> float:
-	var who := ("kid%d" % (id % 2)) if kid else (("girl%d" if girl else "man%d") % ((id / 2) % 3))
-	if sound <= 0 or v < 0.06 or not words.has(who) or not words[who].has(tx): return 0.0
+	var me := who(id, girl, kid)
+	if sound <= 0 or v < 0.06 or not words.has(me) or not words[me].has(tx): return 0.0
 	if mouth.playing and not first: return 0.0
-	var q: Array = words[who][tx]; mouth.stop(); mouth.stream = null
+	var q: Array = words[me][tx]; mouth.stop(); mouth.stream = null
 	# browsers never let go of a sound once handed over, so every line goes into the same slot
 	slot.packet_sequence = AudioStreamOggVorbis.load_from_buffer(lead + tape.slice(int(q[0]), int(q[0]) + int(q[1]))).packet_sequence
 	if OS.has_feature("web"): AudioServer.register_stream_as_sample(slot)

@@ -172,24 +172,41 @@ func _noises(dt: float) -> void:
 	elif u.anim == "eat": k = "glug" if u.task.get("k", "") == "drink" else ["munch", "slurp", "burp"].pick_random()
 	elif u.anim == "sleep": k = "snore" if randf() < 0.8 else "fart"
 	elif u.doing == "Milking" and u.anim == "pick": k = "squirt"
-	elif u.inside < 0 and u.anim in ["idle", "walk"] and randf() < 0.16: k = ["fart", "fart", "burp", "hic", "whistle", "whistle"].pick_random()
+	elif u.inside < 0 and u.anim in ["idle", "walk"] and randf() < 0.16: k = ["fart", "fart", "burp", "hic", "sneeze", "sneeze", "laugh"].pick_random()
+	if k == "laugh" and not u.grown(): k = "hic"
 	if k != "": noise(k, u)
-const GAP := {"fart": 14.0, "cowfart": 22.0, "burp": 9.0, "snore": 2.6, "whistle": 25.0, "hic": 10.0, "moo": 9.0, "munch": 1.5, "slurp": 4.0, "glug": 1.5, "squirt": 1.2}
+const GAP := {"fart": 14.0, "cowfart": 22.0, "burp": 9.0, "snore": 2.6, "sneeze": 18.0, "laugh": 25.0, "hic": 10.0, "moo": 9.0, "munch": 1.5, "slurp": 4.0, "glug": 1.5, "squirt": 1.2}
 func noise(k: String, u: U) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - last_noise.get(k, -99.0) < GAP.get(k, 1.0): return
 	last_noise[k] = now
-	var v := clampf(1.15 - u.pos.distance_to(view.focus) / 16.0, 0.15, 1.0); var n: int = {"fart": 4, "burp": 3, "snore": 2}.get(k, 1)
+	var v := clampf(1.15 - u.pos.distance_to(view.focus) / 16.0, 0.15, 1.0); var n: int = {"fart": 4, "burp": 3, "snore": 2}.get(k, 1); if k in ["sneeze", "laugh"]: k += "1" if u.girl else "0"
 	var kid := u.kind == "folk" and not u.grown()
-	audio.play(k + (str(randi() % n) if n > 1 else ""), v * 0.8, 0.08, 0.1, 1.35 if kid else (1.12 if u.girl else 1.0))
+	audio.play(k + (str(randi() % n) if n > 1 else ""), v * 0.8, 0.08, 0.1, 1.35 if kid else (1.12 if u.girl and n > 1 else 1.0))
 	if k in ["fart", "cowfart"]:
 		view.burst(Vector3(u.pos.x - u.face.x * 0.3, 0.55, u.pos.y - u.face.y * 0.3), Color(0.46, 0.52, 0.20), 7, 0.5, 1.6, "dust", 0.0)
 		if k == "fart" and not kid and u.inside < 0 and randf() < 0.6: get_tree().create_timer(0.9).timeout.connect(func(): if screen == "play" and u.alive: sim.say(u, "pardon"))
+## Who gets to speak unasked. One at a time with a breath between, somebody you can see, and not the same
+## person, voice or subject again so soon. The rest keep it to themselves. Anyone you chose always answers.
+const LOUD := ["baby", "love", "fight", "scared", "soldier", "wizard", "priest"]      # news: worth a shorter wait
+var hold_ := 4.0
+var talkers: Array = []
+var topics: Array = []
+func _spoke(u: U, e: Dictionary, long: float) -> void:
+	hold_ = maxf(long, 1.5) + randf_range(6.0, 11.0)
+	talkers.append([u.id, audio.who(u.id, e.girl, e.kid)]); topics.append(e.key)
+	if talkers.size() > 4: talkers.pop_front()
+	if topics.size() > 2: topics.pop_front()
+func _turn(u: U, e: Dictionary) -> bool:
+	if audio.mouth.playing or busy > 2.0 or hold_ > (5.5 if e.key in LOUD else 0.0) or u.inside >= 0: return false
+	if not get_viewport().get_visible_rect().grow(-20).has_point(view.on_screen(Vector3(u.pos.x, 1.0, u.pos.y))): return false
+	if e.key in topics or talkers.any(func(t): return t[0] == u.id): return false
+	return talkers.is_empty() or talkers.back()[1] != audio.who(u.id, e.girl, e.kid)
 ## one hut at a time, so each is heard: the bed starts, one of them calls out, then the other answers
 var frisky: Array = []
 var busy := 0.0
 func _nookie(dt: float) -> void:
-	busy -= dt
+	busy -= dt; hold_ -= dt
 	if busy > 0 or frisky.is_empty(): return
 	var e: Dictionary = frisky.pop_front(); busy = 8.0
 	var loud := clampf(1.25 - e.at.distance_to(view.focus) / 24.0, 0.6, 1.0)      # loud enough to hear wherever you are looking
@@ -208,8 +225,9 @@ func _event(e: Dictionary) -> void:
 	match e.e:
 		"say":
 			var u := sim.unit(e.id); var mine: bool = e.id in picked
-			var long: float = audio.voice(u.id, e.girl, e.kid, e.text, 1.0 if mine else 0.8 * near.call(u.pos), mine) if u else 0.0
-			if hud.over: hud.over.say(e.id, e.text, long)
+			if u and (mine or _turn(u, e)):
+				var long: float = audio.voice(u.id, e.girl, e.kid, e.text, 1.0 if mine else 0.85 * maxf(0.5, near.call(u.pos)), mine)
+				hud.over.say(e.id, e.text, long); sim.heard(e.text); _spoke(u, e, long)
 		"note": hud.say(e.text, e.kind, e.at); if e.kind == "bad": audio.play("bad", 0.6, 0.02, 1.0)
 		"pay": audio.play("coin", 0.4 * near.call(e.at), 0.1, 0.12); hud.over.rise(Vector3(e.at.x, 1.3, e.at.y), "+%d" % e.n)
 		"float": hud.over.rise(Vector3(e.at.x, 1.4, e.at.y), e.text)
@@ -220,13 +238,14 @@ func _event(e: Dictionary) -> void:
 		"felled": audio.play("timber" if e.kind == "wood" else "stomp", 0.75 * near.call(e.at), 0.08)
 		"built": audio.play("built", 0.8)
 		"hearts": audio.play("love"); audio.play("kiss")
-		"born": audio.play("baby", 0.5); audio.play("cry", 0.85 * maxf(0.35, near.call(e.at)), 0.08, 2.0)
+		"dawn": audio.play("rooster", 0.6)
+		"born": audio.play("cry", 0.85 * maxf(0.35, near.call(e.at)), 0.08, 2.0)
 		"nookie":
 			if frisky.size() < 3 and not frisky.any(func(f): return f.b == e.b): frisky.append(e)
 		"trained": audio.play("magic", 0.8)
 		"moo", "fenced": audio.play("moo", 0.7, 0.12, 0.6)
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)
-		"howl": audio.play("howl")
+		"howl": audio.play("howl", 0.7, 0.08, 4.0)
 		"groan": audio.play("groan")
 		"stomp", "thump": audio.play("stomp" if e.e == "stomp" else "hit", 0.9)
 		"sting": audio.play("groan", 0.8)

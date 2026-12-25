@@ -8,7 +8,7 @@ TALK={k:json.loads('['+v+']') for k,v in re.findall(r'"(\w+)": \[(.*)\]',src)}
 ADULT=['love','baby','milk','fight','soldier','wizard','priest','select','pester','idle','idle_m','idle_f','chop','mine','pardon','nookie']   # never said by a child
 CAST={'man0':('bm_george',1.0),'man1':('bm_fable',1.0),'man2':('bm_lewis',1.0),'girl0':('bf_emma',1.0),'girl1':('bf_isabella',1.0),'girl2':('bf_lily',1.0),'kid0':('bf_emma',1.20),'kid1':('bf_lily',1.24)}
 # how it is said, where the spelling would mislead
-SAID=[(r"m'lord","milord"),(r"^Me\b","My"),(r"\bme way\b","my way"),(r"\bme (back|throat|toes)\b",r"mi \1"),(r"\?!","?"),(r"^Hey hey!","Hay, hay!")]
+SAID=[(r"m'lord","milord"),(r"^Me\b","My"),(r"\bme way\b","my way"),(r"\bme (back|throat|toes)\b",r"mi \1"),(r"\?!","?")]
 def jobs():
     for v in CAST:
         for k,ls in TALK.items():

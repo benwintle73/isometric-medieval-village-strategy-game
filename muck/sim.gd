@@ -60,9 +60,12 @@ func say(u: U, key: String, chance := 1.0) -> void:
 	if prim and key == "pester": key = "select"
 	var all: Array = D.TALK[key] + ([] if prim else D.TALK.get(key + ("_f" if u.girl else "_m"), [])); var fresh := all.filter(func(l): return not l in _said)
 	if fresh.is_empty(): fresh = all
-	var tx: String = fresh[rng.randi() % fresh.size()]; _said.append(tx)
+	var tx: String = fresh[rng.randi() % fresh.size()]
+	ev("say", {"id": u.id, "text": tx, "girl": u.girl, "kid": not u.grown(), "key": key})
+## told by whoever plays the lines, so only what was heard counts as used up
+func heard(tx: String) -> void:
+	_said.append(tx)
 	if _said.size() > 45: _said.pop_front()
-	ev("say", {"id": u.id, "text": tx, "girl": u.girl, "kid": not u.grown()})
 func note(t: String, kind := "", at := Vector2(-1, -1)) -> void: ev("note", {"text": t, "kind": kind, "at": at})
 
 # ------------------------------------------------------------------ the calendar

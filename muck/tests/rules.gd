@@ -2,10 +2,12 @@ extends SceneTree
 ## Rules that must never break, watched every tick over long games: fences hold, and people keep to their own
 func _init() -> void:
 	var bad := 0
-	for n in [1, 2, 5]:
+	var forever := OS.has_environment("LONG")
+	for n in [1, 2, 5] if not forever else [3]:
 		seed(n); var s := Sim.new(); s.new_game(n, 100 + n + int(OS.get_environment("SEED"))); s.free = true
+		if forever: s = Sim.new(); s.new_game(3, 7 + int(OS.get_environment("SEED")), true, true)
 		var broke := 0; var out := 0; var wrong := {}; var couples := {}; var young := 0; var seen_ := {}
-		for t in 12000:
+		for t in (12000 if not forever else 9000):
 			if t % 20 == 0: Bot.act(s)
 			var was := {}; for u in s.units: was[u.id] = Vector2i(u.pos)
 			var pens := s.of("pasture", false).size()

@@ -11,10 +11,12 @@ static func ready_() -> void:
 	for f in ["albedo", "normal"]:
 		var im: Image = load("res://assets/tex/%s.webp" % f); var l: Array[Image] = []
 		for i in 16: var p := im.get_region(Rect2i(i % 4 * 512, i / 4 * 512, 512, 512)); p.convert(Image.FORMAT_RGB8); p.generate_mipmaps(); l.append(p)
+		im = load("res://assets/tex/%s2.webp" % f)      # brick, steam and concrete
+		for i in 8: var p := im.get_region(Rect2i(i % 4 * 512, i / 4 * 512, 512, 512)); p.convert(Image.FORMAT_RGB8); p.generate_mipmaps(); l.append(p)
 		var a := Texture2DArray.new(); a.create_from_images(l); arrays.append(a)
 	mat = make(preload("res://shaders/scan.gdshader")); leaf = make(preload("res://shaders/leaf.gdshader"))
 	leaf.set_shader_parameter("leaves", load("res://assets/tex/leaves.webp") if ResourceLoader.exists("res://assets/tex/leaves.webp") else null)
-	for f in ["buildings", "trees", "tools"]:
+	for f in ["buildings", "ages", "trees", "tools"]:
 		if not ResourceLoader.exists("res://assets/mesh/%s.glb" % f): continue
 		var s: Node = load("res://assets/mesh/%s.glb" % f).instantiate()
 		for c in s.find_children("*", "MeshInstance3D", true, false):

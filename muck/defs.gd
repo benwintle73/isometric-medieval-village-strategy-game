@@ -1,7 +1,7 @@
 class_name D
 ## Every number and every word of the campaign.
 
-const S := 56                    # the map is square
+static var S := 56               # the map is square; the endless village has a bigger one
 const DAY := 60.0                # seconds
 const DAYS := 2                  # per season
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]

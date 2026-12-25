@@ -1,6 +1,7 @@
 extends Node
 ## Ties the rules, the picture, the buttons and the sound together. Mouse, touch and keys are all read here.
 const SAVE := "user://muck.save"
+const SAVE2 := "user://endless.save"
 const PREFS := "user://muck.cfg"
 var sim: Sim
 var view := View.new()
@@ -73,7 +74,7 @@ func prefs() -> void:
 	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
 func save() -> void:
 	if screen != "play" or sim == null or (sim.result != "" and not sim.free): return
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	var f := FileAccess.open(SAVE if not sim.long else SAVE2, FileAccess.WRITE)
 	if f: f.store_var(sim.save()); f.close()
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: save(); get_tree().quit()
@@ -99,11 +100,11 @@ func title() -> void:
 func _title_cam() -> void:
 	view.shift = Vector2(0, -0.02) if hud.tall or not hud.phone else Vector2(-0.26, 0); view.want_zoom = 40.0 if hud.tall else 30.0; view.zoom = view.want_zoom
 
-func start(n: int, s: Sim = null) -> void:
+func start(n: int, s: Sim = null, forever := false) -> void:
 	frisky.clear(); busy = 0.0
 	reset_ui(); screen = "play"; ended = false
 	if s: sim = s
-	else: sim = Sim.new(); sim.new_game(n); 
+	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever)
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = 1; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)
 func reset_ui() -> void: gathering = false; picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
@@ -238,6 +239,11 @@ func _event(e: Dictionary) -> void:
 		"chop": audio.play("chop" if e.kind == "wood" else "chip", 0.55 * near.call(e.at), 0.1, 0.09)
 		"felled": audio.play("timber" if e.kind == "wood" else "stomp", 0.75 * near.call(e.at), 0.08)
 		"built": audio.play("built", 0.8)
+		"rebuilt": view.remake(e); audio.play("built", 0.45 * near.call(e.at), 0.1, 0.5)
+		"age": if screen == "play": audio.play("win"); hud.age(e.n)
+		"jobdone": audio.play("coin"); audio.play("built", 0.7)
+		"newjob": audio.play("page", 0.8)
+		"rank": audio.play("win", 0.7)
 		"hearts": audio.play("love"); audio.play("kiss")
 		"dawn": audio.play("rooster", 0.6)
 		"born": audio.play("cry", 0.85 * maxf(0.35, near.call(e.at)), 0.08, 2.0)
@@ -267,6 +273,13 @@ func ui(what: String, v = null) -> void:
 			else: hud.title(false)
 		"mission": start(v); hud.letter(v, "begin_now")
 		"begin": start(v); hud.letter(v, "begin_now")
+		"forever":
+			var f := FileAccess.open(SAVE2, FileAccess.READ); var s := Sim.new()
+			if f and s.restore(f.get_var()): start(s.mission, s)
+			else: ui("forever_new")
+		"forever_new": start(3, null, true); hud.welcome()
+		"jobs": if screen == "play": hud.jobs()
+		"drop": Long.drop(sim, v); hud.sig = "-"; hud.jobs()
 		"begin_now": hud.shut(); speed = 1
 		"resume": hud.shut(); if speed == 0: speed = last_speed
 		"menu": hud.menu()

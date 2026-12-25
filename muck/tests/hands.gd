@@ -95,4 +95,13 @@ func _ready() -> void:
 	m.ui("close"); m.ui("tab", "money"); await rest(); await press("Dear"); ok("price set", m.sim.price == 2); m.ui("close")
 	m.speed = 1; var g: int = m.sim.gold; m.ui("menu"); await rest(); await press("Save and leave"); ok("title again", m.screen == "title")
 	await press("Continue"); ok("same village back: %d %d, %d %d" % [m.sim.gold, g, m.sim.sites.size(), n + 1], m.screen == "play" and absi(m.sim.gold - g) < 60 and m.sim.sites.size() == n + 1)
+	m.ui("leave"); await rest(); await press("Endless"); ok("endless begins", m.sim.long and m.hud.modal != null); await press("Begin"); await still(); m.speed = 0
+	for i in 120: m.sim.step(0.1)
+	await rest(12); ok("jobs come in: %d" % m.sim.jobs.size(), m.sim.jobs.size() > 0); var first: String = Long.label(m.sim.jobs[0])
+	await press("Year "); ok("year opens the jobs", m.hud.modal != null); await press("No thanks"); ok("job turned down", m.sim.jobs.all(func(j): return Long.label(j) != first)); await press("Back to it"); ok("back", m.hud.modal == null)
+	m.sim.era = 1; m.sim.time = 41 / D.AGE; for i in 200: m.sim.step(0.1)
+	await rest(12); ok("rebuilt in brick", m.sim.sites.all(func(b): return b.style == 1) and m.view.builds.values().all(func(b): return b.state == "done1" or b.state == "site1"))
+	m.ui("close"); m.ui("resume"); var kept: Array = [m.sim.sites.size(), m.sim.land, m.sim.year()]; m.ui("leave"); await rest(); ok("title, small map", m.screen == "title" and D.S == 56)
+	await press("Endless"); ok("endless village back: %s" % [kept], m.sim.long and D.S == 96 and [m.sim.sites.size(), m.sim.land, m.sim.year()] == kept)
+	m.ui("leave"); await rest(); await press("Continue"); ok("campaign still there", not m.sim.long and D.S == 56 and m.sim.sites.size() == n + 1)
 	print("FAILED %d" % bad if bad else "all good"); get_tree().quit(bad)

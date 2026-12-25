@@ -2,7 +2,9 @@
 import bpy, bmesh, math, random, sys, numpy as np
 from mathutils import Vector as V, Matrix, noise
 THATCH,PLASTER,TIMBER,STONE,SLATE,BOARDS,ROCK,BARK,CLOTH,LEATHER,MUD=range(11)
-SCALE={THATCH:1.1,PLASTER:1.6,TIMBER:.9,STONE:1.15,SLATE:1.2,BOARDS:.85,ROCK:1.0,BARK:.8,CLOTH:.35,LEATHER:.5,MUD:1.0}
+BRICK,PALE,TILE,RENDER,METAL,COBBLE,TARMAC,PAVE=range(16,24)      # the later ages, in the second strip
+def LAY(layer,tag): return (layer%16+16*tag+.25,-(layer//16))
+SCALE={THATCH:1.1,PLASTER:1.6,TIMBER:.9,STONE:1.15,SLATE:1.2,BOARDS:.85,ROCK:1.0,BARK:.8,CLOTH:.35,LEATHER:.5,MUD:1.0,BRICK:1.05,PALE:.9,TILE:.8,RENDER:1.6,METAL:1.1,COBBLE:1.0,TARMAC:1.4,PAVE:1.2}
 PLAIN,WINDOW,GLOW,LEAF=0,1,2,3
 class Kit:
     def __init__(k,seed=1):
@@ -15,7 +17,7 @@ class Kit:
         for i,l in enumerate(f.loops):
             p=ps[i]
             l[k.uv].uv=[c/s for c in (uvs[i] if uvs else ((p.z,p.y) if a==0 else ((p.x,p.z) if a==1 else (p.x,p.y))))]
-            l[k.lay].uv=(layer+16*tag+.25,0); l[k.col]=(*tint,1)
+            l[k.lay].uv=LAY(layer,tag); l[k.col]=(*tint,1)
         return f
     def grid(k,f,nu,nv,layer,tint=(1,1,1),uvf=None,tag=0,smooth=True,flip=False):
         """surface from f(u,v) -> point, shared vertices so it can be smooth"""
@@ -28,7 +30,7 @@ class Kit:
                 except ValueError: continue
                 fc.smooth=smooth
                 for (a,b),l in zip(q,fc.loops):
-                    uv=uvf(a/nu,b/nv) if uvf else (a/nu,b/nv); l[k.uv].uv=(uv[0]/s,uv[1]/s); l[k.lay].uv=(layer+16*tag+.25,0)
+                    uv=uvf(a/nu,b/nv) if uvf else (a/nu,b/nv); l[k.uv].uv=(uv[0]/s,uv[1]/s); l[k.lay].uv=LAY(layer,tag)
                     t=tint(a/nu,b/nv) if callable(tint) else tint; l[k.col]=(*t,1)
     def beam(k,a,b,w=.09,h=None,layer=TIMBER,tint=(1,1,1),jit=.012,up=(0,1,0),taper=1.0,seg=1):
         """rough-hewn length of wood from a to b"""
@@ -74,19 +76,19 @@ class Kit:
                 f.smooth=smooth
                 for (a,b),l in zip(q,f.loops):
                     u=(b/sg*m+off,Ls[a]) ; u=(u[1]+off,b/sg*m) if layer in (TIMBER,) else u
-                    l[k.uv].uv=(u[0]/sc,u[1]/sc); l[k.lay].uv=(layer+16*tag+.25,0); l[k.col]=(*(tint(a/(len(pts)-1)) if callable(tint) else tint),1)
+                    l[k.uv].uv=(u[0]/sc,u[1]/sc); l[k.lay].uv=LAY(layer,tag); l[k.col]=(*(tint(a/(len(pts)-1)) if callable(tint) else tint),1)
         if cap:
             for ring,fl in ((rings[0],0),(rings[-1],1)):
                 try: f=k.bm.faces.new(ring[::-1] if not fl else ring)
                 except ValueError: continue
-                for l in f.loops: p=l.vert.co; l[k.uv].uv=(p.x/sc,p.z/sc); l[k.lay].uv=(layer+16*tag+.25,0); l[k.col]=(*(tint(fl) if callable(tint) else tint),1)
+                for l in f.loops: p=l.vert.co; l[k.uv].uv=(p.x/sc,p.z/sc); l[k.lay].uv=LAY(layer,tag); l[k.col]=(*(tint(fl) if callable(tint) else tint),1)
     def blob(k,c,r,layer,tint=(1,1,1),sub=2,rough=.25,freq=1.6,tag=0,flat=False):
         b=bmesh.new(); bmesh.ops.create_icosphere(b,subdivisions=sub,radius=1); off=V((k.r.random()*50,)*3); M={}
         for v in b.verts: p=v.co*(1+rough*noise.noise(v.co*freq+off)); M[v.index]=k.bm.verts.new(k.m@V((c[0]+p.x*r[0],c[1]+p.y*r[1],c[2]+p.z*r[2])))
         s=SCALE.get(layer,1)
         for f in b.faces:
             g=k.bm.faces.new([M[v.index] for v in f.verts]); g.smooth=not flat; n=f.normal; a=max(range(3),key=lambda i:abs(n[i]))
-            for l in g.loops: p=l.vert.co; l[k.uv].uv=((p.z/s,p.y/s) if a==0 else ((p.x/s,p.z/s) if a==1 else (p.x/s,p.y/s))); l[k.lay].uv=(layer+16*tag+.25,0); l[k.col]=(*tint,1)
+            for l in g.loops: p=l.vert.co; l[k.uv].uv=((p.z/s,p.y/s) if a==0 else ((p.x/s,p.z/s) if a==1 else (p.x/s,p.y/s))); l[k.lay].uv=LAY(layer,tag); l[k.col]=(*tint,1)
         b.free()
     def thatch(k,w,d,h,y,th=.16,tint=(1,1,1),sag=.05,nx=12,nz=7,seed=0,curve=.10,hip=0.0):
         """a real roof: thick, uneven, sagging along the ridge, ragged at the eaves"""

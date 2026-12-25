@@ -19,6 +19,26 @@ func _ready() -> void:
 				if s == "new9": m.sim._reveal(m.sim.far, 9); m.go(m.sim.far); m.view.focus = m.sim.far; m.view.zoom = 15; m.view.want_zoom = 15
 				for i in 40: await get_tree().process_frame
 				await shot(s)
+			"expo0", "expo1", "expo2", "expo3":      # every building of one age, side by side
+				m.ui("forever_new"); m.ui("begin_now"); var q: Sim = m.sim; q.era = int(s.right(1))
+				for b in q.sites.duplicate(): q._ruin(b)
+				q.units = q.units.slice(0, 3)
+				q._reveal(q.start, 30)
+				var o := Vector2i(q.start) - Vector2i(8, 6)
+				for a in [["hut", 0, 0], ["hut", 3, 0], ["hut", 6, 0], ["church", 9, 0], ["tower", 13, 0], ["bakery", 0, 5], ["wizard", 4, 5], ["coop", 7, 5], ["well", 10, 5], ["pasture", 11, 5]]:
+					for y in range(-1, D.B[a[0]].h + 1): for x in range(-1, D.B[a[0]].w + 1): var t: Vector2i = o + Vector2i(a[1] + x, a[2] + y); q.terrain[t.y * D.S + t.x] = Sim.GRASS; q._a.set_point_solid(t, false)
+					q._put(a[0], o + Vector2i(a[1], a[2]), true)
+				m.view.show_sim(q); m.view.want_zoom = float(OS.get_environment("Z") if OS.has_environment("Z") else "20"); m.view.zoom = m.view.want_zoom; m.view.focus = q.start; m.speed = 0
+				for i in 30: await get_tree().process_frame
+				await shot(s)
+			"age0", "age1", "age2", "age3":      # a played village, from tests/long.gd with DUMP
+				var f := FileAccess.open("%s/%s.sav" % [OS.get_environment("SAVES"), s], FileAccess.READ); var q := Sim.new(); q.restore(f.get_var()); m.start(q.mission, q); m.view.focus = q.start
+				if OS.has_environment("Z"): m.view.want_zoom = float(OS.get_environment("Z")); m.view.zoom = m.view.want_zoom
+				for i in 40: await get_tree().process_frame
+				await shot(s)
+			"jobs": m.hud.jobs(); await shot(s)
+			"newage": m.hud.age(2); await shot(s); m.ui("resume")
+			"welcome": m.ui("forever_new"); await shot(s)
 			"letter": m.ui("mission", 0); await shot(s)
 			"play":
 				m.ui("begin", 0); m.ui("begin_now")

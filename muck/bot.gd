@@ -17,23 +17,32 @@ static func act(s: Sim) -> void:
 	if want.call("church") and s.of("church", false).is_empty(): plan.append("church")
 	if want.call("wizard") and s.of("wizard", false).is_empty(): plan.append("wizard")
 	if s.of("well", false).size() * 10 < ppl: plan.append("well")
+	if s.long:
+		for j in s.jobs: if j.k == "build" and s.of(j.x, false).size() < j.base + j.n: plan.push_front(j.x)
+		if s.cows().any(func(c): return c.home < 0) and s.pasture_room() == null and s.of("pasture", false).size() * 14 < ppl: plan.append("pasture")
 	for t in plan:
 		if not t in allow: continue
-		if s.gold < D.B[t].cost: break
+		if s.gold < s.price_of(t): break
 		if s.wood < D.B[t].wood or s.stone < D.B[t].stone:
 			if s.marks.is_empty(): s.mark_near(s.start, "wood" if s.wood < D.B[t].wood else "stone", 4)
 			break
+		var had := s.sites.size()
 		for i in 60:
-			var q := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(4, 11))
+			var q := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(4, 11.0 if not s.long else 9.0 + 2.2 * sqrt(s.sites.size())))
 			if s.can_place(t, q) == "": s.place(t, q); break
+		if s.sites.size() == had and s.sites.size() > 8:      # no room in the middle
+			for i in 60:
+				var q := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(11, 22))
+				if s.can_place(t, q) == "": s.place(t, q); break
 	if ppl < 7: s.price = 1
 	else: s.price = 1
 	s.tax = 1
 	var n := func(j: String) -> int: return s.folk().filter(func(u): return u.job == j or (u.task.get("k", "") == "train" and D.TRAIN[s.site(u.task.b).type][0] == j)).size()
+	if s.long: _long(s, adults, n)
 	var goal_fight: bool = d.has("guard")
-	var army := 2 if not goal_fight else (8 if d.guard[0] == "giant" else 6)
+	var army := (2 if not s.long else maxi(2, ppl / 6)) if not goal_fight else (8 if d.guard[0] == "giant" else 6)
 	if goal_fight and d.guard.size() > 1: army += 4
-	if d.goal[0][0] == "kill" and d.goal[0][1] == "wolf": army = 4
+	if d.goal.size() and d.goal[0][0] == "kill" and d.goal[0][1] == "wolf": army = 4
 	for tr in [["wizard", 1], ["church", 1], ["tower", mini(army, adults - 5) if plan.is_empty() or not goal_fight else 1]]:
 		for b in s.of(tr[0]):
 			if n.call(D.TRAIN[tr[0]][0]) < tr[1] and s.gold > D.TRAIN[tr[0]][1] + 40: s.train(b.id)
@@ -55,3 +64,21 @@ static func act(s: Sim) -> void:
 		if it.size() and not s.folk().any(func(u): return u.task.get("k", "") == "pick"):
 			var men := s.folk().filter(func(u): return u.job == "soldier")
 			if men.size(): s.order([men[0].id], it[0].pos, -1, -1, it[0].id)
+
+## The odd jobs of the endless village
+static func _long(s: Sim, adults: int, n: Callable) -> void:
+	var by := s.of("tower"); 
+	for j in s.jobs:
+		match j.k:
+			"wood", "stone": if s.marks.size() < 3: s.mark_near(s.start, j.k, 5)
+			"soldiers": if by.size() and n.call("soldier") < j.n and s.gold > 80: s.train(by[0].id)
+			"happy": s.price = 0; s.tax = 0
+			"item":
+				var it := s.items.filter(func(i): return i.t == j.x)
+				if it.size() and not s.folk().any(func(u): return u.task.get("k", "") == "pick"):
+					var men := s.folk().filter(func(u): return u.job == "soldier" and u.food > 50); if men.is_empty(): men = s.grown().filter(func(u): return u.food > 60)
+					if men.size(): s.order([men[0].id], it[0].pos, -1, -1, it[0].id)
+			"nest", "crypt", "giant":
+				var foe := s.unit(j.u); var men := s.folk().filter(func(u): return u.job in ["soldier", "wizard"] and not u.order and u.food > 45)
+				if foe and not s.night() and men.size() >= (9 if j.k == "giant" else 5): s.order(men.map(func(u): return u.id), foe.pos, foe.id)
+	if s.mark_near(s.start, "wood", 0) == 0 and s.marks.is_empty() and s.wood < 60: s.mark_near(s.start, "wood", 4); s.mark_near(s.start, "stone", 2)

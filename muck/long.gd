@@ -1,0 +1,202 @@
+class_name Long
+## The village that never ends: one bigger map, a stream of jobs, and four ages of building.
+const S := 96                    # how wide its land is
+const CROWD := 170               # nobody is born past this, so a phone can keep up
+const LAND := {"id": "long", "name": "Forever", "seed": 1, "gold": 420, "men": 3, "women": 3, "cows": 5, "tame": 1, "goal": [],
+	"build": ["hut", "well", "coop", "pasture", "field", "bakery", "tower", "church", "wizard"], "have": ["hut", "hut", "well", "coop"], "wild": 1, "raid": ["mix", 150.0, 1]}
+
+const AGES := [
+	{"name": "Mud and Thatch", "from": 0},
+	{"name": "Brick and Slate", "from": 40, "say": "Somebody has found out how to bake mud. They are calling it brick and they will not stop talking about it.\n\nThe village is being rebuilt, one house at a time. The wizard has bought a telescope. He says it is for the stars."},
+	{"name": "Steam and Soot", "from": 85, "say": "A man has boiled a kettle so hard that it did some work. Now everybody wants one.\n\nThere will be chimneys. There will be a police station with a clock on it, so that people know exactly how late the police are. Two families can share a house if they do not mind hearing each other."},
+	{"name": "Glass and Concrete", "from": 135, "say": "Welcome to the modern world. It has flat roofs that leak, cars that do not start and bread in bags.\n\nThree families can share a building now. The cows have a solar panel. The wizard has a very large dish and has stopped explaining himself."},
+]
+const NAMES := {
+	"hut": ["Hut", "Brick House", "Terraced House", "Modern Home"], "well": ["Well", "Village Pump", "Water Tank", "Water Tower"], "coop": ["Hen House", "Poultry House", "Egg Shed", "Egg Farm"],
+	"pasture": ["Pasture", "Paddock", "Dairy Yard", "Dairy Farm"], "field": ["Wheat Field", "Wheat Field", "Wheat Field", "Wheat Field"], "bakery": ["Bakery", "Bakehouse", "Bread Factory", "Supermarket"],
+	"tower": ["Guard Tower", "Watch House", "Police Station", "Police HQ"], "church": ["Church", "Spired Church", "Brick Church", "Modern Church"], "wizard": ["Wizard's House", "Observatory", "Laboratory", "Science Centre"]}
+const SAYS := {
+	"hut": ["", "Straight walls. One couple, four children and a door that shuts.", "Two couples, side by side, listening.", "Three couples. The car does not start."],
+	"well": ["", "You pump. Water comes out. It is usually water.", "A great big tub on legs. Do not look in it.", "Clean water from high up. Nobody trusts it."],
+	"coop": ["", "The hens have windows now. More eggs.", "Tin roof, more hens, more eggs.", "A great many hens. A very great many eggs."],
+	"pasture": ["", "Five cows and a painted fence.", "Five cows and an iron fence they cannot chew.", "Five cows and a solar panel."],
+	"bakery": ["", "A shop window, so you can see what you cannot afford.", "Three loaves from a sheaf, and a chimney you can see from the next county.", "Four loaves from a sheaf. All of them square."],
+	"tower": ["", "Trains soldiers. Has a nice little hat on.", "Trains soldiers. There is a clock, so you know how late they are.", "Trains soldiers. There is a car. Nobody has the keys."],
+	"church": ["", "Trains priests. The dead stay where you put them.", "Trains priests. The dead stay down out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace."],
+	"wizard": ["", "Trains wizards. He says the telescope is for the stars.", "Trains wizards. Mind the green bit.", "Trains wizards. They call themselves scientists now. Same hats."]}
+const HOLD := [1, 1, 2, 3]       # couples under one roof
+const DEAR := [1.0, 1.7, 2.8, 4.5]     # what building costs, age by age
+const LOAVES := [2, 2, 3, 4]
+const RANKS := [[0, "Puddle"], [14, "Hamlet"], [24, "Village"], [40, "Big Village"], [60, "Town"], [85, "Market Town"], [115, "City"], [150, "Great City"]]
+
+static func title(type: String, style: int) -> String: return NAMES[type][style] if style > 0 else D.B[type].name
+static func words(type: String, style: int) -> String: return SAYS[type][style] if style > 0 and SAYS.has(type) else D.B[type].say
+static func price(type: String, style: int) -> int: return int(D.B[type].cost * DEAR[style] / 5) * 5
+static func model(type: String, style: int) -> String: return "a%d%s" % [style, type] if style > 0 and type != "field" else type
+static func rank(n: int) -> String:
+	var r := ""
+	for q in RANKS: if n >= q[0]: r = q[1]
+	return r
+
+# ------------------------------------------------------------------ jobs
+# what sort, then who asks and what for. %d is how many
+const ASK := {
+	"people": [["King Osbert the Loud", "I like a crowd. Make it %d people, and tell them to look pleased."], ["The Royal Census", "We counted your village and got bored too soon. Get to %d so that it is worth the walk."], ["Mrs Trotter, No. 2", "It is too quiet. Get us up to %d people so I have somebody to talk about."]],
+	"cows": [["The Royal Dairy", "The King has taken to baths of milk. Have %d cows behind fences."], ["A Cow", "Moo. (We think it wants there to be %d of them, fenced.)"], ["The Duke of Muckle", "I bet a man that you could not keep %d cows. Please keep %d cows. I need the money."]],
+	"meals": [["The Royal Kitchens", "Put %d meals by. The King is coming. He may not. It is still wise."], ["The Doctor", "They are eating as fast as you cook. Get %d meals ahead of them."], ["An Old Man", "I remember the bad winter. We ate the table. Put %d meals by."]],
+	"born": [["The Royal Matchmaker", "%d more babies, please. You know how it is done. If you do not, ask next door. We can all hear them."], ["The Midwife", "I am paid by the baby. %d more and I can retire."]],
+	"earn": [["The Royal Treasury", "Earn %d gold. How is your business. A tenth of it is ours."], ["Mr Pinch, Collector", "I would like to see you earn %d gold. I would like to stand quite close while you do it."]],
+	"wood": [["The Carpenter", "Chop me %d wood. I have a very good idea for a chair."], ["The Royal Navy", "We need %d wood for a boat. The last one was made of bread."]],
+	"stone": [["The Mason", "Dig out %d stone. The King wants a statue. He wants it bigger than he is."], ["The Highways Man", "%d stone to fill a hole in the road. We lost a horse in it. And a road."]],
+	"soldiers": [["The Captain of the Guard", "Have %d soldiers. Two is a queue. More is an army."], ["A Nervous Man", "I heard a noise. Could there be %d soldiers, please. By tonight, if possible."]],
+	"wolf": [["The Huntsman", "See off %d wolves. I would do it myself, but they know me."], ["A Hen", "Cluck. (%d wolves, dead. She was very firm about it.)"]],
+	"bread": [["The Baker", "Bake %d loaves. My mother is coming and she counts."], ["The Royal Toast Office", "%d loaves. Sliced, when somebody works out how."]],
+	"weds": [["The Vicar", "%d more couples under one roof. They are doing it in the hay and I have to bless that hay."], ["Mrs Trotter, No. 2", "Marry off %d couples. I have bought a hat."]],
+	"build": [["The Royal Planner", "Build %d more: %s. I have already drawn it on the map, in ink."], ["The Neighbours", "We would like %d more: %s. Not next to us."]],
+	"happy": [["The Royal Jester", "Get the village mood up to %d. I have tried jokes. They threw a cabbage."], ["The King's Doctor", "They look glum. Get the mood up to %d. Try lower prices. Do not try leeches."]],
+	"item": [["The Royal Lost Property Office", "The King has lost his %s again. It is out there in the wild somewhere. Go and look."], ["King Osbert the Loud", "I put my %s down for one minute. Find it. Say nothing to the Queen."]],
+	"nest": [["The Beekeeper", "Those are not bees. Please burn out the wasp nest. I am in the pond and I am not coming out."]],
+	"crypt": [["The Bishop", "There is an old crypt out there and the lid is loose. Knock it down by daylight."]],
+	"giant": [["King Osbert the Loud", "There is a giant. He has sat on a duke. It was one of the good dukes. Fell him."]]}
+const DONE := ["Done, and hardly anybody hurt.", "The King nodded. He may have been asleep.", "Very good. Nobody expected that.", "Lovely. It will not last.", "Paid in full, with only one bent coin."]
+const SHORT := {"people": "People", "cows": "Cows fenced", "meals": "Meals put by", "born": "Babies born", "earn": "Gold earned", "wood": "Wood chopped", "stone": "Stone dug", "soldiers": "Soldiers", "wolf": "Wolves killed", "bread": "Loaves baked", "weds": "Couples wed", "happy": "Village mood", "nest": "Burn out the nest", "crypt": "Knock down the crypt", "giant": "Fell the giant"}
+const GOODS := ["teapot", "shovel", "crown", "cheese"]
+
+static func count(s: Sim, j: Dictionary) -> int:
+	var x := 0
+	match j.k:
+		"people": x = s.folk().size()
+		"cows": x = s.tame()
+		"meals": x = s.meals()
+		"born": x = s.born
+		"earn": x = s.earned
+		"wood", "stone", "bread", "weds": x = s.tally.get(j.k, 0)
+		"soldiers": x = s.folk().filter(func(u): return u.job == "soldier").size()
+		"wolf", "nest", "crypt", "giant": x = s.kills.get(j.k, 0)
+		"build": x = s.of(j.x).size()
+		"happy": x = mood(s)
+		"item": x = 1 if s.got.has(j.x) else 0
+	return clampi(x - j.base, 0, j.n)
+static func mood(s: Sim) -> int: return int(s.folk().reduce(func(a, u): return a + u.mood, 0.0) / maxf(1, s.folk().size()))
+static func label(j: Dictionary) -> String:
+	if j.k == "item": return "Find the %s" % j.x.capitalize()
+	if j.k == "build": return "Build: %s" % title(j.x, j.get("age", 0))
+	return SHORT[j.k]
+
+## Something the village could sensibly be asked for next
+static func ask(s: Sim) -> Dictionary:
+	var pop := s.folk().size(); var r := s.rng; var pool: Array = []; var now: Array = s.jobs.map(func(j): return j.k); var army := s.folk().filter(func(u): return u.job == "soldier").size()
+	var j := {"id": s.next, "x": "", "base": 0, "by": 0, "age": s.era}; s.next += 1
+	# the first few teach the ropes
+	for q in [["pasture", 1], ["hut", 3], ["field", 1], ["tower", 1], ["bakery", 1], ["church", 1], ["wizard", 1]]:
+		if s.of(q[0], false).size() < q[1] and s.jobs_done >= [0, 0, 2, 3, 3, 6, 9][["pasture", "hut", "field", "tower", "bakery", "church", "wizard"].find(q[0])] and not s.jobs.any(func(o): return o.x == q[0]):
+			j.k = "build"; j.x = q[0]; j.n = q[1] - s.of(q[0]).size(); j.base = s.of(q[0]).size(); return _word(s, j, 60)
+	if pop < CROWD * 0.88: pool += ["people", "people", "born", "weds"]
+	if s.of("pasture").size() and s.tame() < 45: pool.append("cows")
+	pool += ["meals", "earn", "wood", "stone", "build", "build"]
+	if s.of("tower").size() and army < maxi(4, pop / 5): pool.append("soldiers")
+	if s.raid_n > 1 and s.of("tower").size(): pool.append("wolf")
+	if s.of("bakery").size() and s.of("field").size(): pool.append("bread")
+	if mood(s) < 68: pool += ["happy", "happy"]
+	if pop >= 13: pool += ["item", "item"]
+	if army >= 5 and pop >= 22: pool += ["nest", "crypt"]
+	if army >= 8 and pop >= 40: pool += ["giant", "giant"]
+	pool = pool.filter(func(k): return not k in now and not k in s.lately)
+	if pool.is_empty(): return {}
+	j.k = pool[r.randi() % pool.size()]
+	var fee := 50 + pop * 2
+	match j.k:
+		"people": j.n = mini(CROWD - 4, pop + maxi(3, int(pop * 0.22))); fee += 30
+		"cows": j.n = s.tame() + r.randi_range(2, 4)
+		"meals": j.n = maxi(25, int((s.meals() * 1.2 + pop * 1.1) / 5) * 5)
+		"born": j.n = 3 + pop / 12
+		"earn": j.n = (150 + pop * 12) / 50 * 50
+		"wood": j.n = (24 + s.jobs_done * 2) / 6 * 6
+		"stone": j.n = (18 + s.jobs_done * 2) / 6 * 6
+		"soldiers": j.n = army + r.randi_range(2, 3)
+		"wolf": j.n = 3 + s.raid_n / 4
+		"bread": j.n = 20 + pop / 10 * 5
+		"weds": j.n = 1 + pop / 25
+		"happy": j.n = mini(78, mood(s) + 12)
+		"build":
+			var c: Array = []
+			if s.empty_hut() == null: c += ["hut", "hut", "hut"]
+			if s.of("coop").size() * 6 < pop: c += ["coop", "coop"]
+			if s.of("well").size() * 12 < pop: c += ["well", "well"]
+			if s.of("field").size() * 14 < pop: c.append("field")
+			if s.of("bakery").size() * 26 < pop: c.append("bakery")
+			if s.of("tower").size() * 40 < pop: c.append("tower")
+			if s.of("church").size() * 60 < pop: c.append("church")
+			if s.of("pasture").size() * 14 < pop: c.append("pasture")
+			c = c.filter(func(t): return s.of(t, false).size() == s.of(t).size())
+			if c.is_empty(): return {}
+			j.x = c[r.randi() % c.size()]; j.n = 2 if j.x == "hut" and pop > 20 else 1; fee += int(s.price_of(j.x) * j.n * 0.6)
+		"item":
+			j.x = GOODS[r.randi() % 4]; j.n = 1; fee += 60; var p := _wild(s, 17, 34, 4); if p.x < 0: return {}
+			s.got.erase(j.x); s._item(j.x, p); j.at = p
+		"nest", "crypt", "giant":
+			j.n = 1; fee += {"nest": 120, "crypt": 180, "giant": 350}[j.k]; var p := _wild(s, 24, 44, 11); if p.x < 0: return {}
+			var u := s._spawn(j.k, p); u.hold = p; u.wait = 0.0; j.u = u.id; j.at = p
+	if j.k in ["born", "earn", "wood", "stone", "bread", "weds"]: j.base = s.earned if j.k == "earn" else (s.born if j.k == "born" else s.tally.get(j.k, 0))
+	if j.k in ["wolf", "nest", "crypt", "giant"]: j.base = s.kills.get(j.k, 0)
+	if j.k == "build": j.base = s.of(j.x).size()
+	if j.k in ["meals", "wood", "stone", "bread", "earn", "cows"] and s.jobs_done > 4 and r.randf() < 0.4: j.by = s.day() + 7; fee *= 2
+	return _word(s, j, fee)
+static func _word(s: Sim, j: Dictionary, fee: int) -> Dictionary:
+	var a: Array = ASK[j.k][s.rng.randi() % ASK[j.k].size()]; var tx: String = a[1]
+	j.who = a[0]; j.gold = fee / 5 * 5
+	if j.k == "build": tx = tx % [j.n, title(j.x, s.era)]
+	elif j.k == "item": tx = tx % j.x
+	elif tx.count("%d") == 2: tx = tx % [j.n, j.n]
+	elif "%d" in tx: tx = tx % j.n
+	j.say = tx; return j
+## A reachable spot out in the wild, r0 to r1 from the middle and clear of any building
+static func _wild(s: Sim, r0: float, r1: float, clear: float) -> Vector2:
+	for i in 120:
+		var p := s.start + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(r0, r1); var t := Vector2i(p)
+		if t.x < 4 or t.y < 4 or t.x > D.S - 5 or t.y > D.S - 5 or not s.open(t) or s.sites.any(func(b): return b.mid().distance_to(p) < clear): continue
+		if s._reach(s.start + Vector2(0, 1), p): return Vector2(t) + Vector2(0.5, 0.5)
+	return Vector2(-1, -1)
+
+## Twice a second
+static func tick(s: Sim) -> void:
+	# never quite the end
+	if s.grown().size() < 2:
+		for girl in [false, true]:
+			var u := s._folk(girl, s.start + Vector2(1 if girl else 0, 4)); u.age = 19.0; u.mum = -200 - u.id
+		s.gold = maxi(s.gold, 150); s.note("Two strangers have found an empty village. They have moved in and changed the locks.", "good", s.start)
+	# the years
+	var want := 0
+	for i in AGES.size(): if s.year() >= AGES[i].from: want = i
+	if want > s.era: s.era = want; s.ev("age", {"n": want})
+	s.fix_t -= 0.5
+	if s.fix_t <= 0:
+		s.fix_t = 2.5
+		var old := s.sites.filter(func(b): return b.done and b.style < s.era and b.type != "field")
+		if old.size():
+			old.sort_custom(func(a, b): return a.mid().distance_squared_to(s.start) < b.mid().distance_squared_to(s.start))
+			var b: Site = old[0]; b.style += 1; b.hp = D.B[b.type].hp; s.ev("rebuilt", {"id": b.id, "at": b.mid()})
+	var n := s.folk().size(); var r := rank(maxi(n, s.most))
+	s.most = maxi(s.most, n)
+	if r != s.rank: if s.rank != "": s.note("You are now a %s. There is a sign." % r, "good"); s.ev("rank")
+	s.rank = r
+	# the jobs
+	for j in s.jobs.duplicate():
+		if count(s, j) >= j.n:
+			s.jobs.erase(j); s.jobs_done += 1; _lately(s, j.k); s.gold += j.gold; s.job_t = minf(s.job_t, 6.0)
+			s.note("%s: done. %s +%d gold." % [label(j), DONE[s.rng.randi() % DONE.size()], j.gold], "coin", j.get("at", Vector2(-1, -1))); s.ev("jobdone")
+		elif j.by > 0 and s.day() >= j.by: s.jobs.erase(j); _lately(s, j.k); s.note("%s: too late. %s got bored and went home." % [label(j), j.who], "bad")
+	s.job_t -= 0.5
+	if s.jobs.size() < (2 if s.jobs_done < 3 else 3) and s.job_t <= 0:
+		s.job_t = 7.0; var j := ask(s)
+		if not j.is_empty(): s.jobs.append(j); s.note("New job from %s: %s" % [j.who, j.say], "", j.get("at", Vector2(-1, -1)) if j.k != "item" else Vector2(-1, -1)); s.ev("newjob")
+static func _lately(s: Sim, k: String) -> void:
+	s.lately.append(k)
+	if s.lately.size() > 3: s.lately.pop_front()
+## Not that one, thank you
+static func drop(s: Sim, id: int) -> void:
+	for j in s.jobs.duplicate():
+		if j.id != id: continue
+		s.jobs.erase(j); _lately(s, j.k); s.job_t = 15.0
+		if j.has("u") and s.unit(j.u): s.unit(j.u).alive = false
+		if j.k == "item": s.items = s.items.filter(func(i): return i.t != j.x)

@@ -111,8 +111,9 @@ func play_frame(s: Sim) -> void:
 	clear(); size_up(); sim = s
 	over = Over.new(); over.hud = self; root.add_child(over)
 	top = box(false, 6); root.add_child(top); top.position = Vector2(10, 10)
-	top.add_child(chip("gold", "icoin")); top.add_child(chip("people", "ifolk")); top.add_child(chip("food", "iegg"))
+	top.add_child(chip("gold", "icoin")); top.add_child(chip("people", "ifolk"))
 	stores = box(false, 6) if tall else top; if tall: root.add_child(stores)
+	(stores if s.long else top).add_child(chip("food", "iegg"))
 	stores.add_child(chip("wood", "iwood")); stores.add_child(chip("stone", "istone"))
 	right = box(false, 6); root.add_child(right)
 	var dial := Dial.new(); dial.hud = self; right.add_child(dial)
@@ -200,8 +201,8 @@ func open_build() -> void:
 	for k in allowed:
 		var d: Dictionary = D.B[k]
 		var b := button("", PAPER, func(): if not sc.moved: main.ui("place", k), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(112, 118); b.mouse_filter = Control.MOUSE_FILTER_PASS
-		var c := box(true, -2); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.offset_top = 3; b.add_child(c); c.add_child(pic(k, 62))
-		var nm := text(d.name, 14, INK, head_font); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(nm)
+		var c := box(true, -2); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.offset_top = 3; b.add_child(c); c.add_child(pic(Long.model(k, sim.era), 62))
+		var nm := text(Long.title(k, sim.era), 14, INK, head_font); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(nm)
 		var pr := box(false, 1); pr.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(pr); var ls: Array = []
 		for q in [["icoin", "cost", "gold"], ["iwood", "wood", "wood"], ["istone", "stone", "stone"]]:
 			if d[q[1]] > 0: pr.add_child(pic(q[0], 16)); var l := text(str(d[q[1]]), 16, INK, head_font); pr.add_child(l); ls.append([l, q[2], d[q[1]]])
@@ -210,10 +211,10 @@ func open_build() -> void:
 
 func open_place(type: String) -> void:
 	var d: Dictionary = D.B[type]
-	var v := _open(520, "place"); var h := box(false, 10); v.add_child(h); h.add_child(pic(type, 60)); var c := box(true, -2); grow(c); h.add_child(c)
-	c.add_child(text(d.name, 21, INK, head_font)); c.add_child(fold(text(d.say, 15, SOFT)))
+	var v := _open(520, "place"); var h := box(false, 10); v.add_child(h); h.add_child(pic(Long.model(type, sim.era), 60)); var c := box(true, -2); grow(c); h.add_child(c)
+	c.add_child(text(Long.title(type, sim.era), 21, INK, head_font)); c.add_child(fold(text(Long.words(type, sim.era), 15, SOFT)))
 	live["err"] = text("", 16, ALARM, bold_font); v.add_child(live.err)
-	var r := box(false, 8); v.add_child(r); r.add_child(grow(button("Cancel", PAPER, func(): main.ui("cancel")))); live["ok"] = button("Build  %d" % d.cost, GREEN, func(): main.ui("confirm"), "icoin", 20); grow(live.ok); r.add_child(live.ok)
+	var r := box(false, 8); v.add_child(r); r.add_child(grow(button("Cancel", PAPER, func(): main.ui("cancel")))); live["ok"] = button("Build  %d" % sim.price_of(type), GREEN, func(): main.ui("confirm"), "icoin", 20); grow(live.ok); r.add_child(live.ok)
 	_place_sheet()
 
 func open_gather() -> void:
@@ -279,12 +280,12 @@ func open_aim(k: String) -> void:
 
 func open_site(s: Site) -> void:
 	var d: Dictionary = D.B[s.type]
-	var v := _open(540, "site"); var h := box(false, 10); v.add_child(h); h.add_child(pic(s.type, 74)); var c := box(true, 0); grow(c); h.add_child(c)
-	c.add_child(text(d.name, 22, INK, head_font)); live["about"] = fold(text("", 15, SOFT)); live.about.custom_minimum_size.y = 42; c.add_child(live.about); h.add_child(_x())
+	var v := _open(540, "site"); var h := box(false, 10); v.add_child(h); h.add_child(pic(Long.model(s.type, s.style), 74)); var c := box(true, 0); grow(c); h.add_child(c)
+	c.add_child(text(Long.title(s.type, s.style), 22, INK, head_font)); live["about"] = fold(text("", 15, SOFT)); live.about.custom_minimum_size.y = 42; c.add_child(live.about); h.add_child(_x())
 	var r := box(false, 8); v.add_child(r)
 	if D.TRAIN.has(s.type) and s.done: live["train"] = button("Train a %s  %d" % D.TRAIN[s.type], GREEN, func(): main.ui("train", s.id), "icoin", 18, Vector2(12, 9)); grow(live.train); r.add_child(live.train)
 	if s.type == "field": live["sow"] = button("Sow the wheat", GREEN, func(): main.ui("sow", s.id)); grow(live.sow); r.add_child(live.sow)
-	r.add_child(button("Sell  %d" % int(d.cost * (0.5 if s.done else 1.0)), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
+	r.add_child(button("Sell  %d" % (int(d.cost * 0.5) if s.done else Long.price(s.type, s.style)), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
 	_place_sheet()
 
 func _live() -> void:
@@ -322,7 +323,7 @@ func _live() -> void:
 					"pasture": a = "%d of 5 cows, %d pails of milk." % [sim.herd(s).size(), s.stock]
 					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + ".") if ns.size() else "Empty. A couple will move in."
 					"field": a = _field_word(s)
-					_: a = D.B[s.type].say
+					_: a = Long.words(s.type, s.style)
 				if s.hp < D.B[s.type].hp * 0.95 and s.type != "field": a += " Damaged."
 			live.about.text = a
 			if live.has("train"): live.train.disabled = sim.gold < D.TRAIN[s.type][1]
@@ -349,7 +350,48 @@ func say(tx: String, kind := "", at := Vector2(-1, -1)) -> void:
 	news.add_child(b)
 	while news.get_child_count() > (2 if phone else 4): var o := news.get_child(0); news.remove_child(o); o.queue_free()
 
+## The endless village: what year it is, and the jobs, which open when pressed
+func _jobs() -> void:
+	var s := "%d %s %d" % [sim.year(), sim.rank, sim.jobs_done]
+	for j in sim.jobs: s += "%d:%d:%d " % [j.id, Long.count(sim, j), sim.day()]
+	if s == sig: return
+	sig = s
+	for c in goals.get_children(): goals.remove_child(c); c.queue_free()
+	var add := func(tx: String, c: Color):
+		var b := button(tx, c, func(): main.ui("jobs"), "", 15, Vector2(10, 4)); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.add_theme_font_override("font", bold_font); goals.add_child(b)
+	add.call("Year %d   %s" % [maxi(1, sim.year()), sim.rank], BLUE)
+	for j in sim.jobs:
+		var n := Long.count(sim, j); var late: bool = j.by > 0 and j.by - sim.day() <= 2
+		add.call(Long.label(j) + ("   %d / %d" % [n, j.n] if j.n > 1 else "") + ("   %d days" % maxi(1, j.by - sim.day()) if j.by > 0 else ""), RED if late else Color(0.10, 0.08, 0.065, 0.88))
+	_place_sheet()
+
+func jobs() -> void:
+	var v := _modal(540, [button("Back to it", GREEN, func(): main.ui("resume"), "", 21)])
+	v.add_child(text("Jobs", 28, INK, head_font)); v.add_child(fold(text("Year %d. A %s of %d people. %d jobs done." % [maxi(1, sim.year()), sim.rank, sim.folk().size(), sim.jobs_done], 16, SOFT)))
+	for j in sim.jobs:
+		var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", round_(Color(0, 0, 0, 0.28), 12, 2, Vector2(12, 9))); v.add_child(p); var c := box(true, 3); p.add_child(c)
+		c.add_child(fold(text(Long.label(j) + ("   %d / %d" % [Long.count(sim, j), j.n] if j.n > 1 else ""), 19, INK, head_font))); c.add_child(fold(text("\"%s\"" % j.say, 16, INK))); c.add_child(fold(text(j.who, 14, SOFT)))
+		var r := box(false, 8); c.add_child(r); var g := text("Pays %d" % j.gold + ("   %d days left" % maxi(1, j.by - sim.day()) if j.by > 0 else ""), 16, Color(0.95, 0.80, 0.42), bold_font); r.add_child(grow(g))
+		if j.has("at") and j.k != "item": r.add_child(button("Show me", BLUE, func(): main.ui("resume"); main.go(j.at), "", 15, Vector2(10, 5)))
+		r.add_child(button("No thanks", PAPER, func(): main.ui("drop", j.id), "", 15, Vector2(10, 5)))
+	if sim.jobs.is_empty(): v.add_child(fold(text("Nobody wants anything. Enjoy it. It will not last.", 17, INK)))
+	if sim.era < 3: v.add_child(fold(text("The next way of building turns up around year %d." % Long.AGES[sim.era + 1].from, 15, SOFT)))
+
+func age(n: int) -> void:
+	var v := _modal(520, [button("Marvellous", GREEN, func(): main.ui("resume"), "", 21)])
+	var a := text("Year %d" % sim.year(), 16, SOFT, bold_font); var b := text(Long.AGES[n].name, 32, Color(0.90, 0.76, 0.45), head_font)
+	for q in [a, b]: q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(q)
+	var r := box(false, 2); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r)
+	for k in ["hut", "church", "bakery"]: r.add_child(pic(Long.model(k, n), minf(130, W * 0.27)))
+	v.add_child(fold(text(Long.AGES[n].say, 17, INK)))
+
+func welcome() -> void:
+	var v := _modal(540, [button("Begin", GREEN, func(): main.ui("begin_now"), "", 22)])
+	var h := box(false, 12); v.add_child(h); var c := box(true, -2); grow(c); h.add_child(c); c.add_child(text("Endless", 15, SOFT, bold_font)); c.add_child(fold(text("Forever and a Day", 29, INK, head_font))); h.add_child(pic("king", 76))
+	v.add_child(fold(text("To whoever is left,\n\nHere is a field. Put a village in it. Then keep going.\n\nThere are no missions and there is no end. People will turn up wanting things. Do the jobs and they pay you. Turn them down and they sulk. The village grows for as long as you can feed it.\n\nThe years go by as well. Mud turns to brick, brick to steam, and one day somebody will invent the car and block the road with it.\n\nKing Osbert the Loud", 17, INK)))
+
 func _goals() -> void:
+	if sim.long: _jobs(); return
 	var s := ""; var list: Array = sim.m().goal if not sim.free else []
 	for g in list: s += str(sim.goal_text(g))
 	s += str(sim.days_left(), sim.owed)
@@ -394,7 +436,7 @@ static func advice(s: Sim, touch: bool) -> Array:
 	if s.empty_hut() == null and s.of("hut").size() == s.of("hut", false).size() and can.call("hut") and s.grown().any(func(u): return u.mate < 0): return ["Build a hut so the single ones can pair up", "place:hut"]
 	if s.of("hut").size() < 2 and can.call("hut"): return ["Build a second hut", "place:hut"]
 	var d := s.m(); var raid: String = d.raid[0] if d.has("raid") else ""
-	if s.mission in [1, 6] and s.of("field", false).is_empty() and s.season() < 2 and s.gold >= 105: return ["Plant wheat: a field, then a bakery", "place:field"]
+	if (s.long or s.mission in [1, 6]) and s.of("field", false).is_empty() and s.season() < 2 and s.gold >= 105: return ["Plant wheat: a field, then a bakery", "place:field"]
 	if s.of("field").size() and s.of("bakery", false).is_empty() and can.call("bakery"): return ["Build a bakery to turn wheat into bread", "place:bakery"]
 	if raid in ["wolf", "mix"] and s.of("tower", false).is_empty() and can.call("tower"): return ["Build a guard tower before the wolves come", "place:tower"]
 	if raid == "zombie" and s.of("church", false).is_empty() and can.call("church"): return ["Build a church to keep the dead down", "place:church"]
@@ -467,7 +509,11 @@ func menu() -> void:
 	for q in [["Music", "music"], ["Sound", "sound"]]:
 		var on: bool = main.audio.get(q[1]) > 0; v.add_child(button("%s: %s" % [q[0], "on" if on else "off"], PAPER, func(): main.ui(q[1]); menu()))
 	v.add_child(button("How to play", PAPER, func(): help()))
-	v.add_child(button("Start this mission again", PAPER, func(): main.ui("begin", sim.mission))); v.add_child(button("Save and leave", PAPER, func(): main.ui("leave")))
+	if sim.long: v.add_child(button("Jobs", PAPER, func(): jobs()))
+	v.add_child(button("Start this mission again" if not sim.long else "Start a new village", PAPER, func(): main.ui("begin", sim.mission) if not sim.long else sure())); v.add_child(button("Save and leave", PAPER, func(): main.ui("leave")))
+func sure() -> void:
+	var v := _modal(440, [button("Keep it", GREEN, func(): menu(), "", 20), button("Start again", RED, func(): main.ui("forever_new"), "", 20)])
+	v.add_child(text("Start a new village?", 25, INK, head_font)); v.add_child(fold(text("This one, all %d people and %d years of it, will be gone for good." % [sim.folk().size(), sim.year()], 17, INK)))
 func help() -> void:
 	var v := _modal(560, [button("Got it", GREEN, func(): menu(), "", 21)]); v.add_child(text("How to play", 28, INK, head_font))
 	var a := ["Tap a villager, then tap where to go or what to do. Hold on a second villager to add them.", "Drag to look around. Pinch to zoom."] if main.touch else ["Left-click to choose, or drag a box. Right-click to give the order.", "Drag with the right button, or use W A S D, to look around. Wheel to zoom. Space pauses."]
@@ -486,11 +532,13 @@ func title(cont: bool) -> void:
 	var v := box(true, 2); root.add_child(v); v.alignment = BoxContainer.ALIGNMENT_CENTER
 	var logo := Logo.new(); logo.hud = self; var lw := minf(W - 24, 620.0 if tall or not phone else W * 0.52); logo.custom_minimum_size = Vector2(lw, lw * 0.44); root.add_child(logo); logo.size = logo.custom_minimum_size
 	var bs := box(true, 9); root.add_child(bs)
-	if cont: bs.add_child(button("Continue", GREEN, func(): main.ui("continue"), "", 25, Vector2(34, 12)))
-	bs.add_child(button("Campaign" if cont else "Play", BLUE if cont else GREEN, func(): main.ui("campaign"), "", 25, Vector2(34, 12)))
+	var fs := 25 if tall or not phone else 20; var pad := Vector2(34, 12 if fs == 25 else 7)
+	if cont: bs.add_child(button("Continue", GREEN, func(): main.ui("continue"), "", fs, pad))
+	bs.add_child(button("Campaign" if cont else "Play", BLUE if cont else GREEN, func(): main.ui("campaign"), "", fs, pad))
+	bs.add_child(button("Endless", GOLD, func(): main.ui("forever"), "", fs, pad))
 	var bw := bs.get_combined_minimum_size(); bw.x = maxf(bw.x, 230); bs.custom_minimum_size.x = bw.x
-	if tall or not phone: logo.position = Vector2((W - lw) * 0.5, H * 0.10); bs.position = Vector2((W - bw.x) * 0.5, H * (0.70 if tall else 0.72))
-	else: logo.position = Vector2(18, H * 0.16); bs.position = Vector2(18 + (lw - bw.x) * 0.5, H * 0.66)
+	if tall or not phone: logo.position = Vector2((W - lw) * 0.5, H * 0.10); bs.position = Vector2((W - bw.x) * 0.5, minf(H * (0.70 if tall else 0.72), H - bw.y - 24))
+	else: bs.position = Vector2(18 + (lw - bw.x) * 0.5, H - bw.y - 18); logo.position = Vector2(18, maxf(4, (bs.position.y - lw * 0.44) * 0.5))
 
 func campaign(unlocked: int, part := -1) -> void:
 	clear(); size_up()

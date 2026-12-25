@@ -15,6 +15,7 @@ var crop: Array = []         # one growth figure per square: -1 bare, 0 sown, 1 
 var sow := false             # the player has said so
 var wheat := 0
 var burn := 0.0
+var style := 0               # which age it is built in; see Long
 
 func pack() -> Dictionary:
 	var d := {}

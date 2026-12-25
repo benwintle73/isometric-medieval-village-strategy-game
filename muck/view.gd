@@ -37,6 +37,12 @@ var slow := 0.0
 var leaf := Color(0.25, 0.32, 0.12)
 var grass := Color(0.30, 0.35, 0.15)
 var worn := ""
+const BLOCK := 14
+var blocks := {}                 # scenery not seen yet, by block
+var hidden := true
+var weeds := {}                  # tile: the grass growing on it
+var paved := 0.0                 # mud, brick dust, cobbles, tarmac
+var fog_t := 0.0
 var splat_img: Image
 var snow := 0.0
 var clock := 0.0
@@ -86,7 +92,7 @@ func show_sim(s: Sim) -> void:
 	for i in D.S * D.S: fog_now[i] = 0.0
 	fog_img = Image.create(D.S, D.S, false, Image.FORMAT_L8)
 	fog_tex = ImageTexture.create_from_image(fog_img)
-	Scan.tell("fog_tex", fog_tex); worn = ""
+	Scan.tell("fog_tex", fog_tex); Scan.tell("map_size", float(D.S)); worn = ""; paved = float(s.era)
 	fogging = true
 	_land()
 	_season(1.0)
@@ -117,31 +123,51 @@ func _land() -> void:
 		var a := y * (n + 1) + x
 		for i in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]: st.add_index(i)
 	var g := MeshInstance3D.new(); g.mesh = st.commit(); g.material_override = ground_mat; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(g)
-	var out := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(200, 200); out.mesh = pm; out.position = Vector3(28, -0.9, 28); out.material_override = _flat(DARK); world.add_child(out)
+	var out := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(300, 300); out.mesh = pm; out.position = Vector3(D.S * 0.5, -0.9, D.S * 0.5); out.material_override = _flat(DARK); world.add_child(out)
 	if sim.terrain.has(Sim.WATER):
 		var w := MeshInstance3D.new(); var wm := PlaneMesh.new(); wm.size = Vector2(D.S, D.S); w.mesh = wm; w.position = Vector3(D.S * 0.5, -0.17, D.S * 0.5); w.material_override = water_mat; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(w)
 	# trees, rocks and small green things
 	var put := {}
-	var rg := RandomNumberGenerator.new(); rg.seed = sim.m().seed
-	var kind := FastNoiseLite.new(); kind.frequency = 0.07; kind.seed = sim.m().seed
-	stands.clear(); var who := {}
+	var rg := RandomNumberGenerator.new(); rg.seed = sim.land
+	var kind := FastNoiseLite.new(); kind.frequency = 0.07; kind.seed = sim.land
+	stands.clear(); blocks.clear(); weeds.clear(); var who := {}
 	for y in D.S: for x in D.S:
-		var t := sim.ground(Vector2i(x, y)); var c := Vector3(x + 0.5, 0, y + 0.5); rg.seed = hash([sim.m().seed, x, y])      # so a felled tree does not shuffle the rest
+		var t := sim.ground(Vector2i(x, y)); var c := Vector3(x + 0.5, 0, y + 0.5); var bk := "%d,%d," % [x / BLOCK, y / BLOCK]; rg.seed = hash([sim.land, x, y])      # so a felled tree does not shuffle the rest
 		if t == Sim.TREE:
 			var k := kind.get_noise_2d(x, y); var i: int = 3 + rg.randi() % 2 if k > 0.12 else [0, 1, 2, 0][rg.randi() % 4]
-			_add(put, "tree%d" % i, c + Vector3(rg.randf_range(-0.22, 0.22), 0, rg.randf_range(-0.22, 0.22)), rg.randf_range(0.80, 1.22), rg); who[Vector2i(x, y)] = ["tree%d" % i, put["tree%d" % i].size() - 1]
-		elif t == Sim.ROCK: var j := rg.randi() % 3; _add(put, "rock%d" % j, c, rg.randf_range(0.95, 1.35), rg); who[Vector2i(x, y)] = ["rock%d" % j, put["rock%d" % j].size() - 1]
+			_add(put, bk + "tree%d" % i, c + Vector3(rg.randf_range(-0.22, 0.22), 0, rg.randf_range(-0.22, 0.22)), rg.randf_range(0.80, 1.22), rg); who[Vector2i(x, y)] = [bk + "tree%d" % i, put[bk + "tree%d" % i].size() - 1]
+		elif t == Sim.ROCK: var j := rg.randi() % 3; _add(put, bk + "rock%d" % j, c, rg.randf_range(0.95, 1.35), rg); who[Vector2i(x, y)] = [bk + "rock%d" % j, put[bk + "rock%d" % j].size() - 1]
 		elif t == Sim.GRASS:
-			for q in 2: if rg.randf() < 0.75: _add(put, "tuft%d" % (rg.randi() % 3), c + Vector3(rg.randf_range(-0.5, 0.5), 0, rg.randf_range(-0.5, 0.5)), rg.randf_range(0.7, 1.3), rg)
-			if rg.randf() < 0.07 + 0.2 * maxf(0, kind.get_noise_2d(y * 3, x * 3)): _add(put, "flower%d" % (rg.randi() % 4), c + Vector3(rg.randf_range(-0.4, 0.4), 0, rg.randf_range(-0.4, 0.4)), rg.randf_range(0.8, 1.2), rg)
-	for k in put:
+			for q in 2: if rg.randf() < 0.75: _add(put, bk + "tuft%d" % (rg.randi() % 3), c + Vector3(rg.randf_range(-0.5, 0.5), 0, rg.randf_range(-0.5, 0.5)), rg.randf_range(0.7, 1.3), rg)
+			if rg.randf() < 0.07 + 0.2 * maxf(0, kind.get_noise_2d(y * 3, x * 3)): _add(put, bk + "flower%d" % (rg.randi() % 4), c + Vector3(rg.randf_range(-0.4, 0.4), 0, rg.randf_range(-0.4, 0.4)), rg.randf_range(0.8, 1.2), rg)
+	var mms := {}
+	for key in put:      # in blocks, so that what is off the screen or never seen is not drawn
+		var bits: PackedStringArray = key.split(","); var k := bits[2]; var small := k.begins_with("tuft") or k.begins_with("flower")
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
-		mm.mesh = Models.get_(k.substr(0, k.length() - 1), int(k[-1])); mm.instance_count = put[k].size()
-		for i in put[k].size():
-			mm.set_instance_transform(i, put[k][i]); var b := rg.randf_range(0.88, 1.1); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(b * rg.randf_range(0.94, 1.08), b, b * 0.95))
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; world.add_child(mi); mi.set_meta("k", k)
-		for w in who: if who[w][0] == k: stands[w] = [mm, who[w][1]]
-		if k.begins_with("tuft") or k.begins_with("flower"): mi.visibility_range_end = 0.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mm.mesh = Models.get_(k.substr(0, k.length() - 1), int(k[-1])); mm.instance_count = put[key].size(); mms[key] = mm
+		for i in put[key].size():
+			if small: var g_: Vector3 = put[key][i].origin; var gt := Vector2i(int(g_.x), int(g_.z)); if weeds.has(gt): weeds[gt].append([mm, i])
+			if small: var g_: Vector3 = put[key][i].origin; var gt := Vector2i(int(g_.x), int(g_.z)); if not weeds.has(gt): weeds[gt] = [[mm, i]]
+			mm.set_instance_transform(i, put[key][i]); var b := rg.randf_range(0.88, 1.1); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(b * rg.randf_range(0.94, 1.08), b, b * 0.95))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; world.add_child(mi); mi.visible = false
+		var at_ := Vector2i(int(bits[0]), int(bits[1])); if not blocks.has(at_): blocks[at_] = []
+		blocks[at_].append(mi)
+		if small: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	for w in who: stands[w] = [mms[who[w][0]], who[w][1]]
+	hidden = true
+
+## Scenery nobody has set eyes on stays put away
+func _unwrap() -> void:
+	hidden = false
+	for q in blocks.keys():
+		var on := false
+		for y in range(maxi(0, q.y * BLOCK - 2), mini(D.S, (q.y + 1) * BLOCK + 2)):
+			for x in range(maxi(0, q.x * BLOCK - 2), mini(D.S, (q.x + 1) * BLOCK + 2)): if sim.fog[y * D.S + x] == 1: on = true; break
+			if on: break
+		if on: for mi in blocks[q]: mi.visible = true
+		if on: blocks.erase(q)
+		else: hidden = true
 
 func _flat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = c; return m
@@ -153,7 +179,7 @@ func _add(p: Dictionary, k: String, at: Vector3, s: float, rg: RandomNumberGener
 
 ## Feet and buildings kill the grass round them.
 func _wear() -> void:
-	var k := ""; for s in sim.sites: k += "%d%s" % [s.id, s.done]
+	var k := str(mini(sim.era, 1)); for s in sim.sites: k += "%d%s" % [s.id, s.done]
 	if k == worn: return
 	worn = k; var a := PackedFloat32Array(); a.resize(D.S * D.S)
 	for s in sim.sites:
@@ -163,13 +189,19 @@ func _wear() -> void:
 			a[y * D.S + x] = maxf(a[y * D.S + x], (1.0 if not soft else 0.55) * (1.0 - smoothstep(0.0, 1.5 if soft else 2.4, d)))
 	for i in D.S * D.S: var q := splat_img.get_pixel(i % D.S, i / D.S); q.a = a[i]; splat_img.set_pixel(i % D.S, i / D.S, q)
 	splat_tex.update(splat_img)
+	if sim.era > 0:      # nothing grows through a proper street
+		for t in weeds.keys():
+			if a[t.y * D.S + t.x] < 0.4 or sim.at(t) != null and sim.at(t).type == "pasture": continue
+			for q in weeds[t]: q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3(t.x, -9, t.y)))
+			weeds.erase(t)
 
 func _sync_sites() -> void:
 	_wear()
+	if hidden: _unwrap()
 	var live := {}
 	for s in sim.sites:
 		live[s.id] = true
-		var state := "done" if s.done else "site"
+		var state := ("done" if s.done else "site") + str(s.style)
 		if not builds.has(s.id):
 			var n := Node3D.new(); n.position = Vector3(s.mid().x, 0, s.mid().y); add_child(n)
 			builds[s.id] = {"node": n, "state": "", "type": s.type}
@@ -177,14 +209,15 @@ func _sync_sites() -> void:
 		if b.state != state:
 			b.state = state
 			for c in b.node.get_children(): c.queue_free()
-			var m := MeshInstance3D.new(); m.mesh = Models.get_(s.type, s.id); b.node.add_child(m); b["mesh"] = m
+			var m := MeshInstance3D.new(); m.mesh = Models.get_(Long.model(s.type, s.style), s.id); b.node.add_child(m); b["mesh"] = m
 			if s.type == "hut" or s.type == "bakery" or not s.done: pass
 			if not s.done:
 				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(s.w * 0.5, 1.0 if s.type != "field" else 0.25, s.h * 0.5); b.node.add_child(f)
 			elif s.type in ["hut", "bakery"]:
-				b.node.add_child(_smoke(Vector3(-0.44, 2.30, -0.32) if s.type == "hut" else Vector3(0.78, 2.52, 0.52)))
+				var fl: Vector3 = {"hut": [Vector3(-0.44, 2.30, -0.32), Vector3(-0.62, 2.55, 0), Vector3(-0.70, 3.05, 0), Vector3.ZERO], "bakery": [Vector3(0.78, 2.52, 0.52), Vector3(0.78, 2.70, -0.10), Vector3(1.06, 3.15, -0.10), Vector3(0.86, 1.5, -0.5)]}[s.type][s.style]
+				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl))
 			elif s.type == "coop":
-				for i in 3: _hen(s, i)
+				if not hens.any(func(h): return h.s == s.id): for i in 3: _hen(s, i)
 			if s.type == "field": var sh := MeshInstance3D.new(); b.node.add_child(sh); sh.position = Vector3(1.6, 0.05, 1.55); b["sheaf"] = sh; b["sn"] = -1
 		if not s.done: b.mesh.scale.y = maxf(0.03, s.work / maxf(0.1, D.B[s.type].work))
 		elif b.has("pop") and b.pop > 0: pass
@@ -195,6 +228,12 @@ func _sync_sites() -> void:
 		if not live.has(id):
 			builds[id].node.queue_free(); builds.erase(id)
 			for h in hens.duplicate(): if h.s == id: h.node.queue_free(); hens.erase(h)
+
+## A building goes up in the new style, in a cloud of dust
+func remake(e: Dictionary) -> void:
+	_sync_sites()
+	if builds.has(e.id): builds[e.id]["pop"] = 1.0
+	for i in 3: burst(Vector3(e.at.x + randf_range(-0.8, 0.8), 0.4 + i * 0.5, e.at.y + randf_range(-0.5, 0.8)), Color(0.60, 0.55, 0.48), 12, 2.2, 1.7, "dust")
 
 func _hen(s: Site, i: int) -> void:
 	var m := MeshInstance3D.new(); m.mesh = Models.get_("hen", (s.id + i) % 3); add_child(m)
@@ -269,6 +308,9 @@ func refresh(dt: float, gs: float) -> void:
 	if sim == null: return
 	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
 	Scan.tell("wind", clock)
+	Puppet.era = sim.era
+	if paved != sim.era: paved = move_toward(paved, sim.era, dt * maxf(gs, 0.2) * 0.05)
+	ground_mat.set_shader_parameter("paved", paved)
 	slow -= dt
 	if slow <= 0: slow = 0.25; _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)
 	_light(); _fog(dt)
@@ -331,6 +373,9 @@ func _camera(dt: float) -> void:
 func _fog(dt: float) -> void:
 	if sim.fog_dirty: fogging = true; sim.fog_dirty = false
 	if not fogging: return
+	if D.S > 60:      # a big map takes this in slower steps
+		fog_t += dt; if fog_t < 0.08: return
+		dt = fog_t; fog_t = 0.0
 	var move := false; var b := PackedByteArray(); b.resize(D.S * D.S)
 	for i in D.S * D.S:
 		var x := i % D.S; var y := i / D.S
@@ -365,7 +410,7 @@ func _falls(dt: float) -> void:
 func show_ghost(type: String, tile: Vector2i, ok: bool) -> void:
 	ghost.visible = type != ""
 	if type == "": return
-	ghost.mesh = Models.get_(type); ghost.material_override = ghost_mat
+	ghost.mesh = Models.get_(Long.model(type, sim.era)); ghost.material_override = ghost_mat
 	ghost.position = Vector3(tile.x + D.B[type].w * 0.5, 0.03, tile.y + D.B[type].h * 0.5)
 	ghost_mat.set_shader_parameter("ghost_col", Color(0.45, 1.0, 0.45) if ok else Color(1.0, 0.25, 0.2))
 

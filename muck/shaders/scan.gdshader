@@ -10,7 +10,7 @@ varying flat float tag;
 varying vec3 wn;
 varying vec3 wp;
 void vertex() {
-	float k = floor(UV2.x + 0.05); tag = floor(k / 16.0); layer = k - tag * 16.0;
+	float k = floor(UV2.x + 0.05); tag = floor(k / 16.0); layer = k - tag * 16.0 + 16.0 * floor(UV2.y - 0.5);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 void fragment() {
@@ -19,7 +19,7 @@ void fragment() {
 	float g = vn3(wp * 1.7);
 	c *= COLOR.rgb * (0.86 + 0.28 * g);
 	float low = 1.0 - smoothstep(0.0, 0.42, wp.y + (g - 0.5) * 0.25);          // mud splashed up the walls
-	c = mix(c, c * vec3(0.70, 0.62, 0.52), low * (tag > 0.5 ? 0.0 : 0.65));
+	c = mix(c, c * vec3(0.70, 0.62, 0.52), low * (tag > 0.5 ? 0.0 : (layer > 15.5 ? 0.25 : 0.65)));
 	if (layer < 0.5 || abs(layer - 3.0) < 0.5 || abs(layer - 4.0) < 0.5) c = mix(c, c * vec3(0.72, 0.86, 0.55), smoothstep(0.52, 0.78, vn3(wp * 2.6 + 7.0)) * 0.55);   // moss
 	float cover = smoothstep(0.42, 0.62, wn.y + (g - 0.5) * 0.35) * snow * (tag > 0.5 ? 0.0 : 0.95);
 	c = mix(c, vec3(0.80, 0.84, 0.90) * mix(0.75, 1.0, COLOR.r), cover);

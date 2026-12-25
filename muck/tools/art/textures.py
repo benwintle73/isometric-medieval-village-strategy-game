@@ -33,7 +33,20 @@ L=[ # name, crop in 1k or None, average colour, saturation, contrast
  ('snow_02',None,(206,212,222),.8,.8),                            # 14 snow
  ('stony_dirt_path',None,(118,98,76),.7,.85),                     # 15 path
 ]
-cd=Image.new('RGB',(S*4,S*4)); cn=Image.new('RGB',(S*4,S*4))
+L2=[ # brick, steam and concrete
+ ('red_brick_03',None,(134,80,64),.95,1.1),                       # 16 brick
+ ('brick_wall_13',None,(196,186,168),.8,1.35),                    # 17 pale brick, tinted
+ ('roof_09',None,(150,96,74),1.0,1.1),                            # 18 clay tile
+ ('painted_plaster_wall',None,(214,212,206),.4,1.0),              # 19 painted render
+ ('corrugated_iron_02',None,(158,162,164),.4,1.7),                # 20 ribbed metal
+ ('cobblestone_floor_08',None,(118,114,106),.6,.95),              # 21 cobbles
+ ('asphalt_02',None,(78,80,82),.4,.7),                            # 22 tarmac
+ ('concrete_pavement_02',None,(142,140,134),.5,1.1),              # 23 paving
+]
+second='ages' in sys.argv[2:]
+if second: L=L2
+R=len(L)//4
+cd=Image.new('RGB',(S*4,S*R)); cn=Image.new('RGB',(S*4,S*R))
 for i,(n,c,mean,sat,con) in enumerate(L):
     d,m=load(n,'d'),load(n,'n')
     if c: a=seamless(crop(d,c)); b=seamless(crop(m,c))
@@ -42,4 +55,4 @@ for i,(n,c,mean,sat,con) in enumerate(L):
     low=np.asarray(Image.fromarray(a.astype('uint8')).filter(ImageFilter.GaussianBlur(90)),float); a=a-(low-low.mean((0,1)))*.6
     a=grade(a,mean,sat,con); p=(i%4*S,i//4*S)
     cd.paste(Image.fromarray(a.astype('uint8')),p); cn.paste(Image.fromarray(np.clip(b,0,255).astype('uint8')),p)
-cd.save(f'{out}/albedo.webp',quality=88); cn.save(f'{out}/normal.webp',quality=88); print('ok')
+x='2' if second else ''; cd.save(f'{out}/albedo{x}.webp',quality=86); cn.save(f'{out}/normal{x}.webp',quality=86); print('ok')

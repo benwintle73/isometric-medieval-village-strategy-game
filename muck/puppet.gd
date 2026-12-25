@@ -26,6 +26,7 @@ static func signature(u: U) -> String:
 	if u.kind != "folk": return u.kind + str(u.look % 3 if u.kind == "cow" else 0)
 	return "%s%d%s%d%d" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58)]
 
+static var era := 0      # what people are wearing
 func build(u: U) -> void:
 	sig = signature(u); kind = u.kind
 	for c in get_children(): c.queue_free()
@@ -40,11 +41,15 @@ func build(u: U) -> void:
 func _person(u: U) -> void:
 	var l := u.look; var old := u.age >= 58; var kid := u.age < D.ADULT; var girl := u.girl
 	var skin: Color = SKIN[l % 5]; var hair: Color = HAIR[(l / 5) % 5]; var main: Color = CLOTH[(l / 25) % 8]; var hose: Color = HOSE[(l / 3) % 4]; var trim := Color(0.62, 0.57, 0.47); var hide := Color(0.27, 0.18, 0.12)
+	if era > 0: main = [CLOTH, [Color(0.16, 0.22, 0.38), Color(0.44, 0.12, 0.12), Color(0.18, 0.32, 0.22), Color(0.58, 0.46, 0.26), Color(0.62, 0.58, 0.50), Color(0.32, 0.16, 0.30), Color(0.22, 0.34, 0.40), Color(0.50, 0.26, 0.12)],
+		[Color(0.13, 0.13, 0.15), Color(0.26, 0.24, 0.24), Color(0.30, 0.12, 0.14), Color(0.16, 0.20, 0.30), Color(0.36, 0.30, 0.22), Color(0.18, 0.24, 0.18), Color(0.40, 0.38, 0.36), Color(0.24, 0.16, 0.24)],
+		[Color(0.72, 0.16, 0.14), Color(0.12, 0.34, 0.66), Color(0.86, 0.84, 0.80), Color(0.90, 0.66, 0.16), Color(0.14, 0.46, 0.36), Color(0.20, 0.21, 0.24), Color(0.80, 0.40, 0.52), Color(0.42, 0.62, 0.78)]][era][(l / 25) % 8]
+	if era == 3: hose = [Color(0.13, 0.20, 0.36), Color(0.12, 0.12, 0.14), Color(0.20, 0.28, 0.46), Color(0.34, 0.31, 0.26)][(l / 3) % 4]
 	if old: hair = Color(0.56, 0.54, 0.51)
 	var who := ""; var on: Array = []; var beard: String = ["beard_short", "", "beard_full", "beard_short", ""][(l / 7) % 5]
 	if kind == "zombie": who = "zombie"; skin = Color(0.46, 0.50, 0.40); hair = Color(0.20, 0.18, 0.15); main = Color(0.27, 0.25, 0.22); on = [["hair_bald", "hair_long", ""][l % 3]]
 	elif kind == "giant": who = "giant"; skin = Color(0.72, 0.50, 0.38); hair = Color(0.34, 0.16, 0.08); on = ["hair_long", "beard_full"]
-	elif u.job == "soldier": who = "soldier"; main = Color(0.42, 0.12, 0.10); on = ["helmet", "" if girl else beard]
+	elif u.job == "soldier": who = "soldier"; main = [Color(0.42, 0.12, 0.10), Color(0.66, 0.10, 0.08), Color(0.10, 0.13, 0.26), Color(0.09, 0.12, 0.20)][era]; on = ["helmet", "" if girl else beard]
 	elif u.job == "wizard": who = "robe"; main = Color(0.21, 0.20, 0.33); hose = Color(0.17, 0.16, 0.26); trim = Color(0.45, 0.35, 0.18); hair = Color(0.66, 0.65, 0.62); on = ["hat_wizard", "hair_long", "" if girl else "beard_long"]
 	elif u.job == "priest": who = "robe"; main = Color(0.30, 0.22, 0.16); hose = Color(0.25, 0.18, 0.13); trim = Color(0.70, 0.64, 0.50); on = ["veil" if girl else "tonsure"]
 	elif kid: who = "girl" if girl else "boy"; on = [["fem_braid", "fem_long", "coif"][l % 3] if girl else ["hair_short", "hair_long", "hair_short"][l % 3]]
@@ -53,6 +58,8 @@ func _person(u: U) -> void:
 		who = "oldman" if old else ["man", "stout", "man"][l % 3]; var h := (l / 11) % 6
 		on = ["hair_bald" if old or l % 9 == 4 else ["hair_short", "hair_long"][(l / 2) % 2], ["", "cap_felt", "hat_straw", "hood", "", "cap_felt"][h], beard]
 		if on[1] == "hood": on[0] = ""
+	if era > 1 and kind == "folk" and u.job == "": on = on.map(func(a): return {"hood": "", "coif": "fem_bun", "veil": "fem_long", "hat_straw": "cap_felt" if era == 2 else "", "cap_felt": "cap_felt" if era == 2 else ""}.get(a, a))
+	if era > 1 and "" in on and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a.begins_with("cap")): on.append("hair_short" if not girl else "fem_bun")
 	body.build("people", who); body.arms_down()
 	for a in on: if a != "": body.wear(a, a.begins_with("fem") or a in ["coif", "veil"])
 	if hose.is_equal_approx(main): hose = hose.darkened(0.3)

@@ -26,4 +26,5 @@ Open this folder in Godot 4.8. Rules: `defs.gd sim.gd unit.gd site.gd`. Picture:
 ## Credits
 
 All CC0: surface scans and plant models from Poly Haven (polyhaven.com); human base mesh, shapes and weights from MakeHuman (makehumancommunity.org).
+Voices: every spoken line made with Kokoro-82M (Apache 2.0), `tools/art/voices.py`.
 Fonts: Alegreya and Grenze Gotisch, SIL Open Font Licence, text in `assets/fonts/OFL.txt`.

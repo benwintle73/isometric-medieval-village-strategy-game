@@ -598,7 +598,7 @@ class Over extends Control:
 	var floats: Array = []
 	var frame := Rect2()
 	func _init() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func say(id: int, s: String) -> void: says[id] = [s, 2.8]
+	func say(id: int, s: String, long := 0.0) -> void: says[id] = [s, maxf(2.8, long + 0.5)]
 	func rise(p: Vector3, s: String, c := Color(1, 0.90, 0.45)) -> void:
 		for f in floats: if f[0].distance_to(p) < 0.8 and f[2] > 1.1: p.y += 0.45
 		floats.append([p, s, 1.5, c])

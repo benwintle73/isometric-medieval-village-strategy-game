@@ -46,8 +46,15 @@ func ev(e: String, d := {}) -> void:
 	d["e"] = e
 	events.append(d)
 	if events.size() > 200: events.pop_front()
+var _said: Array = []
 func say(u: U, key: String, chance := 1.0) -> void:
-	if rng.randf() < chance: ev("say", {"id": u.id, "text": D.TALK[key][rng.randi() % D.TALK[key].size()], "girl": u.girl, "kid": not u.grown()})
+	if rng.randf() >= chance: return
+	if not u.grown() and key in D.GROWN: key = "kid"
+	var all: Array = D.TALK[key] + D.TALK.get(key + ("_f" if u.girl else "_m"), []); var fresh := all.filter(func(l): return not l in _said)
+	if fresh.is_empty(): fresh = all
+	var tx: String = fresh[rng.randi() % fresh.size()]; _said.append(tx)
+	if _said.size() > 45: _said.pop_front()
+	ev("say", {"id": u.id, "text": tx, "girl": u.girl, "kid": not u.grown()})
 func note(t: String, kind := "", at := Vector2(-1, -1)) -> void: ev("note", {"text": t, "kind": kind, "at": at})
 
 # ------------------------------------------------------------------ the calendar

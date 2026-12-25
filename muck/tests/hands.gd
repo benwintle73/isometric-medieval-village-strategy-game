@@ -35,7 +35,17 @@ func _ready() -> void:
 	m.view.zoom = m.view.want_zoom; m.speed = 0; await still()
 	var u: U = m.sim.grown()[0]; var c: U = m.sim.cows()[0]
 	u.pos = m.sim.start + Vector2(1, 3); c.pos = m.sim.start + Vector2(-2, 3); u.inside = -1; m.go(m.sim.start + Vector2(0, 3)); await still()
-	await tap(at(u.pos, 0.5)); ok("person chosen", u.id in m.picked)
+	await tap(at(u.pos, 0.5)); ok("person chosen", u.id in m.picked); ok("answers aloud: %.1fs" % (m.audio.mouth.stream.get_length() if m.audio.mouth.stream else 0.0), m.audio.mouth.stream != null and m.audio.mouth.stream.get_length() > 0.4)
+	var mute := []
+	for k in D.TALK:
+		for l in D.TALK[k]:
+			for w in (["kid0", "kid1"] if k == "kid" else ["man0", "man1", "man2", "girl0", "girl1", "girl2"]):
+				if (k.ends_with("_m") and w.begins_with("girl")) or (k.ends_with("_f") and w.begins_with("man")): continue
+				if not m.audio.words[w].has(l): mute.append([w, l])
+	var tot: U = m.sim.grown()[1]; var was: float = tot.age; tot.age = 8.0; m.sim.events.clear()
+	for k in D.GROWN: m.sim.say(tot, k)
+	ok("child keeps it clean", m.sim.events.size() == D.GROWN.size() and m.sim.events.all(func(e): return e.text in D.TALK.kid)); m.sim.events.clear(); tot.age = was
+	ok("every line is recorded %s" % [mute], mute.is_empty())
 	await still(); var q := at(m.sim.start + Vector2(-1, 1))
 	await tap(q, true); ok("walk order: %s" % u.task, u.task.get("k", "") == "move")
 	m.ui("close"); await rest()

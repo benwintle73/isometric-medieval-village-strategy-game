@@ -60,25 +60,29 @@ const SPELL := {
 const BOYS := ["Alf", "Bert", "Cuthbert", "Dobbin", "Egg", "Fergus", "Giles", "Hob", "Jethro", "Mungo", "Norbert", "Osgood", "Perkin", "Ralph", "Seth", "Tobias", "Ulf", "Wilf", "Barnaby", "Clem"]
 const GIRLS := ["Agnes", "Bess", "Clover", "Dilys", "Edith", "Flora", "Greta", "Hilda", "Ivy", "Jocasta", "Marjory", "Nell", "Olive", "Petunia", "Rosie", "Sybil", "Tilda", "Winnie", "Mabel", "Dot"]
 
+const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle"]     # not in front of the children
 const TALK := {
-	"select": ["What now?", "Ooh, my back.", "I were just about to.", "Yes, m'lord?", "You called?", "I weren't doing nothing.", "Is it dinner?"],
-	"order": ["Right you are.", "If I must.", "On me way.", "Lovely. Walking.", "Can do.", "Off I trot, then."],
-	"fight": ["Have at it!", "Mind the face!", "I'll fetch it one!", "Right in the turnips!"],
-	"hungry": ["I could eat a hedge.", "Me belly thinks me throat's been cut.", "Is there an egg going?"],
-	"thirsty": ["Dry as a vicar's joke.", "I'd drink a puddle.", "Water! Or cider."],
-	"dear": ["How much for an egg?!", "Daylight robbery, that is.", "I'll be paying that off till I'm dead."],
-	"love": ["Evening, gorgeous.", "Fancy a look at my turnips?", "You smell almost clean."],
-	"baby": ["It's got my nose!", "Another one!", "It were the cold nights."],
-	"cow": ["Come on, Buttercup!", "This way, you daft lump.", "Cush, cush, cush!"],
-	"milk": ["Hold still, love.", "Cold hands, sorry."],
-	"scared": ["Leg it!", "It's got teeth!", "Not the face!"],
-	"idle": ["Nice bit of mud, that.", "Turned out grey again.", "I had a dream about cheese.", "You've got something in your beard.", "My cousin married a goose."],
-	"soldier": ["Pointy end first.", "Point me at it.", "Ready, m'lord."],
-	"wizard": ["I foresaw you clicking me.", "Mind the robe.", "It's all in the wrists."],
-	"priest": ["Bless this mess.", "Peace be upon thee, mostly.", "Have you tried repenting?"],
-	"kid": ["Are we there yet?", "I found a frog!", "I'm telling Mum."],
-	"cold": ["I can't feel me toes."],
-	"homeless": ["A roof would be nice.", "I slept in a hedge."],
+	"select": ["What now?", "Ooh, my back.", "I were just about to.", "Yes, m'lord?", "You called for me?", "I weren't doing nothing.", "Is it dinner?", "If it's about the smell, it weren't me.", "This had better be good.", "I was having a lovely sit down.", "Make it quick, I've left the pig in charge.", "Is this about the vicar's trousers?", "I'm not as daft as you look.", "Whatever it was, the goat did it."],
+	"order": ["Right you are.", "If I must.", "On my way now.", "Lovely. Walking.", "Can do.", "Off I trot, then.", "I'll go. My legs won't like it.", "You're the one with the hat.", "Walking. It's what I trained for.", "I'd rather not, but here I go.", "Over there? But I live over here."],
+	"fight": ["Have at it!", "Mind the face!", "I'll fetch it one!", "Right in the turnips!", "Come here and be hit!", "I've got a stick and no sense!", "This is for my cabbages!", "My wife hits harder than you!", "I'll knock you into next Tuesday!"],
+	"hungry": ["I could eat a hedge.", "Me belly thinks me throat's been cut.", "Is there an egg going?", "I licked a turnip. It licked back.", "I've started looking at the cat.", "My dinner had eyes. It winked."],
+	"thirsty": ["Dry as a vicar's joke.", "I'd drink a puddle.", "Water! Or cider.", "My tongue's like a badger's doormat.", "I'd wring out a sock for a drink."],
+	"dear": ["How much for an egg?!", "Daylight robbery, that is.", "I'll be paying that off till I'm dead.", "That much? Does it come with a cow?", "I only want to eat it, not marry it.", "For that price it should cook itself."],
+	"love": ["Evening, gorgeous.", "Fancy a look at my turnips?", "You smell almost clean.", "Get your clogs off, you've pulled.", "I've had a wash. Both ends.", "Come and see my big marrow.", "You've lovely teeth. Both of them.", "Close the shutters, the goat's looking.", "I'll show you mine if you hold the ladder."],
+	"baby": ["It's got my nose!", "Another one!", "It were the cold nights.", "Only came in to get warm!", "That's what comes of long winters.", "It looks like the milkman.", "Nine months ago we ran out of candles."],
+	"cow": ["Come on, Buttercup!", "This way, you daft lump.", "Come along, girl!", "Move your rump, your ladyship.", "Come on, you great leather sofa.", "Don't look at me like that, Buttercup."],
+	"milk": ["Hold still, love.", "Cold hands, sorry.", "Nice weather for your udders.", "Wrong one. Sorry, Derek."],
+	"scared": ["Run for it!", "It's got teeth!", "Not the face!", "Every man for himself! And I'm first!", "I've just remembered I'm a coward!", "Eat him, he's fatter!"],
+	"idle": ["Nice bit of mud, that.", "Turned out grey again.", "I had a dream about cheese.", "You've got something in your beard.", "My cousin married a goose.", "I've got a rash shaped like Wales.", "Who put this mud here?", "The vicar's been at the cider again.", "I'm saving my bath for Easter.", "I married for love. Should've asked for a pig.", "I trod in something. It trod back.", "They say there's a world past that hedge.", "Mother said I'd amount to nothing. Look at me!", "I had a thought once. Didn't care for it.", "That goat knows something.", "It's not a smell, it's a tradition.", "I only came out here for a wee."],
+	"soldier": ["Pointy end first.", "Point me at it.", "Ready, m'lord.", "I've been stabbed in worse places.", "Is this the pointy end? Ow. Yes.", "My sword's bigger than his.", "I joined for the hat."],
+	"wizard": ["I foresaw you clicking me.", "Mind the robe.", "It's all in the wrists.", "I'm not drunk. I'm mystical.", "I turned my last wife into a newt. She's happier.", "Want to touch my staff?", "I can see your future. Wear a hat."],
+	"priest": ["Bless this mess.", "Peace be upon thee, mostly.", "Have you tried repenting?", "Confess! Leave in the good bits.", "That was holy water. I thought it was gin.", "Thou shalt not. Well, not on a Sunday.", "The Lord loves you. Somebody has to."],
+	"kid": ["Are we there yet?", "I found a frog!", "I'm telling Mum.", "Why has the cow got five legs?", "I ate a worm. Then I ate his friend.", "Dad says you're a big turnip.", "I put the frog in Dad's hat.", "I'm not crying, I've got mud in it."],
+	"cold": ["I can't feel me toes.", "Colder than a witch's elbow.", "My nose fell off. I put it back.", "I'm wearing everything I own. And the cat."],
+	"homeless": ["A roof would be nice.", "I slept in a hedge.", "The hedge snores.", "I've been sleeping with the pigs. They complained."],
+	"pester": ["Stop poking me!", "Do that again and I'll bite.", "You're worse than my mother.", "Buy me a drink first.", "Ooh! Do that again.", "Have you got nothing better to do?", "That's my bum, that is."],
+	"idle_m": ["My wife ran off with a scarecrow.", "He's a better listener, she says.", "I've a mighty scythe. Ask anybody.", "I lost my trousers. Then I lost the bet.", "It's the cold weather. It's normally bigger."],
+	"idle_f": ["My husband's like bread. Thick and slow to rise.", "He said he'd fix the roof. That was three kings ago.", "All men are the same. Some have a cow.", "I've seen bigger marrows on a sparrow.", "I asked for a ring. He gave me ringworm."],
 }
 
 # ------------------------------------------------------------------ the campaign

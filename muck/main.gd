@@ -33,6 +33,9 @@ var panning := false
 var pinch := 0.0
 var fling := Vector2.ZERO
 var slow_t := 0.0
+var poked := 0
+var poked_id := -1
+var poked_t := 0.0
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -155,8 +158,9 @@ func _event(e: Dictionary) -> void:
 	var near := func(p: Vector2) -> float: return clampf(1.25 - p.distance_to(view.focus) / 24.0, 0.0, 1.0)
 	match e.e:
 		"say":
-			if hud.over: hud.over.say(e.id, e.text)
-			var u := sim.unit(e.id); if u: audio.voice(u.id, e.girl, e.kid, 0.75 * near.call(u.pos))
+			var u := sim.unit(e.id); var mine: bool = e.id in picked
+			var long: float = audio.voice(u.id, e.girl, e.kid, e.text, 1.0 if mine else 0.8 * near.call(u.pos), mine) if u else 0.0
+			if hud.over: hud.over.say(e.id, e.text, long)
 		"note": hud.say(e.text, e.kind, e.at); if e.kind == "bad": audio.play("bad", 0.6, 0.02, 1.0)
 		"pay": audio.play("coin", 0.4 * near.call(e.at), 0.1, 0.12); hud.over.rise(Vector3(e.at.x, 1.3, e.at.y), "+%d" % e.n)
 		"float": hud.over.rise(Vector3(e.at.x, 1.4, e.at.y), e.text)
@@ -304,7 +308,10 @@ func _tap(p: Vector2) -> void:
 		else: ui("close")
 func _choose(u: U) -> void:
 	pick([u.id])
-	if u.kind == "folk": sim.say(u, "select" if u.job == "" and u.grown() else (u.job if u.job != "" else "kid"))
+	var now := Time.get_ticks_msec() / 1000.0
+	poked = poked + 1 if poked_id == u.id and now - poked_t < 6.0 else 0; poked_id = u.id; poked_t = now
+	if u.kind == "folk" and u.grown() and poked >= 3: sim.say(u, "pester")
+	elif u.kind == "folk": sim.say(u, "select" if u.job == "" and u.grown() else (u.job if u.job != "" else "kid"))
 	elif u.kind == "cow": audio.play("moo", 0.6, 0.12)
 func _hold(p: Vector2) -> void:
 	var h := under(p)

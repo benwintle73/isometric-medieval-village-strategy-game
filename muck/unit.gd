@@ -1,0 +1,58 @@
+class_name U
+extends RefCounted
+## Anyone or anything that can walk, plus the two things it can attack that cannot.
+var id := 0
+var kind := "folk"
+var pos := Vector2.ZERO
+var face := Vector2(0, 1)
+var hp := 60.0
+var path: Array = []
+var goal := Vector2i(-1, -1)
+var anim := "idle"
+var alive := true
+var hit := 0.0               # seconds since the last blow, counting down
+var cool := 0.0
+var foe := -1
+var think := 0.0
+var wait := 0.0
+var home := -1               # hut, pasture, tower or lair
+var lure := -1               # whoever is leading this cow
+var ready := 0.0             # milk
+var calf := 0.0
+# folk only
+var name := ""
+var girl := false
+var job := ""
+var age := 20.0
+var food := 85.0
+var water := 85.0
+var mood := 70.0
+var mate := -1
+var baby := 0.0              # until they may have another
+var mum := -1
+var mana := 60.0
+var task := {}
+var order := false           # the task came from the player
+var carry := 0
+var busy := 0.0
+var inside := -1
+var look := 0
+var doing := ""
+var hold := Vector2(-1, -1)
+
+func pack() -> Dictionary:
+	var d := {}
+	for p in get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var x = get(p.name)
+			d[p.name] = x.duplicate(true) if x is Dictionary or x is Array else x
+	return d
+
+static func unpack(o: Object, d: Dictionary) -> Object:
+	for k in d:
+		var x = d[k]
+		o.set(k, x.duplicate(true) if x is Dictionary or x is Array else x)
+	return o
+func grown() -> bool: return kind == "folk" and age >= D.ADULT
+func type() -> String: return job if kind == "folk" and job != "" else kind
+func top() -> float: return D.UNIT[type()].hp * (0.6 if kind == "folk" and age < D.ADULT else 1.0)

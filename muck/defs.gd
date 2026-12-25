@@ -1,0 +1,117 @@
+class_name D
+## Every number and every word of the campaign.
+
+const S := 56                    # the map is square
+const DAY := 60.0                # seconds
+const DAYS := 2                  # per season
+const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
+const YEAR := DAY * DAYS * 4
+const NIGHT := 0.70              # the fraction of a day at which it gets dark
+const AGE := 1.0 / 11.0          # years lived per second
+const ADULT := 14.0
+const OLD := 62.0
+
+const MEAL := [3, 6, 10, 16]     # what a meal costs, by price
+const PRICES := ["Cheap", "Fair", "Dear", "Robbery"]
+const PRICE_MOOD := [14, 0, -20, -46]
+const TAX := [0, 4, 9, 18]
+const TAXES := ["None", "Low", "High", "Cruel"]
+const TAX_MOOD := [6, 0, -16, -36]
+
+const B := {
+	"hut": {"name": "Hut", "w": 2, "h": 2, "cost": 50, "hp": 120, "work": 7.0, "say": "One couple and up to four children. No hut, no babies."},
+	"well": {"name": "Well", "w": 1, "h": 1, "cost": 35, "hp": 150, "work": 5.0, "say": "Everybody drinks. Nobody asks what the bucket brought up."},
+	"coop": {"name": "Hen House", "w": 2, "h": 2, "cost": 45, "hp": 80, "work": 6.0, "say": "Eggs all year. The quickest way to feed people."},
+	"pasture": {"name": "Pasture", "w": 5, "h": 4, "cost": 70, "hp": 200, "work": 8.0, "say": "Holds five cows. Lead them in, milk them, and leave two alone together for calves."},
+	"field": {"name": "Wheat Field", "w": 4, "h": 4, "cost": 25, "hp": 1, "work": 0.0, "say": "Tell them to sow each spring. They will never remember."},
+	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
+	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
+	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "hp": 240, "work": 13.0, "say": "Trains priests. The dead stay where you put them."},
+	"wizard": {"name": "Wizard's House", "w": 2, "h": 2, "cost": 140, "hp": 160, "work": 13.0, "say": "Trains wizards. Fire, foresight and, in an emergency, a cow."},
+}
+const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "tower", "church", "wizard"]
+const TRAIN := {"tower": ["soldier", 30], "church": ["priest", 50], "wizard": ["wizard", 60]}
+
+const UNIT := {
+	"folk": {"hp": 60, "dmg": 4, "rate": 1.0, "speed": 2.3},
+	"soldier": {"hp": 150, "dmg": 15, "rate": 0.8, "speed": 2.6},
+	"priest": {"hp": 80, "dmg": 5, "rate": 1.0, "speed": 2.3},
+	"wizard": {"hp": 75, "dmg": 11, "rate": 1.3, "speed": 2.2},
+	"cow": {"name": "Cow", "hp": 90, "dmg": 0, "rate": 1.0, "speed": 1.5},
+	"wolf": {"name": "Wolf", "hp": 55, "dmg": 9, "rate": 0.9, "speed": 3.0},
+	"wasp": {"name": "Giant Wasp", "hp": 34, "dmg": 8, "rate": 0.7, "speed": 3.3},
+	"zombie": {"name": "Zombie", "hp": 70, "dmg": 11, "rate": 1.3, "speed": 1.15},
+	"giant": {"name": "Giant", "hp": 1600, "dmg": 46, "rate": 2.1, "speed": 1.5},
+	"nest": {"name": "Wasp Nest", "hp": 260, "dmg": 0, "rate": 1.0, "speed": 0.0},
+	"crypt": {"name": "Old Crypt", "hp": 520, "dmg": 0, "rate": 1.0, "speed": 0.0},
+}
+const BEASTS := ["wolf", "wasp", "zombie", "giant", "nest", "crypt"]
+
+# who casts it, mana, what it says on the button
+const SPELL := {
+	"fire": {"name": "Fireball", "by": "wizard", "mana": 35, "say": "Hurts everything where it lands."},
+	"see": {"name": "Reveal", "by": "wizard", "mana": 25, "say": "Shows traps and hidden things."},
+	"cow": {"name": "Conjure Cow", "by": "wizard", "mana": 90, "say": "Do not ask where it was before."},
+	"heal": {"name": "Heal", "by": "priest", "mana": 25, "say": "Mends everyone standing nearby."},
+	"smite": {"name": "Smite", "by": "priest", "mana": 30, "say": "Zombies take this very badly."},
+	"bless": {"name": "Blessing", "by": "priest", "mana": 50, "say": "Cheers the whole village up. Babies follow."},
+}
+
+const BOYS := ["Alf", "Bert", "Cuthbert", "Dobbin", "Egg", "Fergus", "Giles", "Hob", "Jethro", "Mungo", "Norbert", "Osgood", "Perkin", "Ralph", "Seth", "Tobias", "Ulf", "Wilf", "Barnaby", "Clem"]
+const GIRLS := ["Agnes", "Bess", "Clover", "Dilys", "Edith", "Flora", "Greta", "Hilda", "Ivy", "Jocasta", "Marjory", "Nell", "Olive", "Petunia", "Rosie", "Sybil", "Tilda", "Winnie", "Mabel", "Dot"]
+
+const TALK := {
+	"select": ["What now?", "Ooh, my back.", "I were just about to.", "Yes, m'lord?", "You called?", "I weren't doing nothing.", "Is it dinner?"],
+	"order": ["Right you are.", "If I must.", "On me way.", "Lovely. Walking.", "Can do.", "Off I trot, then."],
+	"fight": ["Have at it!", "Mind the face!", "I'll fetch it one!", "Right in the turnips!"],
+	"hungry": ["I could eat a hedge.", "Me belly thinks me throat's been cut.", "Is there an egg going?"],
+	"thirsty": ["Dry as a vicar's joke.", "I'd drink a puddle.", "Water! Or cider."],
+	"dear": ["How much for an egg?!", "Daylight robbery, that is.", "I'll be paying that off till I'm dead."],
+	"love": ["Evening, gorgeous.", "Fancy a look at my turnips?", "You smell almost clean."],
+	"baby": ["It's got my nose!", "Another one!", "It were the cold nights."],
+	"cow": ["Come on, Buttercup!", "This way, you daft lump.", "Cush, cush, cush!"],
+	"milk": ["Hold still, love.", "Cold hands, sorry."],
+	"scared": ["Leg it!", "It's got teeth!", "Not the face!"],
+	"idle": ["Nice bit of mud, that.", "Turned out grey again.", "I had a dream about cheese.", "You've got something in your beard.", "My cousin married a goose."],
+	"soldier": ["Pointy end first.", "Point me at it.", "Ready, m'lord."],
+	"wizard": ["I foresaw you clicking me.", "Mind the robe.", "It's all in the wrists."],
+	"priest": ["Bless this mess.", "Peace be upon thee, mostly.", "Have you tried repenting?"],
+	"kid": ["Are we there yet?", "I found a frog!", "I'm telling Mum."],
+	"cold": ["I can't feel me toes."],
+	"homeless": ["A roof would be nice.", "I slept in a hedge."],
+}
+
+# ------------------------------------------------------------------ the campaign
+
+const M := [
+	{"id": "banished", "name": "Banished", "at": Vector2(0.13, 0.76), "seed": 11, "gold": 260, "men": 2, "women": 2, "cows": 3, "tame": 0,
+		"build": ["hut", "well", "coop", "pasture"], "have": ["hut", "well"], "wild": 0,
+		"goal": [["people", 7], ["cows", 4]],
+		"letter": "To whom it may concern (you),\n\nYou were asked whether the King looked fat in his new armour. You said \"compared to what?\"\n\nYou are therefore banished to Lower Muckle, which has two couples, some loose cows and a smell. Make something of it. Grow the village to seven people and get four cows behind a fence, and His Majesty may forget why he is cross.\n\nKing Osbert the Loud",
+		"won": "The King has forgotten why he was cross. He is now cross about something else."},
+	{"id": "rent", "name": "The Rent Is Due", "at": Vector2(0.30, 0.55), "seed": 27, "gold": 300, "men": 3, "women": 3, "cows": 4, "tame": 0,
+		"build": ["hut", "well", "coop", "pasture", "field", "bakery", "tower"], "have": ["hut", "well", "coop"], "wild": 1, "raid": ["wolf", 110.0, 1],
+		"goal": [["gold", 900], ["people", 10]],
+		"letter": "Dear Peasant-in-Chief,\n\nHis Majesty is delighted that you are thriving, because it means you can pay rent. Nine hundred gold will do, with ten people left alive to be grateful.\n\nYou make money the way everybody does, by selling people things they cannot live without. Set the price of food as high as you dare. They will tell you when it is too high. Then they will leave.\n\nThere are wolves. We should have mentioned the wolves.\n\nThe Royal Treasury",
+		"won": "The Treasury thanks you for your generous and entirely voluntary contribution."},
+	{"id": "teapot", "name": "The King's Teapot", "at": Vector2(0.46, 0.72), "seed": 38, "gold": 380, "men": 3, "women": 3, "cows": 4, "tame": 2,
+		"build": ["hut", "well", "coop", "pasture", "field", "bakery", "tower"], "have": ["hut", "hut", "well", "coop"], "wild": 1, "raid": ["wolf", 150.0, 2],
+		"find": "teapot", "guard": ["nest"], "goal": [["item", "teapot"], ["people", 10]],
+		"letter": "Urgent,\n\nHis Majesty has lost his teapot. It was last seen being carried off by a wasp. The wasp was the size of a pig.\n\nTrain some soldiers. Take more than you think. Bring back the teapot and, if at all possible, the soldiers.\n\nThe Keeper of the Royal Crockery",
+		"won": "Tea has been served. It tasted of wasp. His Majesty had two cups."},
+	{"id": "dead", "name": "The Dead of Winter", "at": Vector2(0.62, 0.46), "seed": 44, "gold": 450, "men": 4, "women": 4, "cows": 4, "tame": 2,
+		"build": ["hut", "well", "coop", "pasture", "field", "bakery", "tower", "church"], "have": ["hut", "hut", "well", "coop"], "wild": 0, "raid": ["zombie", 60.0, 2],
+		"guard": ["crypt"], "goal": [["kill", "crypt", 1], ["people", 12]],
+		"letter": "To the living,\n\nThe residents of the old crypt have been getting up at night and wandering into the village for a bite. The villagers were the bite.\n\nBuild a church. A priest can send them back to bed. When you are strong enough, knock down the crypt by daylight. They are very much not morning people.\n\nThe Bishop, from a safe distance",
+		"won": "All quiet. Please keep the church. It is holding the lid on."},
+	{"id": "shovel", "name": "The Sacred Shovel", "at": Vector2(0.75, 0.68), "seed": 59, "gold": 500, "men": 4, "women": 4, "cows": 5, "tame": 2,
+		"build": ["hut", "well", "coop", "pasture", "field", "bakery", "tower", "church", "wizard"], "have": ["hut", "hut", "well", "coop"], "wild": 1, "raid": ["wolf", 130.0, 2],
+		"find": "shovel", "guard": ["nest"], "traps": 16, "goal": [["item", "shovel"], ["gold", 700]],
+		"letter": "Dear Friend,\n\nThe Sacred Shovel lies at the end of a very pleasant valley. Nobody who has walked up it has walked back, on account of the traps.\n\nA wizard can see traps. A wizard can also set fire to things. Be specific about which you want.\n\nBrother Mild, Order of the Reasonably Holy",
+		"won": "The Sacred Shovel is home. It turns out it is mostly for digging."},
+	{"id": "giant", "name": "Fee, Fi, Fo", "at": Vector2(0.89, 0.30), "seed": 63, "gold": 600, "men": 5, "women": 5, "cows": 6, "tame": 3,
+		"build": ["hut", "well", "coop", "pasture", "field", "bakery", "tower", "church", "wizard"], "have": ["hut", "hut", "hut", "well", "coop"], "wild": 1, "raid": ["mix", 110.0, 2],
+		"guard": ["giant"], "goal": [["kill", "giant", 1], ["people", 20]],
+		"letter": "Farewell,\n\nThere is a giant. He has eaten three knights, two horses and a bandstand.\n\nHis Majesty would like it dealt with and has thought of you at once. Eight soldiers and a wizard would be sensible. Six and a wizard would be a good story. Do it and you may come home.\n\nKing Osbert the Loud",
+		"won": "You may come home. You look around at the mud, the cows and the smell, and find that you already are."},
+]

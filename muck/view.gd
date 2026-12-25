@@ -1,0 +1,406 @@
+class_name View
+extends Node3D
+## Everything you can see in the world. Reads the Sim, never changes it.
+const DARK := Color(0.105, 0.125, 0.130)
+var sim: Sim
+var cam := Camera3D.new()
+var sun := DirectionalLight3D.new()
+var env := Environment.new()
+var focus := Vector2(17, 37)
+var want_focus := Vector2(17, 37)
+var zoom := 34.0
+var want_zoom := 34.0
+var shift := Vector2.ZERO        # screen offset, so panels do not hide what matters
+var puppets := {}
+var builds := {}                 # site id -> {node, state}
+var things := {}                 # item id -> node
+var graves_n := 0
+var graves := Node3D.new()
+var world := Node3D.new()
+var ground_mat := ShaderMaterial.new()
+var water_mat := ShaderMaterial.new()
+var fog_now := PackedFloat32Array()
+var fog_img: Image
+var fog_tex: ImageTexture
+var splat_tex: ImageTexture
+var wheat := MultiMeshInstance3D.new()
+var ghost := MeshInstance3D.new()
+var ghost_mat: ShaderMaterial
+var rings: Array = []
+var picked: Array = []
+var shots: Array = []
+var fogging := true
+var slow := 0.0
+var leaf := Color(0.25, 0.32, 0.12)
+var grass := Color(0.30, 0.35, 0.15)
+var worn := ""
+var splat_img: Image
+var snow := 0.0
+var clock := 0.0
+var shake := 0.0
+var hens: Array = []
+
+func _init() -> void:
+	Scan.ready_()
+	add_child(world); add_child(cam); add_child(sun); add_child(graves); add_child(wheat); add_child(ghost)
+	cam.fov = 24; cam.near = 4; cam.far = 140
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_opacity = 0.75; sun.shadow_blur = 1.6; sun.shadow_bias = 0.06; sun.shadow_normal_bias = 1.2
+	env.background_mode = Environment.BG_COLOR; env.background_color = DARK
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.15
+	env.adjustment_enabled = true; env.adjustment_saturation = 0.96; env.adjustment_contrast = 1.06
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	var n := FastNoiseLite.new(); n.frequency = 0.05; n.fractal_octaves = 2
+	var nt := ImageTexture.create_from_image(_mips(n.get_seamless_image(256, 256)))
+	ground_mat.shader = preload("res://shaders/ground.gdshader"); water_mat.shader = preload("res://shaders/water.gdshader")
+	for m in [ground_mat, water_mat]: m.set_shader_parameter("noise_tex", nt); Scan.everything.append(weakref(m)); m.set_shader_parameter("scans", Scan.arrays[0]); m.set_shader_parameter("bumps", Scan.arrays[1])
+	ghost_mat = Scan.make(preload("res://shaders/scan.gdshader")); ghost_mat.set_shader_parameter("lit", 1.0); ghost_mat.set_shader_parameter("ghost", 1.0)
+	ghost.visible = false; ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 24:
+		var r := MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 0.33; t.outer_radius = 0.365; t.rings = 28; t.ring_segments = 6
+		var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(0.92, 0.80, 0.42); r.mesh = t; r.material_override = mt
+		r.visible = false; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rings.append(r); add_child(r)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Models.get_("wheat"); wheat.multimesh = mm
+
+func _mips(i: Image) -> Image: i.generate_mipmaps(); return i
+
+func show_sim(s: Sim) -> void:
+	sim = s
+	for c in world.get_children(): c.queue_free()
+	for c in graves.get_children(): c.queue_free()
+	graves_n = 0
+	for d in [puppets, builds, things]:
+		for k in d: (d[k] if d[k] is Node else d[k].node).queue_free()
+		d.clear()
+	for h in hens: h.node.queue_free()
+	hens.clear(); picked = []; ghost.visible = false
+	focus = s.start; want_focus = s.start
+	fog_now.resize(D.S * D.S)
+	for i in D.S * D.S: fog_now[i] = 0.0
+	fog_img = Image.create(D.S, D.S, false, Image.FORMAT_L8)
+	fog_tex = ImageTexture.create_from_image(fog_img)
+	Scan.tell("fog_tex", fog_tex); worn = ""
+	fogging = true
+	_land()
+	_season(1.0)
+	_sync_sites(); _sync_items()
+
+func h_at(p: Vector2) -> float:
+	var w := 0.0
+	for o in [Vector2(-0.35, -0.35), Vector2(0.35, -0.35), Vector2(-0.35, 0.35), Vector2(0.35, 0.35)]:
+		if sim.ground(Vector2i((p + o).floor())) == Sim.WATER and sim.in_map(Vector2i((p + o).floor())): w += 0.25
+	return -0.72 * smoothstep(0.1, 1.0, w)
+
+func _land() -> void:
+	var img := Image.create(D.S, D.S, false, Image.FORMAT_RGBA8)
+	for y in D.S: for x in D.S:
+		var g := sim.ground(Vector2i(x, y))
+		img.set_pixel(x, y, Color(0.9 if g == Sim.PATH else (0.30 if g == Sim.ROCK else 0.0), 1.0 if g in [Sim.SAND, Sim.WATER] else 0.0, 1.0 if g == Sim.WATER else 0.0, 0.0))
+	splat_img = img; splat_tex = ImageTexture.create_from_image(img)
+	for m in [ground_mat, water_mat]: m.set_shader_parameter("splat", splat_tex)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := D.S * 2; var pad := 0
+	var hs := PackedFloat32Array(); hs.resize((n + 1) * (n + 1))
+	for y in n + 1: for x in n + 1: hs[y * (n + 1) + x] = h_at(Vector2(x, y) * 0.5)
+	for y in n + 1: for x in n + 1:
+		var l := hs[y * (n + 1) + maxi(x - 1, 0)]; var r := hs[y * (n + 1) + mini(x + 1, n)]
+		var u := hs[maxi(y - 1, 0) * (n + 1) + x]; var d := hs[mini(y + 1, n) * (n + 1) + x]
+		st.set_normal(Vector3(l - r, 1.0, u - d).normalized()); st.add_vertex(Vector3(x * 0.5, hs[y * (n + 1) + x], y * 0.5))
+	for y in n: for x in n:
+		var a := y * (n + 1) + x
+		for i in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]: st.add_index(i)
+	var g := MeshInstance3D.new(); g.mesh = st.commit(); g.material_override = ground_mat; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(g)
+	var out := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(200, 200); out.mesh = pm; out.position = Vector3(28, -0.9, 28); out.material_override = _flat(DARK); world.add_child(out)
+	if sim.terrain.has(Sim.WATER):
+		var w := MeshInstance3D.new(); var wm := PlaneMesh.new(); wm.size = Vector2(D.S, D.S); w.mesh = wm; w.position = Vector3(D.S * 0.5, -0.17, D.S * 0.5); w.material_override = water_mat; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(w)
+	# trees, rocks and small green things
+	var put := {}
+	var rg := RandomNumberGenerator.new(); rg.seed = sim.m().seed
+	var kind := FastNoiseLite.new(); kind.frequency = 0.07; kind.seed = sim.m().seed
+	for y in D.S: for x in D.S:
+		var t := sim.ground(Vector2i(x, y)); var c := Vector3(x + 0.5, 0, y + 0.5)
+		if t == Sim.TREE:
+			var k := kind.get_noise_2d(x, y); var i: int = 3 + rg.randi() % 2 if k > 0.12 else [0, 1, 2, 0][rg.randi() % 4]
+			_add(put, "tree%d" % i, c + Vector3(rg.randf_range(-0.22, 0.22), 0, rg.randf_range(-0.22, 0.22)), rg.randf_range(0.80, 1.22), rg)
+		elif t == Sim.ROCK: _add(put, "rock%d" % (rg.randi() % 3), c, rg.randf_range(0.95, 1.35), rg)
+		elif t == Sim.GRASS:
+			for q in 2: if rg.randf() < 0.75: _add(put, "tuft%d" % (rg.randi() % 3), c + Vector3(rg.randf_range(-0.5, 0.5), 0, rg.randf_range(-0.5, 0.5)), rg.randf_range(0.7, 1.3), rg)
+			if rg.randf() < 0.07 + 0.2 * maxf(0, kind.get_noise_2d(y * 3, x * 3)): _add(put, "flower%d" % (rg.randi() % 4), c + Vector3(rg.randf_range(-0.4, 0.4), 0, rg.randf_range(-0.4, 0.4)), rg.randf_range(0.8, 1.2), rg)
+	for k in put:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
+		mm.mesh = Models.get_(k.substr(0, k.length() - 1), int(k[-1])); mm.instance_count = put[k].size()
+		for i in put[k].size():
+			mm.set_instance_transform(i, put[k][i]); var b := rg.randf_range(0.88, 1.1); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(b * rg.randf_range(0.94, 1.08), b, b * 0.95))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; world.add_child(mi); mi.set_meta("k", k)
+		if k.begins_with("tuft") or k.begins_with("flower"): mi.visibility_range_end = 0.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = c; return m
+func _add(p: Dictionary, k: String, at: Vector3, s: float, rg: RandomNumberGenerator) -> void:
+	if not p.has(k): p[k] = []
+	p[k].append(Transform3D(Basis(Vector3.UP, rg.randf() * TAU).scaled(Vector3(s, s * rg.randf_range(0.92, 1.1), s)), at))
+
+# ------------------------------------------------------------------ keeping up with the sim
+
+## Feet and buildings kill the grass round them.
+func _wear() -> void:
+	var k := ""; for s in sim.sites: k += "%d%s" % [s.id, s.done]
+	if k == worn: return
+	worn = k; var a := PackedFloat32Array(); a.resize(D.S * D.S)
+	for s in sim.sites:
+		var c: Vector2 = s.mid(); var hx: float = s.w * 0.5; var hy: float = s.h * 0.5; var soft: bool = s.type in ["pasture", "field"]
+		for y in range(maxi(0, int(c.y - hy - 3)), mini(D.S, int(c.y + hy + 4))): for x in range(maxi(0, int(c.x - hx - 3)), mini(D.S, int(c.x + hx + 4))):
+			var d := Vector2(maxf(0, absf(x + 0.5 - c.x) - hx), maxf(0, absf(y + 0.5 - c.y - 0.4) - hy)).length()
+			a[y * D.S + x] = maxf(a[y * D.S + x], (1.0 if not soft else 0.55) * (1.0 - smoothstep(0.0, 1.5 if soft else 2.4, d)))
+	for i in D.S * D.S: var q := splat_img.get_pixel(i % D.S, i / D.S); q.a = a[i]; splat_img.set_pixel(i % D.S, i / D.S, q)
+	splat_tex.update(splat_img)
+
+func _sync_sites() -> void:
+	_wear()
+	var live := {}
+	for s in sim.sites:
+		live[s.id] = true
+		var state := "done" if s.done else "site"
+		if not builds.has(s.id):
+			var n := Node3D.new(); n.position = Vector3(s.mid().x, 0, s.mid().y); add_child(n)
+			builds[s.id] = {"node": n, "state": "", "type": s.type}
+		var b: Dictionary = builds[s.id]
+		if b.state != state:
+			b.state = state
+			for c in b.node.get_children(): c.queue_free()
+			var m := MeshInstance3D.new(); m.mesh = Models.get_(s.type, s.id); b.node.add_child(m); b["mesh"] = m
+			if s.type == "hut" or s.type == "bakery" or not s.done: pass
+			if not s.done:
+				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(s.w * 0.5, 1.0 if s.type != "field" else 0.25, s.h * 0.5); b.node.add_child(f)
+			elif s.type in ["hut", "bakery"]:
+				b.node.add_child(_smoke(Vector3(-0.44, 2.30, -0.32) if s.type == "hut" else Vector3(0.78, 2.52, 0.52)))
+			elif s.type == "coop":
+				for i in 3: _hen(s, i)
+			if s.type == "field": var sh := MeshInstance3D.new(); b.node.add_child(sh); sh.position = Vector3(1.6, 0.05, 1.55); b["sheaf"] = sh; b["sn"] = -1
+		if not s.done: b.mesh.scale.y = maxf(0.03, s.work / maxf(0.1, D.B[s.type].work))
+		elif b.has("pop") and b.pop > 0: pass
+		else: b.mesh.scale = Vector3.ONE
+		if b.has("sheaf") and b.sn != mini(6, ceili(s.wheat / 5.0)): b.sn = mini(6, ceili(s.wheat / 5.0)); b.sheaf.mesh = Models.get_("sheaf") if b.sn else null; b.sheaf.scale = Vector3.ONE * (0.6 + 0.12 * b.sn)
+		if s.done and s.hp < D.B[s.type].hp * 0.5 and s.type != "field" and randf() < 0.3: burst(Vector3(s.mid().x, 1.2, s.mid().y), Color(0.16, 0.14, 0.13), 3, 0.7, 1.5, "dust", 0.0)
+	for id in builds.keys():
+		if not live.has(id):
+			builds[id].node.queue_free(); builds.erase(id)
+			for h in hens.duplicate(): if h.s == id: h.node.queue_free(); hens.erase(h)
+
+func _hen(s: Site, i: int) -> void:
+	var m := MeshInstance3D.new(); m.mesh = Models.get_("hen", (s.id + i) % 3); add_child(m)
+	var at := s.mid() + Vector2(randf_range(-1.3, 1.3), 1.5)
+	hens.append({"node": m, "s": s.id, "home": s.mid(), "to": at, "wait": randf() * 3, "yaw": randf() * TAU})
+	m.position = Vector3(at.x, 0, at.y)
+
+func _sync_items() -> void:
+	var live := {}
+	for i in sim.items:
+		if not i.seen or not sim.seen(Vector2i(i.pos)): continue
+		live[i.id] = true
+		if not things.has(i.id):
+			var m := MeshInstance3D.new(); m.mesh = Models.get_(i.t); m.position = Vector3(i.pos.x, 0, i.pos.y); m.rotation.y = 0.5; add_child(m); things[i.id] = m; m.set_meta("t", i.t)
+	for id in things.keys(): if not live.has(id): things[id].queue_free(); things.erase(id)
+	if graves_n != sim.graves.size() or graves.get_child_count() != sim.graves.size():
+		graves_n = sim.graves.size()
+		for c in graves.get_children(): graves.remove_child(c); c.queue_free()
+		for g in sim.graves: var m := MeshInstance3D.new(); m.mesh = Models.get_("grave"); m.position = Vector3(g.pos.x, 0, g.pos.y); m.rotation.y = 0.3 * sin(g.pos.x * 7.0); graves.add_child(m)
+
+func _sync_wheat() -> void:
+	var t: Array = []; var c: Array = []
+	for s in sim.sites:
+		if s.type != "field": continue
+		for i in 16:
+			var g: float = s.crop[i]
+			if g < 0: continue
+			for j in 4:
+				var q := Vector2(s.tile) + Vector2(i % 4 + 0.25 + 0.5 * (j % 2), i / 4 + 0.25 + 0.5 * (j / 2))
+				var k := lerpf(0.22, 1.12, g) * (0.9 + 0.2 * fposmod(sin(q.x * 91.0 + q.y * 47.0) * 91.0, 1.0))
+				t.append(Transform3D(Basis(Vector3.UP, q.x * 9.0).scaled(Vector3(0.95, k, 0.95)), Vector3(q.x, 0.03, q.y))); c.append(Color(0.50, 0.72, 0.34).lerp(Color(1, 1, 1), smoothstep(0.55, 1.0, g)))
+	var mm := wheat.multimesh
+	if mm.instance_count != t.size(): mm.instance_count = t.size()
+	for i in t.size(): mm.set_instance_transform(i, t[i]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, c[i])
+
+# ------------------------------------------------------------------ light and weather
+
+func _season(k: float) -> void:
+	var s := sim.season(); var part := fposmod(sim.time / (D.DAY * D.DAYS), 1.0)
+	var L := [Color(0.33, 0.42, 0.16), Color(0.25, 0.34, 0.13), Color(0.52, 0.29, 0.11), Color(0.32, 0.27, 0.20)]
+	var G := [Color(0.35, 0.38, 0.19), Color(0.39, 0.38, 0.20), Color(0.42, 0.36, 0.18), Color(0.38, 0.35, 0.25)]
+	var nx := (s + 1) % 4; var f := smoothstep(0.75, 1.0, part) * 0.6
+	leaf = leaf.lerp(L[s].lerp(L[nx], f), k); grass = grass.lerp(G[s].lerp(G[nx], f), k); snow = lerpf(snow, 0.92 if s == 3 else 0.0, k)
+	Scan.tell("snow", snow); Scan.tell("leaf_col", leaf); Scan.tell("grass_col", grass)
+	Scan.leaf.set_shader_parameter("bare", 0.72 if s == 3 else (0.25 if s == 2 and part > 0.7 else 0.0))
+
+func night_k() -> float:
+	var f := sim.frac()
+	return clampf(smoothstep(0.64, 0.74, f) - smoothstep(0.95, 1.0, f) * 0.85 + (1.0 - smoothstep(0.0, 0.05, f)) * 0.15, 0, 1)
+
+func _light() -> void:
+	var f := sim.frac(); var n := night_k()
+	var a := lerpf(-0.55, 0.75, clampf(f / 0.70, 0, 1))
+	var low := smoothstep(0.42, 0.66, f) * (1.0 - n) + (1.0 - smoothstep(0.0, 0.10, f)) * 0.5
+	sun.rotation = Vector3(lerpf(-0.98, -0.70, low), 0.95 + a, 0)
+	var day := Color(1.0, 0.95, 0.84).lerp(Color(1.0, 0.68, 0.40), low); if sim.season() == 3: day = day.lerp(Color(0.88, 0.94, 1.0), 0.5)
+	sun.light_color = day.lerp(Color(0.62, 0.70, 0.90), n); var white := 0.80 if sim.season() == 3 else 1.0; sun.light_energy = lerpf(0.86, 0.46 * white, n) * white
+	env.ambient_light_color = Color(0.62, 0.74, 0.90).lerp(Color(0.95, 0.70, 0.62), low * 0.6).lerp(Color(0.42, 0.48, 0.64), n); env.ambient_light_energy = lerpf(0.42, 0.46 * white, n) * white
+	Scan.tell("dark", n)
+	env.glow_intensity = lerpf(0.45, 0.9, n)
+
+# ------------------------------------------------------------------ every frame
+
+func pos_of(id: int) -> Vector3:
+	var p = puppets.get(id); return p.position if p else Vector3.ZERO
+
+func refresh(dt: float, gs: float) -> void:
+	if sim == null: return
+	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
+	Scan.tell("wind", clock)
+	slow -= dt
+	if slow <= 0: slow = 0.25; _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)
+	_light(); _fog(dt)
+	var live := {}
+	for u in sim.units:
+		if not u.alive: continue
+		if u.kind in ["nest", "crypt"]:
+			if not puppets.has(u.id):
+				var m := MeshInstance3D.new(); m.mesh = Models.get_(u.kind); m.position = Vector3(u.pos.x, 0, u.pos.y); m.rotation.y = 0.35; add_child(m); puppets[u.id] = m
+			live[u.id] = true
+			puppets[u.id].scale = Vector3.ONE * (1.0 + u.hit * 0.3)
+			continue
+		live[u.id] = true
+		var p: Puppet = puppets.get(u.id)
+		if p == null:
+			p = Puppet.new(); add_child(p); puppets[u.id] = p; p.build(u); p.position = Vector3(u.pos.x, 0, u.pos.y)
+		elif p.sig != Puppet.signature(u): p.build(u)
+		var to := Vector3(u.pos.x, 0, u.pos.y)
+		p.position = to if p.position.distance_to(to) > 3 else p.position.lerp(to, 1.0 - exp(-dt * 13.0 * maxf(gs, 0.6)))
+		p.visible = u.inside < 0 and (u.kind == "folk" or sim.seen(Vector2i(u.pos)))
+		if p.visible: p.animate(u, dt, gs)
+	for id in puppets.keys():
+		if not live.has(id): puppets[id].queue_free(); puppets.erase(id)
+	for i in rings.size():
+		var on: bool = i < picked.size() and puppets.has(picked[i]) and puppets[picked[i]].visible
+		rings[i].visible = on
+		if on: rings[i].position = puppets[picked[i]].position + Vector3(0, 0.05, 0); rings[i].scale = Vector3.ONE * (0.85 + 0.05 * sin(clock * 5.0)); rings[i].scale.y = 0.4
+	for id in things: if things[id].get_meta("t") in ["teapot", "shovel"]: things[id].rotation.y += dt; things[id].position.y = 0.12 + 0.08 * sin(clock * 2.0)
+	for h in hens:
+		if gs <= 0: break
+		h.wait -= dt * gs
+		var p2 := Vector2(h.node.position.x, h.node.position.z)
+		if h.wait <= 0: h.to = h.home + Vector2(randf_range(-1.8, 1.8), randf_range(1.1, 2.1)); h.wait = randf_range(1.5, 5)
+		if p2.distance_to(h.to) > 0.06:
+			var d2: Vector2 = (h.to - p2).normalized(); p2 += d2 * minf(dt * gs * 0.9, p2.distance_to(h.to)); h.yaw = lerp_angle(h.yaw, atan2(d2.x, d2.y), 0.2); h.node.rotation = Vector3(0, h.yaw, 0); h.node.position = Vector3(p2.x, absf(sin(clock * 16.0)) * 0.04, p2.y)
+		else: h.node.rotation.x = maxf(0, sin(clock * 6.0 + h.home.x + h.yaw)) * 0.7
+	for b in builds.values():
+		if b.get("pop", 0.0) > 0: b.pop -= dt * 2.2; var k: float = 1.0 - b.pop; var e := 1.0 + sin(k * PI * 2.5) * (1.0 - k) * 0.22; b.mesh.scale = Vector3(2.0 - e, e, 2.0 - e)
+	for s in shots.duplicate():
+		s.t += dt * 1.0 / s.d
+		s.node.position = s.a.lerp(s.b, minf(s.t, 1.0)) + Vector3(0, sin(minf(s.t, 1.0) * PI) * s.arc, 0)
+		if s.t >= 1: s.node.queue_free(); shots.erase(s); s.end.call()
+	_camera(dt)
+
+func _camera(dt: float) -> void:
+	want_focus = want_focus.clamp(Vector2(3, 3), Vector2(D.S - 3, D.S - 3))
+	focus = focus.lerp(want_focus, 1.0 - exp(-dt * 11.0)); zoom = lerpf(zoom, want_zoom, 1.0 - exp(-dt * 10.0)); shake = maxf(0, shake - dt * 1.6)
+	var pitch := lerpf(0.60, 0.72, clampf((zoom - 18.0) / 34.0, 0, 1))
+	var dir := Vector3(sin(PI / 4) * cos(pitch), sin(pitch), cos(PI / 4) * cos(pitch))
+	cam.position = Vector3(focus.x, 0.4, focus.y) + dir * zoom
+	cam.look_at(Vector3(focus.x, 0.4, focus.y))
+	cam.near = maxf(1.0, zoom - 26.0); cam.far = zoom + 46.0
+	var hh := tan(deg_to_rad(cam.fov * 0.5)) * zoom * 2.0
+	cam.position += cam.basis.x * (shift.x * hh + randf_range(-1, 1) * shake * 0.15) - cam.basis.y * (shift.y * hh + randf_range(-1, 1) * shake * 0.15)
+	sun.directional_shadow_max_distance = zoom + 20.0
+
+func _fog(dt: float) -> void:
+	if sim.fog_dirty: fogging = true; sim.fog_dirty = false
+	if not fogging: return
+	var move := false; var b := PackedByteArray(); b.resize(D.S * D.S)
+	for i in D.S * D.S:
+		var x := i % D.S; var y := i / D.S
+		var w := float(sim.fog[i]) if x > 0 and y > 0 and x < D.S - 1 and y < D.S - 1 else 0.0
+		if fog_now[i] < w: fog_now[i] = minf(w, fog_now[i] + dt * 2.2); move = true
+		b[i] = int(fog_now[i] * 255)
+	fog_img.set_data(D.S, D.S, false, Image.FORMAT_L8, b); fog_tex.update(fog_img)
+	fogging = move
+
+func ground_at(screen: Vector2) -> Vector2:
+	var o := cam.project_ray_origin(screen); var d := cam.project_ray_normal(screen)
+	var k := -o.y / d.y
+	return Vector2(o.x + d.x * k, o.z + d.z * k)
+func on_screen(p: Vector3) -> Vector2: return cam.unproject_position(p)
+
+func show_ghost(type: String, tile: Vector2i, ok: bool) -> void:
+	ghost.visible = type != ""
+	if type == "": return
+	ghost.mesh = Models.get_(type); ghost.material_override = ghost_mat
+	ghost.position = Vector3(tile.x + D.B[type].w * 0.5, 0.03, tile.y + D.B[type].h * 0.5)
+	ghost_mat.set_shader_parameter("ghost_col", Color(0.45, 1.0, 0.45) if ok else Color(1.0, 0.25, 0.2))
+
+# ------------------------------------------------------------------ sparkle
+
+static var soft := {}
+## a soft round sprite that always faces you; bright ones add light
+static func puff(bright: bool) -> Mesh:
+	if not soft.has(bright):
+		var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 1.0 if bright else 0.55)); g.set_color(1, Color(1, 1, 1, 0)); g.add_point(0.45, Color(1, 1, 1, 0.5 if bright else 0.30))
+		var tx := GradientTexture2D.new(); tx.gradient = g; tx.fill = GradientTexture2D.FILL_RADIAL; tx.fill_from = Vector2(0.5, 0.5); tx.fill_to = Vector2(1.0, 0.5); tx.width = 64; tx.height = 64
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = tx; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if bright: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		var q := QuadMesh.new(); q.size = Vector2(0.16, 0.16) if bright else Vector2(0.5, 0.5); q.material = m; soft[bright] = q
+	return soft[bright]
+func _bits(mesh: Mesh, n: int, life: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new(); p.mesh = mesh; p.amount = n; p.lifetime = life; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+func _fade(p: CPUParticles3D, c: Color, grow: bool) -> void:
+	var g := Gradient.new(); g.set_color(0, Color(c, 0.0)); g.set_color(1, Color(c, 0.0)); g.add_point(0.12, c); g.add_point(0.45, Color(c, c.a * 0.7)); p.color_ramp = g
+	var k := Curve.new(); k.max_value = 3.0; k.add_point(Vector2(0, 0.5)); k.add_point(Vector2(1, 2.4 if grow else 0.4)); p.scale_amount_curve = k
+func _smoke(at: Vector3) -> CPUParticles3D:
+	var p := _bits(puff(false), 14, 4.5); p.position = at; p.direction = Vector3(0.25, 1, 0); p.spread = 7; p.gravity = Vector3(0.10, 0.03, 0.04); p.initial_velocity_min = 0.30; p.initial_velocity_max = 0.42; p.scale_amount_min = 0.5; p.scale_amount_max = 0.8; p.preprocess = 4.0
+	_fade(p, Color(0.52, 0.51, 0.50, 0.42), true); return p
+func burst(at: Vector3, col: Color, n := 14, speed := 2.4, size := 1.0, kind := "dot", up := 1.0) -> void:
+	var dust: bool = kind == "dust"
+	var p := _bits(puff(not dust) if kind != "coin" else Models.get_("coin"), n, 0.9 if not dust else 1.3); p.one_shot = true; p.explosiveness = 0.92; p.position = at
+	if kind == "coin": p.scale_amount_curve = null
+	else: _fade(p, Color(col, 0.55 if dust else 0.9), dust)
+	p.direction = Vector3.UP; p.spread = 70 if up == 1.0 else 25; p.initial_velocity_min = speed * 0.5; p.initial_velocity_max = speed; p.gravity = Vector3(0, (-4.0 if not dust else -0.6) if up == 1.0 else 0.6, 0); p.scale_amount_min = size * 0.6; p.scale_amount_max = size * 1.3
+	if dust: p.damping_min = 2.0; p.damping_max = 3.0
+	add_child(p); p.emitting = true; p.finished.connect(p.queue_free)
+func shoot(a: Vector3, b: Vector3, col: Color, size: float, d: float, arc: float, end: Callable) -> void:
+	var m := MeshInstance3D.new(); m.mesh = Models.get_("dot"); m.scale = Vector3.ONE * size; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = col; mt.emission_enabled = true; mt.emission = col; m.material_override = mt
+	add_child(m); m.position = a; shots.append({"node": m, "a": a, "b": b, "t": 0.0, "d": maxf(0.05, d), "arc": arc, "end": end})
+
+func event(e: Dictionary) -> void:
+	var v3 := func(p: Vector2, y := 0.6) -> Vector3: return Vector3(p.x, y, p.y)
+	match e.e:
+		"placed": pass
+		"built": burst(v3.call(e.at, 0.5), Color(0.95, 0.88, 0.7), 16, 2.0, 1.0, "dust"); if builds.has(e.id): builds[e.id]["pop"] = 1.0
+		"hearts": burst(v3.call(e.at, 1.0), Color(0.85, 0.30, 0.25), 9, 0.9, 1.0, "dot", 0.0)
+		"born": burst(v3.call(e.at, 0.8), Color(1, 0.78, 0.5), 12, 1.2, 1.0, "dot", 0.0)
+		"trained", "fenced": burst(v3.call(e.at, 0.8), Color(1, 0.88, 0.35), 16, 2.6)
+		"pay": burst(v3.call(e.at, 0.9), Color.WHITE, 1 + mini(3, e.n / 5), 1.6, 1.0, "coin")
+		"strike":
+			var a = puppets.get(e.id); var b = puppets.get(e.to)
+			if a is Puppet: a.strike = 1.0
+			if e.zap and a and b: shoot(a.position + Vector3(0, 1.0, 0), b.position + Vector3(0, 0.6, 0), Color(0.6, 0.9, 1.0) * 2.0, 1.1, 0.25, 0.2, func(): burst(b.position + Vector3(0, 0.6, 0) if is_instance_valid(b) else Vector3.ZERO, Color(0.6, 0.9, 1.0), 6))
+		"hurt": var p = puppets.get(e.id); if p is Puppet: p.pop = 1.0; if sim.seen(Vector2i(e.at)): burst(v3.call(e.at), Color(0.42, 0.05, 0.04), 7, 1.6, 0.35, "dust")
+		"die":
+			if sim.seen(Vector2i(e.at)):
+				burst(v3.call(e.at), Color(0.45, 0.38, 0.30), 14, 1.6, 0.9, "dust")
+				if e.kind in ["giant", "nest", "crypt"]: shake = 1.0; burst(v3.call(e.at, 1.0), Color(0.5, 0.42, 0.33), 40, 4.0, 2.4, "dust")
+		"trap": burst(v3.call(e.at, 0.2), Color(1, 0.4, 0.2), 24, 3.5, 1.2); shake = 0.4
+		"thump": burst(v3.call(e.at, 0.6), Color(0.5, 0.42, 0.32), 10, 1.8, 1.2, "dust"); shake = maxf(shake, 0.25)
+		"ruin": burst(v3.call(e.at, 0.5), Color(0.48, 0.43, 0.36), 34, 2.8, 2.0, "dust"); shake = 0.5
+		"spell":
+			var a: Vector3 = v3.call(e.from, 1.6); var b: Vector3 = v3.call(e.at, 0.4)
+			match e.s:
+				"fire": shoot(a, b, Color(1.0, 0.45, 0.1) * 2.0, 3.0, 0.35, 1.4, func(): burst(b, Color(1.0, 0.5, 0.12), 44, 5.5, 2.8); burst(b, Color(1.0, 0.85, 0.3), 20, 3.5, 2.0); shake = 0.55)
+				"smite": shoot(b + Vector3(0, 9, 0), b, Color(1, 0.95, 0.6) * 2.0, 3.0, 0.18, 0, func(): burst(b, Color(1, 0.95, 0.55), 40, 5.0, 2.0); shake = 0.4)
+				"see": for i in 10: var q := Vector2.from_angle(i * TAU / 10) * 4.0; burst(b + Vector3(q.x, 0.3, q.y), Color(0.5, 1.0, 0.75), 5, 2.0)
+				"cow": burst(b, Color(0.8, 0.6, 1.0), 40, 3.6, 2.2)
+				"heal": burst(b, Color(0.5, 1.0, 0.5), 26, 2.2, 1.3, "dot", 0.0)
+				"bless": burst(a, Color(1, 0.9, 0.5), 40, 4.0, 1.4)

@@ -1,3 +1,5 @@
+Two games live here. **[Muck & Magic](muck/)** is the newer one: [play it](https://benwintle73.github.io/isometric-medieval-village-strategy-game/muck/). Below is the first, [Wattle & Woe](https://benwintle73.github.io/isometric-medieval-village-strategy-game/).
+
 # Wattle & Woe
 
 A small isometric village strategy game. One mission so far: **The Bell Before Winter**.

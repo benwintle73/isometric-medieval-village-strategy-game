@@ -22,6 +22,7 @@ var H := 720.0
 var phone := false
 var tall := false
 var top: HBoxContainer
+var stores: Control
 var right: HBoxContainer
 var goals: VBoxContainer
 var news: VBoxContainer
@@ -111,6 +112,8 @@ func play_frame(s: Sim) -> void:
 	over = Over.new(); over.hud = self; root.add_child(over)
 	top = box(false, 6); root.add_child(top); top.position = Vector2(10, 10)
 	top.add_child(chip("gold", "icoin")); top.add_child(chip("people", "ifolk")); top.add_child(chip("food", "iegg"))
+	stores = box(false, 6) if tall else top; if tall: root.add_child(stores)
+	stores.add_child(chip("wood", "iwood")); stores.add_child(chip("stone", "istone"))
 	right = box(false, 6); root.add_child(right)
 	var dial := Dial.new(); dial.hud = self; right.add_child(dial)
 	for q in [["speed", 48], ["menu", 48]]:
@@ -136,7 +139,8 @@ func place_all() -> void:
 	size_up()
 	var m := 8.0 if phone else 14.0
 	top.position = Vector2(m, m); right.size = Vector2.ZERO; right.position = Vector2(W - m - right.get_combined_minimum_size().x, m)
-	goals.position = Vector2(m, m + 50)
+	if stores != top: stores.position = Vector2(m, m + 46)
+	goals.position = Vector2(m, m + (96 if stores != top else 50))
 	dock.size = Vector2.ZERO; var ds := dock.get_combined_minimum_size(); dock.position = Vector2((W - ds.x) * 0.5, H - ds.y - (14.0 if tall else m))
 	_place_sheet()
 
@@ -154,7 +158,7 @@ func _place_sheet() -> void:
 		hint.custom_minimum_size.x = 0; hint.size = Vector2.ZERO; var hs := hint.get_combined_minimum_size(); hint.position = Vector2((W - hs.x) * 0.5, bottom - hs.y)
 	news.size = Vector2(nw, 0)
 	if phone and not tall: news.position = Vector2(W - nw - m, 62)
-	elif phone: news.position = Vector2(10, 62 + goals.get_combined_minimum_size().y)
+	elif phone: news.position = Vector2(10, goals.position.y + 4 + goals.get_combined_minimum_size().y)
 	else: news.position = Vector2(W - nw - m, 70)
 	# keep the middle of the action above whatever is covering the bottom
 	main.view_shift(Vector2(0, clampf((H - bottom) / H * 0.42, 0, 0.26)) if sheet.visible else Vector2(0, 0.04))
@@ -166,8 +170,15 @@ func close() -> void:
 
 func _open(w: float, name_: String) -> VBoxContainer:
 	for c in sheet.get_children(): sheet.remove_child(c); c.queue_free()
-	live = {"w": w}; tab = name_; sheet.visible = true
+	live = {"w": w}; tab = name_; sheet.visible = true; sheet.modulate.a = 0.0      # folded text only knows its height a frame later
+	_settle(sheet)
 	var v := box(true, 8); sheet.add_child(v); return v
+func _settle(me: Control) -> void:
+	for i in 3:
+		await get_tree().process_frame
+		if sheet != me or not is_instance_valid(me): return
+		_place_sheet()
+	me.modulate.a = 1.0
 func _x() -> Button:
 	var b := Glyph.new(); b.kind = "x"; b.hud = self; b.custom_minimum_size = Vector2(44, 40); b.focus_mode = Control.FOCUS_NONE; b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	for st in ["normal", "hover", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(st, round_(PAPER, 13, 3, Vector2(4, 4)))
@@ -179,17 +190,22 @@ func _head(v: Control, s: String, sub := "") -> void:
 
 func open_build() -> void:
 	var allowed: Array = D.BUILD.filter(func(k): return k in sim.m().build or sim.free)
-	var v := _open(minf(W - 16, allowed.size() * 104 + 32), "build"); _head(v, "Build")
+	var v := _open(minf(W - 16, (allowed.size() + 1) * 118 + 32), "build"); _head(v, "Build")
 	var sc := Swipe.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.custom_minimum_size.y = 124; v.add_child(sc)
 	var row := box(false, 6); sc.add_child(row)
 	live["cards"] = []
+	var ga := button("", GREEN, func(): if not sc.moved: main.ui("gather"), "", 16, Vector2(4, 4)); ga.custom_minimum_size = Vector2(98, 118); ga.mouse_filter = Control.MOUSE_FILTER_PASS; row.add_child(ga)
+	var gc := box(true, 0); gc.set_anchors_preset(Control.PRESET_FULL_RECT); gc.alignment = BoxContainer.ALIGNMENT_CENTER; ga.add_child(gc); gc.add_child(pic("iaxe", 52))
+	for w in ["Chop", "and dig"]: var gl := text(w, 15, INK, head_font); gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; gc.add_child(gl)
 	for k in allowed:
 		var d: Dictionary = D.B[k]
-		var b := button("", PAPER, func(): if not sc.moved: main.ui("place", k), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(98, 118); b.mouse_filter = Control.MOUSE_FILTER_PASS
+		var b := button("", PAPER, func(): if not sc.moved: main.ui("place", k), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(112, 118); b.mouse_filter = Control.MOUSE_FILTER_PASS
 		var c := box(true, -2); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.offset_top = 3; b.add_child(c); c.add_child(pic(k, 62))
 		var nm := text(d.name, 14, INK, head_font); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(nm)
-		var pr := box(false, 2); pr.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(pr); pr.add_child(pic("icoin", 20)); var l := text(str(d.cost), 17, INK, head_font); pr.add_child(l)
-		row.add_child(b); live.cards.append([l, d.cost, c])
+		var pr := box(false, 1); pr.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(pr); var ls: Array = []
+		for q in [["icoin", "cost", "gold"], ["iwood", "wood", "wood"], ["istone", "stone", "stone"]]:
+			if d[q[1]] > 0: pr.add_child(pic(q[0], 16)); var l := text(str(d[q[1]]), 16, INK, head_font); pr.add_child(l); ls.append([l, q[2], d[q[1]]])
+		row.add_child(b); live.cards.append([ls, k, c])
 	_place_sheet()
 
 func open_place(type: String) -> void:
@@ -198,6 +214,13 @@ func open_place(type: String) -> void:
 	c.add_child(text(d.name, 21, INK, head_font)); c.add_child(fold(text(d.say, 15, SOFT)))
 	live["err"] = text("", 16, ALARM, bold_font); v.add_child(live.err)
 	var r := box(false, 8); v.add_child(r); r.add_child(grow(button("Cancel", PAPER, func(): main.ui("cancel")))); live["ok"] = button("Build  %d" % d.cost, GREEN, func(): main.ui("confirm"), "icoin", 20); grow(live.ok); r.add_child(live.ok)
+	_place_sheet()
+
+func open_gather() -> void:
+	var v := _open(520, "gather"); _head(v, "Chop and Dig", "Whoever is free will see to it. Trees give wood, rocks give stone.")
+	live["n"] = text("Tap trees and rocks to mark them.", 16, INK, bold_font); v.add_child(live.n)
+	var r := box(false, 8); v.add_child(r)
+	r.add_child(grow(button("5 trees", GREEN, func(): main.ui("gather_near", "wood"), "iwood", 20))); r.add_child(grow(button("5 rocks", PAPER, func(): main.ui("gather_near", "stone"), "istone", 20)))
 	_place_sheet()
 
 func seg(names: Array, now: int, f: Callable, c: Color) -> HBoxContainer:
@@ -266,7 +289,11 @@ func open_site(s: Site) -> void:
 
 func _live() -> void:
 	match tab:
-		"build": for c in live.cards: var ok: bool = sim.gold >= c[1]; c[0].add_theme_color_override("font_color", INK if ok else ALARM); c[2].modulate.a = 1.0 if ok else 0.55
+		"build": 
+			for c in live.cards:
+				for q in c[0]: q[0].add_theme_color_override("font_color", INK if sim.get(q[1]) >= q[2] else ALARM)
+				c[2].modulate.a = 1.0 if sim.short(c[1]) == "" else 0.6
+		"gather": live.n.text = "%d marked. Tap one again to leave it be." % sim.marks.size() if sim.marks.size() else "Tap trees and rocks to mark them."
 		"money":
 			var f := sim.folk(); var mm: float = f.reduce(func(a, u): return a + u.mood, 0.0) / maxf(1, f.size())
 			live.moodbar.value = mm; live.moodword.text = "Mutinous" if mm < 20 else ("Grumbling" if mm < 45 else ("Fair" if mm < 65 else ("Cheerful" if mm < 82 else "Suspiciously happy")))
@@ -344,8 +371,14 @@ func _hint() -> void:
 static func advice(s: Sim, touch: bool) -> Array:
 	if s.result != "" or s.free: return ["", ""]
 	var tap := "Tap" if touch else "Click"
-	var can := func(k: String) -> bool: return k in s.m().build and s.gold >= D.B[k].cost and s.of(k, false).size() == s.of(k).size()
+	var can := func(k: String) -> bool: return k in s.m().build and s.short(k) == "" and s.of(k, false).size() == s.of(k).size()
 	for f in s.of("field"): if s.needs_sowing(f): return ["Sow the wheat field", "site:%d" % f.id]
+	for b in s.units:
+		if b.alive and b.kind in D.SMALL and s.seen(Vector2i(b.pos)) and b.pos.distance_to(s.start) < 15 and not s.folk().any(func(u): return u.task.get("k", "") == "fight" and u.task.u == b.id):
+			return ["%s! Send them after it" % D.UNIT[b.kind].name, "chase:%d" % b.id]
+	if s.marks.is_empty() and not s.folk().any(func(u): return u.task.get("k", "") == "chop"):
+		if s.wood < 15: return ["Chop some trees for wood", "gather:wood"]
+		if s.stone < 15 and s.m().build.any(func(k): return D.B[k].stone > 8 and s.of(k, false).is_empty()): return ["Break some rocks for stone", "gather:stone"]
 	if s.meals() < 4 and can.call("coop") and s.of("coop").size() * 6 < s.folk().size() + 3: return ["Build a hen house for eggs", "place:coop"]
 	if s.of("pasture", false).is_empty() and can.call("pasture"): return ["Build a pasture for the cows", "place:pasture"]
 	if s.of("pasture").size() and s.pasture_room():
@@ -373,7 +406,7 @@ func refresh(dt: float) -> void:
 	t -= dt
 	if t > 0: return
 	t = 0.2
-	for q in [["gold", str(sim.gold)], ["people", str(sim.folk().size())], ["food", str(sim.meals())]]:
+	for q in [["gold", str(sim.gold)], ["people", str(sim.folk().size())], ["food", str(sim.meals())], ["wood", str(sim.wood)], ["stone", str(sim.stone)]]:
 		if chips[q[0]].text != q[1]: chips[q[0]].text = q[1]; flash[q[0]] = 1.0
 	chips.food.add_theme_color_override("font_color", ALARM if sim.meals() < sim.folk().size() / 2 else INK)
 	_goals(); _hint(); _live(); _place_sheet()
@@ -423,7 +456,7 @@ func menu() -> void:
 func help() -> void:
 	var v := _modal(560, [button("Got it", GREEN, func(): menu(), "", 21)]); v.add_child(text("How to play", 28, INK, head_font))
 	var a := ["Tap a villager, then tap where to go or what to do. Hold on a second villager to add them.", "Drag to look around. Pinch to zoom."] if main.touch else ["Left-click to choose, or drag a box. Right-click to give the order.", "Drag with the right button, or use W A S D, to look around. Wheel to zoom. Space pauses."]
-	for s in a + ["People feed themselves, if there is food to buy and they can reach it. Every meal and every drink pays you.", "A couple with a hut to themselves has babies, at dawn. Children work from 7 and marry from 14.", "Fields must be sown every spring, and only when you say so. Winter kills what is left standing.", "Two cows in a pasture make a calf. Not in winter.", "Soldiers fight anything that comes close. Send them after the rest yourself."]:
+	for s in a + ["Building takes wood and stone. Under Build, choose Chop and dig, then %s trees and rocks. Put a building on top of trees and they clear the ground first." % ("tap" if main.touch else "click"), "%s a wolf and the nearest people go for it." % ("Tap" if main.touch else "Click"), "People feed themselves, if there is food to buy and they can reach it. Every meal and every drink pays you.", "A couple with a hut to themselves has babies, at dawn. Children work from 7 and marry from 18.", "Fields must be sown every spring, and only when you say so. Winter kills what is left standing.", "Two cows in a pasture make a calf. Not in winter.", "Soldiers fight anything that comes close. Send them after the rest yourself."]:
 		var r := box(false, 8); v.add_child(r); r.add_child(text("•", 17, BRASS, head_font)); r.add_child(grow(fold(text(s, 16, INK))))
 
 func ending() -> void:
@@ -608,6 +641,13 @@ class Over extends Control:
 	func _draw() -> void:
 		var v: View = hud.main.view; var s := hud.sim; if s == null or v.sim != s: return
 		var fo := hud.head_font; var taken: Array = []
+		for q in s.plans:
+			var d: Dictionary = D.B[q.type]; var ps := PackedVector2Array()
+			for c in [Vector2(0, 0), Vector2(d.w, 0), Vector2(d.w, d.h), Vector2(0, d.h), Vector2(0, 0)]: ps.append(v.on_screen(Vector3(q.tile.x + c.x, 0.05, q.tile.y + c.y)))
+			draw_polyline(ps, Color(0.98, 0.86, 0.5, 0.8), 2.0, true)
+		for q in s.marks:
+			var p := v.on_screen(Vector3(q.x + 0.5, 0.9, q.y + 0.5))
+			if Rect2(Vector2.ZERO, size).has_point(p): draw_circle(p, 13, Color(0.10, 0.08, 0.065, 0.80)); draw_texture_rect(Icons.tex("iaxe" if s.res_at(q) == "wood" else "ipick"), Rect2(p - Vector2(10, 10), Vector2(20, 20)), false)
 		for u in s.units:
 			if not v.puppets.has(u.id) or not v.puppets[u.id].visible or not s.seen(Vector2i(u.pos)): continue
 			var sel: bool = u.id in hud.main.picked

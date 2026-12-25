@@ -36,7 +36,7 @@ def fir(name,seed,H,W,tiers):
 def tuft(name,cells,s,n,kind,w=1.0,seed=1,dark=(.62,.62,1.05,1.05)):
     r=random.Random(seed); L=[]; [card(L,V((r.uniform(-.03,.03),s*.5-.02*s,r.uniform(-.03,.03))),V((math.cos(a),0,math.sin(a)))*s*.5*w,V((0,s*.5,0)),r.choice(cells),list(dark),kind,V((math.sin(a)*.3,1,math.cos(a)*.3)),r.random()) for a in [i*math.pi/n+.4 for i in range(n)]]; leaves(name+'_leaf',L,None,0)
 fresh(); broad('tree0',3,2.35,.82,92,.36,(0,1,2,3)); broad('tree1',7,2.75,.86,104,.37,(0,1,2,3),trunk=.15); broad('tree2',12,2.05,.92,96,.36,(0,2,3),lean=.2,squash=.85); fir('tree3',5,2.9,.80,13); fir('tree4',9,2.4,.68,11)
-tuft('tuft0',(8,),.40,2,2); tuft('tuft1',(9,),.42,2,2,seed=4); tuft('tuft2',(10,),.42,2,2,seed=5); tuft('flower0',(12,),.24,2,3); tuft('flower1',(13,),.22,2,3); tuft('flower2',(11,),.36,2,3); tuft('flower3',(14,),.38,2,3); tuft('wheat',(15,),.72,3,4,w=.95)
+tuft('tuft0',(8,),.40,2,2); tuft('tuft1',(9,),.42,2,2,seed=4); tuft('tuft2',(10,),.42,2,2,seed=5); tuft('flower0',(12,),.24,2,3); tuft('flower1',(13,),.22,2,3); tuft('flower2',(11,),.36,2,3); tuft('flower3',(14,),.38,2,3); tuft('wheat',(15,),.62,3,4,w=.95,dark=(.42,.42,1.12,1.12)); tuft('shoots',(7,),.50,3,4,w=.95,seed=6,dark=(.45,.45,1.05,1.05))
 k=Kit(4); r=k.r
 for i in range(6):   # a stook of cut corn
     a=i*math.tau/6; k.tube([(math.cos(a)*.17,0,math.sin(a)*.17),(math.cos(a)*.05,.26,math.sin(a)*.05),(math.cos(a)*.10,.48,math.sin(a)*.10)],[.07,.055,.095],THATCH,(1.18,1.0,.66),8,True,.08)

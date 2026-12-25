@@ -109,11 +109,16 @@ func animate(u: U, dt: float, gs: float) -> void:
 		b.rot("hips", Vector3(0, 0.05 * w, 0.03 * w)); b.rot("spine", Vector3(stoop + 0.012 * br, 0, -0.03 * w)); b.rot("chest", Vector3(stoop * 0.6 - 0.02 * br, 0, 0)); b.rot("neck", Vector3(-stoop, 0, 0)); b.rot("head", Vector3(-stoop * 0.6 + sin(t * 0.7 + phase) * 0.06, sin(t * 0.37 + phase * 2.0) * 0.45, 0))
 		for q in [["L", 1.0], ["R", -1.0]]:
 			var k: float = 0.5 + 0.5 * w * q[1]; b.rot("thigh." + q[0], Vector3(-0.10 * k, 0.12 * q[1], 0.05 * q[1] - 0.03 * w)); b.rot("shin." + q[0], Vector3(0.16 * k, 0, 0)); b.rot("foot." + q[0], Vector3(-0.06 * k, 0, 0)); b.rot("uarm." + q[0], Vector3(0.05 + 0.02 * br, 0, 0.13 * q[1])); b.rot("farm." + q[0], Vector3(-0.32, 0, 0))
+	if tl == "" and kind == "folk" and u.task.get("k", "") == "fight": tl = "axe"
 	if tl in ["staff", "crook"]: b.rot("uarm.R", Vector3(-0.35 + (0.15 * s if walk else 0.0), 0, -0.22)); b.rot("farm.R", Vector3(-1.22, 0, 0))
 	if tl == "sword" and not walk: b.rot("uarm.R", Vector3(-0.1, 0, -0.18)); b.rot("farm.R", Vector3(-0.75, 0, 0)); b.rot("uarm.L", Vector3(-0.25, 0, 0.20)); b.rot("farm.L", Vector3(-1.0, 0, 0))
 	match u.anim:
 		"hammer":
 			var k := pow(maxf(0, sin(t * 6.5)), 0.7); _bend(0.22); b.rot("uarm.R", Vector3(-0.7 - 1.5 * k, 0, -0.15)); b.rot("farm.R", Vector3(-0.7 - 0.9 * k, 0, 0)); b.rot("uarm.L", Vector3(-0.75, 0, 0.0)); b.rot("farm.L", Vector3(-0.7, 0, 0)); tl = "hammer"
+		"chop":
+			var k := pow(0.5 + 0.5 * sin(t * 7.4), 1.6); _bend(0.12 + 0.16 * (1.0 - k)); b.rot("chest", Vector3(0.05, 0.75 * k - 0.35, 0)); b.rot("uarm.R", Vector3(-0.95 - 0.55 * k, 0.5 * k, -0.35)); b.rot("farm.R", Vector3(-0.35 - 0.8 * k, 0, 0)); b.rot("uarm.L", Vector3(-1.10 - 0.4 * k, 0.5 * k, 0.05)); b.rot("farm.L", Vector3(-0.5 - 0.5 * k, 0, 0)); tl = "axe"
+		"mine":
+			var k := pow(0.5 + 0.5 * sin(t * 7.4), 1.6); _bend(0.34 - 0.26 * k); b.rot("uarm.R", Vector3(-0.75 - 1.7 * k, 0, -0.12)); b.rot("farm.R", Vector3(-0.35 - 0.9 * k, 0, 0)); b.rot("uarm.L", Vector3(-0.85 - 1.5 * k, 0, 0.12)); b.rot("farm.L", Vector3(-0.45 - 0.8 * k, 0, 0)); tl = "pick"
 		"reap":
 			var k := sin(t * 3.4); _bend(0.42); b.rot("chest", Vector3(0.18, k * 0.75, 0)); b.rot("uarm.R", Vector3(-0.85, 0.3 * k, -0.25)); b.rot("farm.R", Vector3(-0.45, 0, 0)); b.rot("uarm.L", Vector3(-1.05, 0.3 * k, 0.05)); b.rot("farm.L", Vector3(-0.5, 0, 0)); tl = "scythe"
 		"sow":

@@ -20,6 +20,19 @@ func _ready() -> void:
 				for i in 8: await get_tree().process_frame
 				m.view.zoom = m.view.want_zoom; await shot(s)
 			"build": m.ui("tab", "build"); await shot(s)
+			"wheat":
+				m.sim.season(); m.ui("begin", 1); m.ui("begin_now"); m.speed = 0; var c0 := Vector2i(m.sim.start)
+				for q in 4: var fs: Site = null; for i in 300: fs = m.sim._put("field", c0 + Vector2i(Vector2.from_angle(i * 2.4) * 0.4 * sqrt(i)), true) if fs == null else fs; if fs: for j in 16: fs.crop[j] = [1.0, 0.75, 0.4, 0.1][q]
+				m.sim._reveal(m.sim.start, 14); var f1: Site = m.sim.of("field")[0]; m.go(f1.mid()); m.view.focus = f1.mid(); m.view.zoom = 17; m.view.want_zoom = 17; for i in 12: await get_tree().process_frame
+				await shot(s)
+			"gather": m.ui("gather"); m.sim.mark_near(m.sim.start, "wood", 6); m.sim.mark_near(m.sim.start, "stone", 3); var tk: Vector2i = m.sim.marks.keys()[0]; m.go(Vector2(tk)); m.view.focus = Vector2(tk); await shot(s)
+			"chop", "mine", "fell":
+				var rk: String = "stone" if s == "mine" else "wood"; var w: U = m.sim.grown()[2 if s == "mine" else 0]; m.ui("close"); m.sim.marks.clear()
+				var tr: Vector2i = m.sim._next_res(w, m.sim.start, rk, 14); var by: Vector2i = m.sim._stand(m.sim.start, tr); w.pos = Vector2(by) + Vector2(0.5, 0.5); w.inside = -1; w.food = 90; w.water = 90; m.speed = 1
+				m.sim._task(w, {"k": "chop", "t": tr, "r": rk}, true); m.go(Vector2(tr)); m.view.focus = Vector2(tr); m.view.zoom = 13; m.view.want_zoom = 13
+				if s == "fell": m.speed = 0; m.sim._cleared(w, tr, rk); m.view.event(m.sim.events.filter(func(e): return e.e == "felled")[-1]); m.view._falls(0.75)
+				else: for i in 9: m.sim._do_folk(w, 0.1); await get_tree().process_frame
+				await shot(s)
 			"place": m.sim.gold += 300; m.ui("place", "hut"); await shot(s)
 			"money": m.ui("tab", "money"); await shot(s)
 			"map": m.ui("tab", "map"); await shot(s)

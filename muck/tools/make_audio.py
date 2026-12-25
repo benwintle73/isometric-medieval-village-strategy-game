@@ -41,7 +41,7 @@ save('page',filt(noise(.35),1400,7000)*(np.sin(np.pi*t(.35)/.35)**3)*(.6+.4*np.s
 save('built',mix(1.5,[(0,pluck(392,1),.8),(.11,pluck(494,1),.8),(.22,pluck(587,1.2),.9),(.36,pluck(784,1.1),.9)]),.55)
 save('bad',mix(.6,[(0,pluck(147,.5,.2),1),(.12,pluck(139,.5,.2),1)]),.45)
 
-# ---- voices: a mumble made of vowels, so nobody has to be understood
+# ---- grunts, moos and groans (the talking is in tools/art/voices.py)
 VOW={'a':(730,1090,2440),'o':(570,840,2410),'u':(300,870,2240),'e':(530,1840,2480),'i':(270,2290,3010),'r':(490,1350,1690)}
 def buzz(f):   # glottis: f is a pitch curve
     ph=np.cumsum(f)/SR; return 2*(ph%1)-1
@@ -58,10 +58,6 @@ def mumble(f0,word,shift,rate=.13,lilt=.18):
         if rng.random()<.6: k=int(.02*SR); s[:k]+=filt(rng.standard_normal(k),1200,5000)*.25*np.max(np.abs(s))
         parts.append((at,s,1)); at+=d*.86
     return mix(at+.12,parts)
-W=['oar','aroe','urao','oiaru','aou','earo','rauo','oaie']
-for i in range(6): save(f'man{i}',filt(mumble(rng.uniform(98,135),W[i],1.0),90,5200),.55,4)
-for i in range(6): save(f'girl{i}',filt(mumble(rng.uniform(205,265),W[(i+3)%8],1.17,.115),150,6500),.5,4)
-for i in range(3): save(f'kid{i}',filt(mumble(rng.uniform(330,410),W[(i+5)%8],1.38,.10,.28),220,7500),.42,4)
 save('huh',mumble(118,'uo',1.0,.16,.3),.5,4)
 x=t(1.25); f=np.interp(x,[0,.2,.8,1.25],[118,165,150,96]); save('moo',filt(vowel(buzz(f),'u',.78)*1.0+vowel(buzz(f*1.003),'o',.7)*np.clip(x*2-.3,0,1)*.7,70,2300)*env(len(x),.12,.35),.6,4)
 def cl(f,d): y=t(d); return vowel(buzz(f*(1+.35*np.sin(np.pi*y/d))),'e',1.45)*np.sin(np.pi*y/d)**.6
@@ -129,3 +125,44 @@ def music(form,name,rest):
     s=np.stack([m+np.roll(r,130),m+np.roll(r,-190)],1); save(name,s,.6,4)
 music('AABBACCAABBC','music_day',8)
 q=.27; music('CCAC','music_winter',9)
+
+# ---- axe, pick and a falling tree
+save('chop',mix(.32,[(0,knock(210,.16,1.1),1),(.004,filt(noise(.05),900,5000)*np.exp(-t(.05)*70),.5),(.03,knock(140,.2,.3),.6)]),.5)
+save('chip',mix(.35,[(0,filt(noise(.06),1800,9000)*np.exp(-t(.06)*80),.7),(0,np.sin(2*np.pi*2650*t(.3))*np.exp(-t(.3)*26),.35),(0,np.sin(2*np.pi*4120*t(.3))*np.exp(-t(.3)*34),.2),(0,knock(260,.12,.8),.5)]),.4)
+x=t(.9); creak=filt(np.sign(np.sin(2*np.pi*np.cumsum(np.interp(x,[0,.9],[38,85]))/SR))*np.interp(x,[0,.5,.9],[.2,.6,1]),350,1900)
+y=t(1.1); crash=filt(noise(1.1),250,4200)*np.exp(-y*5)+1.4*filt(noise(1.1),40,190)*np.exp(-y*7)*3
+save('timber',mix(2.1,[(0,creak,.35),(.88,crash,1)]),.65)
+
+# ---- rude noises, all home made
+def flap(f,d,wet=.3,lo=70,hi=1500):   # lips or otherwise: a ragged pulse train through a small, warm pipe
+    n=int(d*SR); x=np.linspace(0,1,n); f=np.interp(x,np.linspace(0,1,len(f)),f); j=filt(rng.standard_normal(n),hi=28); f=f*(1+.22*j/np.max(np.abs(j))); ph=np.cumsum(f)/SR
+    k=ph%1; amp=1+.5*np.interp(np.floor(ph),np.arange(int(ph[-1])+2),rng.uniform(-1,1,int(ph[-1])+2)); s=np.exp(-k*7)*amp; s-=np.mean(s); s=s+wet*rng.standard_normal(n)*np.exp(-k*5)
+    X=np.fft.rfft(s); fr=np.fft.rfftfreq(n,1/SR); g=sum(a/(1+((fr-F)/b)**2) for F,b,a in((170,110,1),(430,160,.8),(950,300,.35),(1900,600,.12))); return filt(np.fft.irfft(X*g,n),lo,hi*2)*env(n,.012,.05)
+save('fart0',flap([95,120,105,80],.55),.6,4)
+save('fart1',flap([150,210,300,420],.42,.2),.5,4)
+save('fart2',mix(1.25,[(0,flap([70,62,66,58,75],.85,.5),1),(.93,flap([110,150],.12,.3),.8),(1.08,flap([130,170],.09,.3),.6)]),.62,4)
+save('fart3',mix(.8,[(i*.11,flap([120+i*14,100+i*14],.085,.3),1-.08*i) for i in range(6)]),.52,4)
+save('cowfart',flap([52,44,48,40,55,38],1.5,.7,45,900),.65,4)
+def burp(p,d,sh):
+    n=int(d*SR); x=np.linspace(0,1,n); f=np.interp(x,np.linspace(0,1,len(p)),p)*(1+.10*filt(rng.standard_normal(n),hi=40)/.04*.2); r=1+.6*np.sign(np.sin(2*np.pi*np.cumsum(f/2)/SR)); a=vowel(buzz(f)*r,'o',sh); b=vowel(buzz(f)*r,'a',sh); return filt(a*(1-x)+b*x+.02*rng.standard_normal(n)*np.max(np.abs(a)),80,3200)*env(n,.02,.12)
+save('burp0',burp([85,120,105,70],.6,.95),.6,4); save('burp1',burp([130,175,150,120],.38,1.15),.5,4); save('burp2',burp([72,90,84,95,60],1.05,.88),.62,4)
+def hic(f): n=int(.13*SR); return vowel(buzz(np.linspace(f,f*2.1,n)),'i',1.05)*env(n,.008,.03)
+save('hic',mix(.5,[(0,hic(190),1),(.13,knock(120,.12,.2),.3)]),.4,4)
+def snore(d,f,up):
+    n=int(d*SR); x=np.linspace(0,1,n); k=np.cumsum(np.full(n,f)*(1+.25*x*up))/SR%1; return filt(rng.standard_normal(n)*np.exp(-k*3.5)+.5*np.exp(-k*9),110,1500)*np.sin(np.pi*x)**.7
+wh=lambda d,a,b: (np.sin(2*np.pi*np.cumsum(np.linspace(a,b,int(d*SR)))/SR)+.25*filt(noise(d),900,2600))[:int(d*SR)]*np.sin(np.pi*np.linspace(0,1,int(d*SR)))
+save('snore0',mix(2.4,[(0,snore(1.05,33,1),1),(1.25,wh(.95,1150,640),.10)]),.5,4); save('snore1',mix(2.2,[(0,snore(.5,40,1),.8),(.55,snore(.55,30,1),1),(1.35,flap([60,45],.5,.6),.12)]),.5,4)
+def blip(a,b,d): n=int(d*SR); return np.sin(2*np.pi*np.cumsum(np.geomspace(a,b,n))/SR)*np.exp(-np.linspace(0,5,n))
+save('glug',mix(1.0,[(i*.19,blip(230+20*(i%2),520+50*i,.13),1) for i in range(5)]),.45,4)
+save('munch',mix(1.1,[(i*.27+rng.uniform(0,.03),filt(noise(.12),350,3800)*np.exp(-t(.12)*30)*(1+.8*np.sign(np.sin(2*np.pi*55*t(.12)))),1) for i in range(4)]),.35,4)
+save('slurp',filt(noise(.65),700,5200)*np.interp(t(.65),[0,.45,.6,.65],[.15,1,.5,0])*(1+.7*np.sin(2*np.pi*np.cumsum(np.interp(t(.65),[0,.65],[24,48]))/SR)),.32,4)
+save('kiss',mix(.6,[(0,filt(noise(.22),1500,6000)*np.linspace(.1,1,int(.22*SR)+0)[:len(noise(.22))]*.35,1),(.22,blip(700,2300,.06),1),(.22,filt(noise(.03),1200,7000),.5)]),.42,4)
+def boing(f,d): x=t(d); return np.sin(2*np.pi*np.cumsum(f*(1+.45*np.sin(2*np.pi*(15-6*x/d)*x)*np.exp(-x*3)))/SR)*np.exp(-x*4.2)
+save('boing',mix(1.0,[(0,boing(185,.95)+.35*boing(372,.95),1),(0,knock(150,.1,.4),.5)]),.45,4)
+save('bed',mix(1.7,[(i*.27,filt(np.sign(np.sin(2*np.pi*np.cumsum(np.interp(t(.13),[0,.13],[620,900] if i%2 else [860,640]))/SR)),500,3000)*np.sin(np.pi*t(.13)/.13),.5) for i in range(5)]+[(1.4,knock(110,.2,.6),1)]),.3,4)
+save('squirt',mix(.8,[(0,filt(noise(.2),1800,7000)*np.sin(np.pi*t(.2)/.2)**.6,1),(.36,filt(noise(.22),1600,6500)*np.sin(np.pi*t(.22)/.22)**.6,1)]),.25,4)
+w=lambda f,d: np.sin(2*np.pi*f*t(d)*(1+.0009*np.sin(2*np.pi*5.5*t(d))))*env(len(t(d)),.03,.05)+.10*filt(noise(d),f*.8,f*1.2)*env(len(t(d)),.03,.05)
+save('whistle',mix(2.3,[(a,w(f,d),1) for a,f,d in((0,1175,.2),(.22,1319,.2),(.44,1568,.36),(.85,1319,.2),(1.07,1175,.2),(1.29,988,.2),(1.51,1175,.55))]),.18,4)
+
+def wail(f,d): n=int(d*SR); x=np.linspace(0,1,n); p=np.interp(x,[0,.15,.6,1],[f*.8,f*1.12,f,f*.72])*(1+.025*np.sin(2*np.pi*7*x*d)); g=buzz(p)*(1+.35*np.sign(np.sin(2*np.pi*np.cumsum(p/2)/SR))*np.clip(x*2-.8,0,1)); a=vowel(g,'a',1.55)+.4*vowel(g,'e',1.5); return filt(a,300,6500)*np.interp(x,[0,.08,.8,1],[0,1,.8,0])
+save('cry',mix(3.0,[(0,wail(430,.85),1),(.98,filt(noise(.14),900,5000)*np.sin(np.pi*t(.14)/.14),.10),(1.14,wail(470,.75),.95),(2.02,wail(415,.9),.8)]),.45,4)

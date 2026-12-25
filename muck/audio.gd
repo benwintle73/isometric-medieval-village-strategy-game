@@ -7,41 +7,56 @@ var music := 0.5
 var sound := 0.8
 
 func _ready() -> void:
-	_load_words()
 	for i in 14: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	for n in ["amb_day", "amb_night", "amb_winter", "music_day", "music_winter"]:
 		var p := AudioStreamPlayer.new(); var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
 		s.loop = true; p.stream = s; p.volume_db = -60; add_child(p); p.play(); loops[n] = p
 
-func play(n: String, v := 1.0, pitch := 0.06, gap := 0.05) -> void:
+func play(n: String, v := 1.0, pitch := 0.06, gap := 0.05, high := 1.0) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if sound <= 0 or now - last.get(n, -9.0) < gap: return
 	last[n] = now
 	for p in pool:
 		if not p.playing:
-			p.stream = load("res://assets/audio/%s.ogg" % n); p.volume_db = linear_to_db(maxf(v * sound, 0.0001)); p.pitch_scale = 1.0 + randf_range(-pitch, pitch); p.play()
+			p.stream = load("res://assets/audio/%s.ogg" % n); p.volume_db = linear_to_db(maxf(v * sound, 0.0001)); p.pitch_scale = high * (1.0 + randf_range(-pitch, pitch)); p.play()
 			return
 
 ## Real words, one speaker at a time so you can follow them. Whoever you chose may cut in on the rest.
 ## Each person keeps one voice, a shade higher or lower than the next person's. Returns how long it lasts, 0 if it kept quiet.
-var words := {}
-var blob: PackedByteArray
+var words := {}                  # who -> line -> [starts at, bytes, seconds]
+var tape: PackedByteArray
+var lead: PackedByteArray
+var slot := AudioStreamOggVorbis.new()
 var mouth := AudioStreamPlayer.new()
-var rank := 0
 var hush := 0.0
-func _load_words() -> void:
+## The full recordings, unless this is a phone, which gets the same lines in a smaller file. On the web they arrive while you read.
+func fetch(small: bool) -> void:
 	add_child(mouth)
-	var b := FileAccess.get_file_as_bytes("res://assets/mesh/voices.bin")
+	var f := "voices_%s.bin" % ("small" if small else "full")
+	if not OS.has_feature("web"):
+		for n in [f, "voices_full.bin"]: if words.is_empty() and FileAccess.file_exists("res://voices/" + n): _hear(FileAccess.get_file_as_bytes("res://voices/" + n))
+		return
+	var url = JavaScriptBridge.eval("new URL('%s?v=%d', location.href).href" % [f, VOICES], true)
+	for go in 3:
+		var h := HTTPRequest.new(); add_child(h); h.request(str(url)); var r: Array = await h.request_completed; h.queue_free()
+		if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200: _hear(r[3]); return
+		await get_tree().create_timer(3.0 * (go + 1)).timeout
+const VOICES := 2        # add one when the recordings change, so nobody keeps the old ones
+func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
-	var n := b.decode_u32(0); words = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8()); blob = b.slice(4 + n)
+	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
+	tape = b.slice(4 + n); lead = tape.slice(0, int(head.lead)); words = head.say
 func voice(id: int, girl: bool, kid: bool, tx: String, v := 1.0, first := false) -> float:
 	var who := ("kid%d" % (id % 2)) if kid else (("girl%d" if girl else "man%d") % ((id / 2) % 3))
 	if sound <= 0 or v < 0.06 or not words.has(who) or not words[who].has(tx): return 0.0
-	if mouth.playing and not (first and (rank == 0 or mouth.get_playback_position() > 0.35)): return 0.0
-	var q: Array = words[who][tx]; mouth.stop()
-	mouth.stream = AudioStreamOggVorbis.load_from_buffer(blob.slice(int(q[0]), int(q[0]) + int(q[1])))
-	mouth.volume_db = linear_to_db(v * sound * 1.15); mouth.pitch_scale = 1.0 + float((id * 37) % 9 - 4) * 0.011; rank = 1 if first else 0; mouth.play()
-	return mouth.stream.get_length() / mouth.pitch_scale
+	if mouth.playing and not first: return 0.0
+	var q: Array = words[who][tx]; mouth.stop(); mouth.stream = null
+	# browsers never let go of a sound once handed over, so every line goes into the same slot
+	slot.packet_sequence = AudioStreamOggVorbis.load_from_buffer(lead + tape.slice(int(q[0]), int(q[0]) + int(q[1]))).packet_sequence
+	if OS.has_feature("web"): AudioServer.register_stream_as_sample(slot)
+	mouth.stream = slot
+	mouth.volume_db = linear_to_db(v * sound * 1.15); mouth.pitch_scale = 1.0 + float((id * 37) % 9 - 4) * 0.011; mouth.play()
+	return q[2] / mouth.pitch_scale
 
 func mood(dt: float, night: float, winter: bool) -> void:
 	hush = move_toward(hush, 1.0 if mouth.playing else 0.0, dt * 3.0); var music := music * (1.0 - 0.55 * hush)

@@ -8,7 +8,7 @@ const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 const YEAR := DAY * DAYS * 4
 const NIGHT := 0.70              # the fraction of a day at which it gets dark
 const AGE := 1.0 / 11.0          # years lived per second
-const ADULT := 14.0
+const ADULT := 18.0
 const OLD := 62.0
 
 const MEAL := [3, 6, 10, 16]     # what a meal costs, by price
@@ -19,21 +19,23 @@ const TAXES := ["None", "Low", "High", "Cruel"]
 const TAX_MOOD := [6, 0, -16, -36]
 
 const B := {
-	"hut": {"name": "Hut", "w": 2, "h": 2, "cost": 50, "hp": 120, "work": 7.0, "say": "One couple and up to four children. No hut, no babies."},
-	"well": {"name": "Well", "w": 1, "h": 1, "cost": 35, "hp": 150, "work": 5.0, "say": "Everybody drinks. Nobody asks what the bucket brought up."},
-	"coop": {"name": "Hen House", "w": 2, "h": 2, "cost": 45, "hp": 80, "work": 6.0, "say": "Eggs all year. The quickest way to feed people."},
-	"pasture": {"name": "Pasture", "w": 5, "h": 4, "cost": 70, "hp": 200, "work": 8.0, "say": "Holds five cows. Lead them in, milk them, and leave two alone together for calves."},
-	"field": {"name": "Wheat Field", "w": 4, "h": 4, "cost": 25, "hp": 1, "work": 0.0, "say": "Tell them to sow each spring. They will never remember."},
-	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
-	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
-	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "hp": 240, "work": 13.0, "say": "Trains priests. The dead stay where you put them."},
-	"wizard": {"name": "Wizard's House", "w": 2, "h": 2, "cost": 140, "hp": 160, "work": 13.0, "say": "Trains wizards. Fire, foresight and, in an emergency, a cow."},
+	"hut": {"name": "Hut", "w": 2, "h": 2, "cost": 50, "wood": 15, "stone": 0, "hp": 120, "work": 7.0, "say": "One couple and up to four children. No hut, no babies."},
+	"well": {"name": "Well", "w": 1, "h": 1, "cost": 35, "wood": 0, "stone": 8, "hp": 150, "work": 5.0, "say": "Everybody drinks. Nobody asks what the bucket brought up."},
+	"coop": {"name": "Hen House", "w": 2, "h": 2, "cost": 45, "wood": 10, "stone": 0, "hp": 80, "work": 6.0, "say": "Eggs all year. The quickest way to feed people."},
+	"pasture": {"name": "Pasture", "w": 5, "h": 4, "cost": 70, "wood": 15, "stone": 0, "hp": 200, "work": 8.0, "say": "Holds five cows. Lead them in, milk them, and leave two alone together for calves."},
+	"field": {"name": "Wheat Field", "w": 4, "h": 4, "cost": 25, "wood": 0, "stone": 0, "hp": 1, "work": 0.0, "say": "Tell them to sow each spring. They will never remember."},
+	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
+	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "wood": 20, "stone": 15, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
+	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "wood": 25, "stone": 30, "hp": 240, "work": 13.0, "say": "Trains priests. The dead stay where you put them."},
+	"wizard": {"name": "Wizard's House", "w": 2, "h": 2, "cost": 140, "wood": 20, "stone": 20, "hp": 160, "work": 13.0, "say": "Trains wizards. Fire, foresight and, in an emergency, a cow."},
 }
+const HAUL := {"wood": 6, "stone": 6}      # from one tree, from one rock
+const CHOP := {"wood": 4.0, "stone": 6.0}
 const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "tower", "church", "wizard"]
 const TRAIN := {"tower": ["soldier", 30], "church": ["priest", 50], "wizard": ["wizard", 60]}
 
 const UNIT := {
-	"folk": {"hp": 60, "dmg": 4, "rate": 1.0, "speed": 2.3},
+	"folk": {"hp": 60, "dmg": 7, "rate": 1.0, "speed": 2.3},
 	"soldier": {"hp": 150, "dmg": 15, "rate": 0.8, "speed": 2.6},
 	"priest": {"hp": 80, "dmg": 5, "rate": 1.0, "speed": 2.3},
 	"wizard": {"hp": 75, "dmg": 11, "rate": 1.3, "speed": 2.2},
@@ -45,6 +47,7 @@ const UNIT := {
 	"nest": {"name": "Wasp Nest", "hp": 260, "dmg": 0, "rate": 1.0, "speed": 0.0},
 	"crypt": {"name": "Old Crypt", "hp": 520, "dmg": 0, "rate": 1.0, "speed": 0.0},
 }
+const SMALL := ["wolf", "wasp", "zombie"]      # what farmhands will take on
 const BEASTS := ["wolf", "wasp", "zombie", "giant", "nest", "crypt"]
 
 # who casts it, mana, what it says on the button
@@ -57,11 +60,17 @@ const SPELL := {
 	"bless": {"name": "Blessing", "by": "priest", "mana": 50, "say": "Cheers the whole village up. Babies follow."},
 }
 
-const BOYS := ["Alf", "Bert", "Cuthbert", "Dobbin", "Egg", "Fergus", "Giles", "Hob", "Jethro", "Mungo", "Norbert", "Osgood", "Perkin", "Ralph", "Seth", "Tobias", "Ulf", "Wilf", "Barnaby", "Clem"]
-const GIRLS := ["Agnes", "Bess", "Clover", "Dilys", "Edith", "Flora", "Greta", "Hilda", "Ivy", "Jocasta", "Marjory", "Nell", "Olive", "Petunia", "Rosie", "Sybil", "Tilda", "Winnie", "Mabel", "Dot"]
+const BOYS := ["Bartholomew", "Montgomery", "Maximilian", "Archibald", "Cornelius", "Ignatius", "Thaddeus", "Peregrine", "Leopold", "Augustus", "Reginald", "Mortimer", "Horatio", "Ferdinand", "Algernon", "Octavius", "Percival", "Humphrey", "Balthazar", "Ptolemy", "Barnabas", "Crispin", "Lysander", "Roderick"]
+const GIRLS := ["Wilhelmina", "Persephone", "Anastasia", "Guinevere", "Gwendolyn", "Philippa", "Henrietta", "Clementine", "Evangeline", "Seraphina", "Theodora", "Cordelia", "Arabella", "Georgiana", "Marguerite", "Rosalind", "Esmeralda", "Josephine", "Penelope", "Araminta", "Millicent", "Constance", "Euphemia", "Winifred"]
+const COUPLES := [["Ben", "Sonia"], ["Nathan", "Hayley"]]      # found every village. They are for each other and nobody else, ever
+const DAUGHTERS := ["Ruby", "Ella", "Tahlia", "Jazmin"]          # the first girls born. Grown up, they may settle down with anyone not spoken for. The rude jokes leave them out
 
-const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle"]     # not in front of the children
+const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie"]     # not in front of the children
 const TALK := {
+	"nookie": ["Hey hey!", "Wahey!", "Oi oi!", "Ooh, you devil!", "Mind the candle!", "Not with the cow watching!"],
+	"pardon": ["Pardon me.", "Better out than in.", "It was the cow.", "Who stepped on a duck?", "Ooh, that one had a tune.", "That's the turnips talking.", "Did somebody tread on a frog?"],
+	"chop": ["Timber!", "Sorry, tree. It's you or the hut.", "Nice bit of wood, that.", "I've been eyeing you up, tree.", "Stand back! I've no idea where it'll land.", "I'm a lumberjack now. Mother will weep."],
+	"mine": ["Rocks. My favourite.", "This one looks like the King.", "I hit it. It hit back.", "Hard work, rocks. Clue's in the name.", "Thick as a brick? I'll show you a brick."],
 	"select": ["What now?", "Ooh, my back.", "I were just about to.", "Yes, m'lord?", "You called for me?", "I weren't doing nothing.", "Is it dinner?", "If it's about the smell, it weren't me.", "This had better be good.", "I was having a lovely sit down.", "Make it quick, I've left the pig in charge.", "Is this about the vicar's trousers?", "I'm not as daft as you look.", "Whatever it was, the goat did it."],
 	"order": ["Right you are.", "If I must.", "On my way now.", "Lovely. Walking.", "Can do.", "Off I trot, then.", "I'll go. My legs won't like it.", "You're the one with the hat.", "Walking. It's what I trained for.", "I'd rather not, but here I go.", "Over there? But I live over here."],
 	"fight": ["Have at it!", "Mind the face!", "I'll fetch it one!", "Right in the turnips!", "Come here and be hit!", "I've got a stick and no sense!", "This is for my cabbages!", "My wife hits harder than you!", "I'll knock you into next Tuesday!"],

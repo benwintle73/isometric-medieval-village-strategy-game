@@ -23,7 +23,11 @@ func at(p: Vector2, h := 0.0) -> Vector2: return m.view.on_screen(Vector3(p.x, h
 func press(label: String) -> void:
 	for b in m.hud.root.find_children("*", "Button", true, false):
 		var words: Array = [b.text] + b.find_children("*", "Label", true, false).map(func(l): return l.text)
-		if b.is_visible_in_tree() and words.any(func(w): return w == label or (label.ends_with(" ") and w.begins_with(label))): await tap(b.get_global_rect().get_center()); return
+		if b.is_visible_in_tree() and words.any(func(w): return w == label or (label.ends_with(" ") and w.begins_with(label))):
+			var up: Node = b
+			while up and not up is ScrollContainer: up = up.get_parent()
+			if up: up.ensure_control_visible(b); await rest()      # as a swipe would
+			await tap(b.get_global_rect().get_center()); return
 	ok("button " + label, false)
 func _ready() -> void:
 	get_window().size = Vector2i(390, 700) if finger else Vector2i(1280, 720)
@@ -55,7 +59,7 @@ func _ready() -> void:
 	if finger: await press("Build ")
 	else: await tap(at(free))
 	ok("hen house placed", m.sim.sites.size() == n + 1)
-	m.sim._put("pasture", Vector2i(m._spot_for("pasture")), true); n += 1
+	ok("pasture", m.sim._put("pasture", Vector2i((m._spot_for("pasture") - Vector2(2.5, 2)).round()), true) != null); n += 1
 	m.ui("close"); m.go(m.sim.start + Vector2(0, 3)); m.speed = 0; await still()
 	await tap(at(u.pos, 0.5)); if not u.id in m.picked: m.pick([u.id]); await rest()
 	await still(); await tap(at(c.pos, 0.5), true); ok("fetch the cow: %s" % u.task, u.task.get("k", "") == "herd")
@@ -64,6 +68,30 @@ func _ready() -> void:
 		if m.spell != "": await still(); await tap(at(u.pos + Vector2(-1, -1)))
 		ok("spell %s" % z[1], u.mana < 100.0)
 	u.job = ""
+	u.job = ""; m.sim._task(u, {}); u.age = 20.0; m.ui("close"); m.speed = 0
+	var tree := Vector2i(-1, -1)      # the nearest one that can be reached
+	tree = m.sim._next_res(u, m.sim.start, "wood", 12)
+	m.go(Vector2(tree)); await still(); await tap(at(Vector2(tree) + Vector2(0.5, 0.5), 0.3)); ok("tree marked: %s" % [m.sim.marks.keys()], m.sim.marks.size() == 1 and m.gathering)
+	await press("5 rocks"); ok("rocks marked: %d" % m.sim.marks.size(), m.sim.marks.size() > 3); m.sim.marks.clear()
+	u.pos = Vector2(m.sim._stand(m.sim.start, tree)) + Vector2(0.5, 0.5); m.pick([u.id]); await still(); await tap(at(Vector2(tree) + Vector2(0.5, 0.5), 0.3), true); ok("told to chop: %s" % u.task, u.task.get("k", "") == "chop")
+	if u.task.get("k", "") == "chop":
+		var hewn: Vector2i = u.task.t; var had: int = m.sim.wood; for i in 60: u.food = 90; u.water = 90; m.sim._do_folk(u, 0.1); if m.sim.wood > had: break
+		await rest(); ok("tree down, wood up", m.sim.wood == had + 6 and m.sim.ground(hewn) == Sim.GRASS and m.view.falling.size() == 1 and not m.view.stands.has(hewn))
+	m.ui("close"); u.pos = m.sim.start; var w: U = m.sim._spawn("wolf", m.sim._free_near(m.sim.start + Vector2(0, 3))); m.go(w.pos); await still(); w.hold = w.pos
+	await tap(at(w.pos, 0.5)); var gang: Array = m.sim.folk().filter(func(v): return v.task.get("k", "") == "fight"); ok("tap a wolf, %d go for it" % gang.size(), gang.size() >= 2)
+	for i in 400: m.sim.step(0.1); if not w.alive: break
+	ok("wolf dead, all of them alive", not w.alive and gang.all(func(v): return v.alive)); m.sim.marks.clear(); m.sim.events.clear()
+	m.pick([]); m.ui("close"); m.sim._task(u, {})
+	var spot := Vector2i(-1, -1)
+	for y in range(3, 50): for x in range(3, 50): if spot.x < 0 and m.sim.in_way("hut", Vector2i(x, y)).size() > 0 and m.sim.in_way("hut", Vector2i(x, y)).all(func(t): return m.sim._stand(m.sim.start, t).x >= 0): spot = Vector2i(x, y)
+	m.sim.gold += 100; m.sim.wood += 50; m.ui("place", "hut"); m.ghost_float = Vector2(spot) + Vector2.ONE; m.go(m.ghost_float); await still()
+	if not finger: var h2 := InputEventMouseMotion.new(); h2.position = at(m.ghost_float); h2.global_position = h2.position; Input.parse_input_event(h2); await rest()
+	if finger: await press("Build ")
+	else: await tap(at(Vector2(spot) + Vector2.ONE))
+	ok("hut planned over trees: %s %d" % [m.sim.plans, m.sim.marks.size()], m.sim.plans.size() == 1 and m.sim.marks.size() > 0)
+	if m.sim.plans.size():
+		var pl: Dictionary = m.sim.plans[0]; for t in m.sim.marks.keys(): m.sim._cleared(u, t, m.sim.res_at(t))
+		ok("hut goes up by itself", m.sim.plans.is_empty() and m.sim.at(pl.tile) != null); m.sim.gold -= 50; n += 1
 	m.ui("close"); m.ui("tab", "money"); await rest(); await press("Dear"); ok("price set", m.sim.price == 2); m.ui("close")
 	m.speed = 1; var g: int = m.sim.gold; m.ui("menu"); await rest(); await press("Save and leave"); ok("title again", m.screen == "title")
 	await press("Continue"); ok("same village back: %d %d, %d %d" % [m.sim.gold, g, m.sim.sites.size(), n + 1], m.screen == "play" and absi(m.sim.gold - g) < 60 and m.sim.sites.size() == n + 1)

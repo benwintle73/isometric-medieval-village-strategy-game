@@ -1,7 +1,7 @@
 """Photographs sprays of real plant models (Poly Haven, CC0) onto cards. python leaves.py <models folder> <cells folder>  then with 'pack' to make the sheet"""
 import sys,os,math,random
 SRC,OUT=sys.argv[1],sys.argv[2]; os.makedirs(OUT,exist_ok=True)
-CELLS=['oak0','oak1','oak2','oak3','fir0','fir1','fir2','bush0','grass0','grass1','grass2','nettle','flower0','flower1','fern','wheat']
+CELLS=['oak0','oak1','oak2','oak3','fir0','fir1','fir2','shoots','grass0','grass1','grass2','nettle','flower0','flower1','fern','wheat']
 if len(sys.argv)>3 and sys.argv[3]=='pack':
     import numpy as np; from PIL import Image,ImageFilter
     S=512; o=Image.new('RGBA',(4*S,4*S))
@@ -68,19 +68,37 @@ def plant(nm,k,d,a,pick,pad=1.03,dirn=(1,.6,.35),bright=1.3,extra=None):
 if which=='small':
     G=('grass_medium_01','grass_medium_01_diff_1k.jpg','Alpha.png'); plant('grass0',*G,[(1,0,0,0,1)]); plant('grass1',*G,[(2,0,0,1,1),(3,.1,.05,2,1),(4,-.12,.05,0,1),(0,.05,-.1,0,1)]); plant('grass2',*G,[(1,0,0,2.2,1),(0,.2,.1,1,1),(2,-.22,.1,3,1)])
     plant('nettle','nettle_plant','nettle_plant_diff_1k.jpg','Alpha.png',[(0,0,0,0,1),(1,.1,.12,1,1),(2,-.14,.05,2,1)]); plant('flower0','dandelion_01','dandelion_01_diff_1k.jpg','Alpha.png',[(0,0,0,0,1),(1,.14,.05,1,1),(2,-.16,.0,2,1)],dirn=(1,.6,.7)); plant('flower1','celandine_01','celandine_01_diff_1k.jpg','Alpha.png',[(0,0,0,0,1),(1,.12,.04,1,1),(2,-.12,.06,2,1)],dirn=(1,.6,.7))
-    plant('fern','fern_02','fern_02_diff_1k.jpg','Alpha.png',[(0,0,0,0,1),(1,.05,.02,2,1)]); plant('bush0','shrub_03','shrub_03_diff_1k.jpg','Alpha.png',[(0,0,0,0,1),(1,.2,.1,1,1),(2,-.2,.05,2,1)])
-if which=='wheat':
-    bpy.ops.wm.read_factory_settings(use_empty=True); r=random.Random(2); import bmesh; bm=bmesh.new(); col=bm.loops.layers.float_color.new('Col')
-    def tube(P,R,c):
-        rr=[]
-        for i,p in enumerate(P): rr.append([bm.verts.new(V(p)+V((math.cos(a)*R[i],math.sin(a)*R[i],0))) for a in (0,2.1,4.2)])
+    plant('fern','fern_02','fern_02_diff_1k.jpg','Alpha.png',[(0,0,0,0,1),(1,.05,.02,2,1)]); plant('shoots','shrub_03','shrub_03_diff_1k.jpg','Alpha.png',[(0,0,0,0,1),(1,.2,.1,1,1),(2,-.2,.05,2,1)])
+if which in('wheat','shoots'):   # drawn bold: an ear has to read as an ear from across the field
+    bpy.ops.wm.read_factory_settings(use_empty=True); r=random.Random(4); import bmesh; bm=bmesh.new(); col=bm.loops.layers.float_color.new('Col')
+    def tube(P,R,c,flat=1.0,n=5):
+        rr=[[bm.verts.new(V(p)+V((math.cos(a*math.tau/n)*R[i],math.sin(a*math.tau/n)*R[i]*flat,0))) for a in range(n)] for i,p in enumerate(P)]
         for i in range(len(P)-1):
-            for j in range(3):
-                f=bm.faces.new((rr[i][j],rr[i][(j+1)%3],rr[i+1][(j+1)%3],rr[i+1][j]))
+            for j in range(n):
+                f=bm.faces.new((rr[i][j],rr[i][(j+1)%n],rr[i+1][(j+1)%n],rr[i+1][j])); f.smooth=True
                 for l in f.loops: l[col]=(*c,1)
-    for i in range(46):
-        x=r.uniform(-.42,.42); y=r.uniform(-.2,.2); h=r.uniform(.62,.86); lx=r.uniform(-.12,.12)+x*.12; g=r.uniform(.8,1.1); s=(.60*g,.42*g,.15*g); P=[(x+lx*(t/5)**2,y,h*t/5) for t in range(6)]; tube(P,[.0055]*6,s); tx,ty,tz=P[-1]; e=(.72*g,.48*g,.16*g)
-        for k in range(9):
-            for sd in (-1,1): t=k/9; bx=tx+lx*.4*t; tube([(bx,ty,tz+t*.15),(bx+sd*.014,ty,tz+t*.15+.012),(bx+sd*.010,ty,tz+t*.15+.03)],[.002,.0075,.002],e); tube([(bx+sd*.010,ty,tz+t*.15+.03),(bx+sd*.04,ty+r.uniform(-.02,.02),tz+t*.15+.12)],[.0016,.0006],e)
-        if r.random()<.6: a=r.uniform(.2,.6)*h; tube([(x,y,a),(x+.06*r.choice((-1,1)),y,a+.10),(x+.13*r.choice((-1,1)),y,a+.04)],[.006,.007,.001],(.52,.40,.15))
-    me=bpy.data.meshes.new('w'); bm.to_mesh(me); o=bpy.data.objects.new('w',me); bpy.context.collection.objects.link(o); m=bpy.data.materials.new('w'); m.use_nodes=True; n=m.node_tree; n.nodes.clear(); a=n.nodes.new('ShaderNodeAttribute'); a.attribute_name='Col'; b=n.nodes.new('ShaderNodeBsdfDiffuse'); oo=n.nodes.new('ShaderNodeOutputMaterial'); n.links.new(a.outputs[0],b.inputs[0]); n.links.new(b.outputs[0],oo.inputs[0]); me.materials.append(m); studio((0,0,.5),1.04,(0,-1,.05),bright=1.0); shot('wheat')
+    def grain(p,d,L,w,c):   # one plump kernel along d, dark where it tucks under the next
+        d=V(d).normalized(); x=d.cross(V((0,1,0))).normalized(); y=d.cross(x); ring=[]
+        for t,k in ((0,.35),(.3,1),(.65,.85),(1,.12)): ring.append([bm.verts.new(V(p)+d*L*t+x*math.cos(a)*w*k+y*math.sin(a)*w*k) for a in (0,1.05,2.1,3.14,4.19,5.24)])
+        for i in range(3):
+            for j in range(6):
+                f=bm.faces.new((ring[i][j],ring[i][(j+1)%6],ring[i+1][(j+1)%6],ring[i+1][j])); f.smooth=True
+                for l in f.loops: q=(.45,.95,1.12)[i]; l[col]=(c[0]*q,c[1]*q,c[2]*q,1)
+    if which=='wheat':
+        N=7
+        for i in range(N):
+            x=-.40+.80*i/(N-1)+r.uniform(-.02,.02); y=r.uniform(-.2,.2); h=r.uniform(.30,.46); lean=r.uniform(-.09,.09)-x*.05; g=r.uniform(.85,1.1); st=(.33*g,.25*g,.09*g)
+            P=[(x+lean*(t/6)**2,y,h*t/6) for t in range(7)]; tube(P,[.0105]*7,st); top=V(P[-1]); d=V((lean*1.2+r.uniform(-.06,.06),0,1)).normalized(); side=V((d.z,0,-d.x)); c=(.86*g,.52*g,.13*g); n=9
+            for k in range(n):   # herringbone: pairs of slim pointed grains splaying off the stem, one whisker each
+                z=k/(n-1); fat=.0215*(.8+.5*math.sin(math.pi*min(1,z*.8+.2)))*(1-.35*z); p=top+d*(k*.038)
+                for sd in (-1,1):
+                    q=p+side*sd*.006+d*(.019 if sd>0 else 0); gd=d+side*sd*(.62-.25*z); sh=1.0 if sd>0 else .80; grain(q,gd,.080,fat,(c[0]*sh,c[1]*sh,c[2]*sh)); e=q+V(gd).normalized()*.070
+                    if k%2==0 or k>5: tube([e,e+(d+side*sd*.30).normalized()*r.uniform(.10,.16)],[.0042,.0012],(.92*g,.66*g,.26*g),n=3)
+            grain(top+d*n*.038,d,.07,.015,c); tube([top+d*(n*.038+.06),top+d*(n*.038+.17)],[.0034,.001],(.92*g,.66*g,.26*g),n=3)
+            for a in (r.uniform(.1,.25),r.uniform(.3,.45)):
+                sd=r.choice((-1,1)); b0=V((x,y,a)); tube([b0,b0+V((sd*.05,0,.10)),b0+V((sd*.11,0,.11)),b0+V((sd*.16,0,.04))],[.006,.012,.010,.001],(.46*g,.34*g,.12*g),.3)
+    else:
+        for i in range(44):
+            x=r.uniform(-.36,.36); y=r.uniform(-.2,.2); h=r.uniform(.45,.95); sd=r.uniform(-1,1); g=r.uniform(.75,1.15); c=(.13*g,.30*g,.045*g)
+            tube([(x,y,0),(x+sd*.02,y,h*.4),(x+sd*.06,y,h*.75),(x+sd*.16,y,h)],[.012,.016,.012,.001],c,.35)
+    me=bpy.data.meshes.new('w'); bm.to_mesh(me); o=bpy.data.objects.new('w',me); bpy.context.collection.objects.link(o); m=bpy.data.materials.new('w'); m.use_nodes=True; n=m.node_tree; n.nodes.clear(); a=n.nodes.new('ShaderNodeAttribute'); a.attribute_name='Col'; b=n.nodes.new('ShaderNodeBsdfDiffuse'); oo=n.nodes.new('ShaderNodeOutputMaterial'); n.links.new(a.outputs[0],b.inputs[0]); n.links.new(b.outputs[0],oo.inputs[0]); me.materials.append(m); studio((0,0,.5),1.04,(0,-1,.05),bright=1.0); shot(which)

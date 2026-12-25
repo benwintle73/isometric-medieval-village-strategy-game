@@ -5,7 +5,7 @@ Inspired by the village games of the late nineties. Names, writing, code and art
 
 Play: https://benwintle73.github.io/isometric-medieval-village-strategy-game/muck/ (phone or computer)
 
-Six missions. Sow in spring, lure cows into a pasture, sell people their own dinner, tax them, train soldiers, wizards and priests, and do not upset the giant.
+Six missions. Chop trees, dig stone, sow in spring, lure cows into a pasture, sell people their own dinner, tax them, train soldiers, wizards and priests, and do not upset the giant.
 
 | | Computer | Phone |
 |---|---|---|
@@ -20,11 +20,12 @@ Open this folder in Godot 4.8. Rules: `defs.gd sim.gd unit.gd site.gd`. Picture:
 
     tools/check.sh     every script compiles
     tools/play.sh      a bot plays all six missions (SEED=n another map, IDLE=1 do nothing and lose)
+    tools/rules.sh     fences hold and couples keep to their own, over long games
     tools/hands.sh     real mouse and finger events through the whole game
     tools/art/         rebuilds the models and textures
 
 ## Credits
 
 All CC0: surface scans and plant models from Poly Haven (polyhaven.com); human base mesh, shapes and weights from MakeHuman (makehumancommunity.org).
-Voices: every spoken line made with Kokoro-82M (Apache 2.0), `tools/art/voices.py`.
+Voices: every spoken line made with Kokoro-82M (Apache 2.0), `tools/art/voices.py`. `voices/` has them twice: full for computers and tablets, small for phones. After a web export copy both next to index.html.
 Fonts: Alegreya and Grenze Gotisch, SIL Open Font Licence, text in `assets/fonts/OFL.txt`.

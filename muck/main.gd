@@ -33,6 +33,10 @@ var panning := false
 var pinch := 0.0
 var fling := Vector2.ZERO
 var slow_t := 0.0
+var eased := false               # it was struggling, so it draws a little less
+var gathering := false
+var noise_t := 2.0
+var last_noise := {}
 var poked := 0
 var poked_id := -1
 var poked_t := 0.0
@@ -46,12 +50,13 @@ func _ready() -> void:
 	add_child(icons); add_child(view); add_child(audio)
 	hud = Hud.new(self); add_child(hud)
 	get_window().size_changed.connect(resize)
-	resize(); title()
+	resize(); audio.fetch(hud.phone); title()
 
 func resize() -> void:
 	var w := get_window(); var css := Vector2(w.size)
 	if OS.has_feature("web"): css /= maxf(DisplayServer.screen_get_scale(), 1.0)
 	hud.phone = OS.has_environment("MUCK_PHONE") or minf(css.x, css.y) < 560
+	if not eased: RenderingServer.directional_shadow_atlas_set_size(2048 if hud.phone else 4096, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if hud.phone else RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	if hud.phone: w.content_scale_size = Vector2i(int(400.0 * css.x / css.y), 400) if css.x > css.y else Vector2i(400, int(400.0 * css.y / css.x))
 	else: var k := 760.0 / css.y; w.content_scale_size = Vector2i(int(css.x * k), 760) if css.x > css.y else Vector2i(760, int(760.0 * css.y / css.x))
 	if hud.root.is_inside_tree(): _redo.call_deferred()
@@ -99,7 +104,7 @@ func start(n: int, s: Sim = null) -> void:
 	else: sim = Sim.new(); sim.new_game(n); 
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = 1; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)
-func reset_ui() -> void: picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
+func reset_ui() -> void: gathering = false; picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
 
 # ------------------------------------------------------------------ every frame
 
@@ -107,7 +112,8 @@ func reset_ui() -> void: picked = []; site_id = -1; placing = ""; spell = ""; pr
 func _ease(dt: float) -> void:
 	var v := get_viewport()
 	slow_t = slow_t + dt if dt > 1.0 / 27.0 else maxf(0.0, slow_t - dt * 2.0)
-	if slow_t > 2.5 and v.scaling_3d_scale > 0.55: slow_t = 0.0; v.scaling_3d_scale -= 0.15; v.msaa_3d = Viewport.MSAA_2X
+	if slow_t > 2.5 and not eased: slow_t = 0.0; eased = true; RenderingServer.directional_shadow_atlas_set_size(2048, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	elif slow_t > 2.5 and v.scaling_3d_scale > 0.55: slow_t = 0.0; v.scaling_3d_scale -= 0.15; v.msaa_3d = Viewport.MSAA_2X
 
 func _process(dt: float) -> void:
 	_ease(minf(dt, 0.25))
@@ -140,7 +146,7 @@ func _process(dt: float) -> void:
 			if _has_save(): DirAccess.remove_absolute(SAVE)
 			hud.ending()
 	view.refresh(dt, gs)
-	if screen == "play": hud.refresh(dt)
+	if screen == "play": hud.refresh(dt); _noises(dt)
 	audio.mood(dt, view.night_k(), sim.season() == 3)
 
 func _keys(dt: float) -> void:
@@ -152,6 +158,37 @@ func _keys(dt: float) -> void:
 	if Input.is_physical_key_pressed(KEY_S): d.y += 1
 	if d != Vector2.ZERO: view.want_focus += (Vector2(d.x, -d.x) + Vector2(d.y, d.y)).normalized() * dt * view.zoom * 0.62
 
+## Village life, for the ears: whoever is on screen eats, drinks, snores and forgets their manners
+func _noises(dt: float) -> void:
+	noise_t -= dt
+	if noise_t > 0 or speed == 0 or hud.modal: return
+	noise_t = randf_range(0.5, 1.1)
+	var now := Time.get_ticks_msec() / 1000.0; var all: Array = sim.units.filter(func(u): return u.alive and u.kind in ["folk", "cow"] and u.pos.distance_to(view.focus) < 13.0 and sim.seen(Vector2i(u.pos)))
+	if all.is_empty(): return
+	var busy := all.filter(func(u): return u.kind == "folk" and (u.anim == "eat" or (u.anim == "sleep" and u.inside >= 0) or u.doing == "Milking" and u.anim == "pick"))
+	var u: U = (busy if busy.size() and randf() < 0.7 else all).pick_random(); var k := ""
+	if u.kind == "cow": k = ["cowfart", "moo", "munch"].pick_random() if randf() < 0.22 else ""
+	elif u.anim == "eat": k = "glug" if u.task.get("k", "") == "drink" else ["munch", "slurp", "burp"].pick_random()
+	elif u.anim == "sleep": k = "snore" if randf() < 0.8 else "fart"
+	elif u.doing == "Milking" and u.anim == "pick": k = "squirt"
+	elif u.inside < 0 and u.anim in ["idle", "walk"] and randf() < 0.16: k = ["fart", "fart", "burp", "hic", "whistle", "whistle"].pick_random()
+	if k != "": noise(k, u)
+const GAP := {"fart": 14.0, "cowfart": 22.0, "burp": 9.0, "snore": 2.6, "whistle": 25.0, "hic": 10.0, "moo": 9.0, "munch": 1.5, "slurp": 4.0, "glug": 1.5, "squirt": 1.2}
+func noise(k: String, u: U) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - last_noise.get(k, -99.0) < GAP.get(k, 1.0): return
+	last_noise[k] = now
+	var v := clampf(1.15 - u.pos.distance_to(view.focus) / 16.0, 0.15, 1.0); var n: int = {"fart": 4, "burp": 3, "snore": 2}.get(k, 1)
+	var kid := u.kind == "folk" and not u.grown()
+	audio.play(k + (str(randi() % n) if n > 1 else ""), v * 0.8, 0.08, 0.1, 1.35 if kid else (1.12 if u.girl else 1.0))
+	if k in ["fart", "cowfart"]:
+		view.burst(Vector3(u.pos.x - u.face.x * 0.3, 0.55, u.pos.y - u.face.y * 0.3), Color(0.46, 0.52, 0.20), 7, 0.5, 1.6, "dust", 0.0)
+		if k == "fart" and not kid and u.inside < 0 and randf() < 0.6: get_tree().create_timer(0.9).timeout.connect(func(): if screen == "play" and u.alive: sim.say(u, "pardon"))
+func _hey(e: Dictionary, loud: float) -> void:
+	var u := sim.unit(e.dad if randf() < 0.5 else e.mum) if sim and screen == "play" else null
+	if u == null: return
+	var tx: String = D.TALK.nookie[0] if randf() < 0.4 else D.TALK.nookie.pick_random()
+	audio.voice(u.id, u.girl, false, tx, loud, true); hud.over.rise(Vector3(e.at.x, 2.4, e.at.y), tx, Color(1, 0.62, 0.55)); audio.play("bed", loud, 0.05, 0.5)
 func _event(e: Dictionary) -> void:
 	view.event(e)
 	if screen != "play": return
@@ -167,9 +204,16 @@ func _event(e: Dictionary) -> void:
 		"coin": audio.play("coin")
 		"season": hud.say(D.SEASONS[e.s] + ".", ""); audio.play("page", 0.8)
 		"placed": audio.play("place")
+		"chop": audio.play("chop" if e.kind == "wood" else "chip", 0.55 * near.call(e.at), 0.1, 0.09)
+		"felled": audio.play("timber" if e.kind == "wood" else "stomp", 0.75 * near.call(e.at), 0.08)
 		"built": audio.play("built", 0.8)
-		"hearts": audio.play("love"); 
-		"born": audio.play("baby")
+		"hearts": audio.play("love"); audio.play("kiss")
+		"born": audio.play("baby", 0.5); audio.play("cry", 0.85 * maxf(0.35, near.call(e.at)), 0.08, 2.0)
+		"nookie":
+			var loud: float = near.call(e.at)
+			if loud > 0.1 and Time.get_ticks_msec() / 1000.0 - last_noise.get("bed", -99.0) > 4.0:
+				last_noise["bed"] = Time.get_ticks_msec() / 1000.0; audio.play("bed", loud, 0.05)
+				get_tree().create_timer(1.5).timeout.connect(_hey.bind(e, loud))
 		"trained": audio.play("magic", 0.8)
 		"moo", "fenced": audio.play("moo", 0.7, 0.12, 0.6)
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)
@@ -219,6 +263,7 @@ func ui(what: String, v = null) -> void:
 		"place": reset_ui(); placing = v; ghost_float = _spot_for(v); hud.open_place(v)
 		"cancel": placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.open_build()
 		"confirm":
+			if sim.in_way(placing, ghost).size(): sim.plan(placing, ghost); audio.play("place"); placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.close(); return
 			var e := sim.place(placing, ghost)
 			if e == "": placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.close()
 			else: audio.play("bad", 0.6)
@@ -233,7 +278,16 @@ func ui(what: String, v = null) -> void:
 				var c := _caster(v)
 				if c: sim.cast(c.id, v, c.pos + (Vector2(1.5, 1.5) if v == "cow" else Vector2.ZERO))
 			else: spell = v; hud.open_aim(v)
+		"gather": reset_ui(); gathering = true; hud.open_gather()
+		"gather_near":
+			var n := sim.mark_near(sim.start, v, 5); audio.play("pick" if n else "bad")
+			if n == 0: hud.say("None in sight. Go and look further off.", "bad")
 		"hint":
+			if v.begins_with("chase:"):
+				var b := sim.unit(int(v.substr(6)))
+				if b: go(b.pos); _chase(b)
+				return
+			if v.begins_with("gather:"): ui("gather"); return
 			if v == "herd":
 				var loose := sim.cows().filter(func(c): return c.home < 0 and c.lure < 0 and sim.seen(Vector2i(c.pos)))
 				loose.sort_custom(func(a, b): return a.pos.distance_to(sim.start) < b.pos.distance_to(sim.start))
@@ -262,27 +316,28 @@ func _spot_for(k: String) -> Vector2:
 	for i in 500:
 		var q := c + Vector2.from_angle(i * 2.4) * 0.45 * sqrt(i); var t := Vector2i((q - Vector2(D.B[k].w, D.B[k].h) * 0.5).round())
 		var e := sim.can_place(k, t)
-		if e == "" or e.begins_with("That costs"): return q
+		if e == "" or e.begins_with("That "): return q
 	return c
 func _ghost() -> void:
 	if placing == "": return
 	var d: Dictionary = D.B[placing]
 	if not touch and not hud.phone and _mouse_free(): ghost_float = view.ground_at(get_viewport().get_mouse_position())
 	ghost = Vector2i((ghost_float - Vector2(d.w, d.h) * 0.5).round())
-	var e := sim.can_place(placing, ghost); view.show_ghost(placing, ghost, e == "")
-	if hud.live.has("err"): hud.live.err.text = e if e != "" else ("Tap or drag to move it." if touch else "Click to build. Right-click to stop."); hud.live.err.add_theme_color_override("font_color", Hud.ALARM if e != "" else Hud.SOFT); hud.live.ok.disabled = e != ""
+	var e := sim.can_place(placing, ghost); var clear := e != "" and sim.in_way(placing, ghost).size() > 0; view.show_ghost(placing, ghost, e == "" or clear)
+	if hud.live.has("err"): hud.live.err.text = e + ". They will clear it first." if clear else e if e != "" else ("Tap or drag to move it." if touch else "Click to build. Right-click to stop."); hud.live.err.add_theme_color_override("font_color", Hud.ALARM if e != "" and not clear else Hud.SOFT); hud.live.ok.disabled = e != "" and not clear
 func _mouse_free() -> bool: return get_viewport().gui_get_hovered_control() == null
 
 # ------------------------------------------------------------------ mouse and touch
 
-func under(p: Vector2) -> Dictionary:
+func under(p: Vector2, not_us := false) -> Dictionary:
 	var best := {}; var bd := (30.0 if touch else 24.0)
 	for u in sim.units:
 		if not u.alive or not view.puppets.has(u.id) or not view.puppets[u.id].visible or not sim.seen(Vector2i(u.pos)): continue
 		var h: float = {"giant": 1.6, "nest": 0.8, "crypt": 0.9, "wasp": 1.1}.get(u.kind, 0.5)
-		var big: float = {"giant": 1.9, "nest": 1.8, "crypt": 2.2, "cow": 1.2}.get(u.kind, 1.0)
+		var big: float = {"giant": 1.9, "nest": 1.8, "crypt": 2.2, "cow": 1.2, "wolf": 1.5, "wasp": 1.5, "zombie": 1.4}.get(u.kind, 1.0)
 		var d := view.on_screen(view.puppets[u.id].position + Vector3(0, h, 0)).distance_to(p) / big
 		if u.kind == "cow": d += 3
+		if u.id in picked: d += 999 if not_us else 14      # you are pointing at something for them, not at them
 		if d < bd: bd = d; best = {"u": u}
 	if best.is_empty():
 		for i in sim.items:
@@ -291,6 +346,10 @@ func under(p: Vector2) -> Dictionary:
 			var o: Vector3 = view.cam.project_ray_origin(p); var r: Vector3 = view.cam.project_ray_normal(p); var g: Vector3 = o + r * ((h - o.y) / r.y)
 			var s := sim.at(Vector2i(Vector2(g.x, g.z).floor()))
 			if s and (h == 0.0 or not s.type in ["field", "pasture"]): return {"s": s}
+		for h in [0.0, 0.7, 1.3]:
+			var o: Vector3 = view.cam.project_ray_origin(p); var r: Vector3 = view.cam.project_ray_normal(p); var g: Vector3 = o + r * ((h - o.y) / r.y)
+			var t := Vector2i(Vector2(g.x, g.z).floor()); var kind := sim.res_at(t)
+			if kind != "" and sim.seen(t) and (h < 1.0 or kind == "wood"): return {"t": t}
 	return best
 
 func _tap(p: Vector2) -> void:
@@ -298,19 +357,33 @@ func _tap(p: Vector2) -> void:
 		ghost_float = view.ground_at(p)
 		if not touch: _ghost(); ui("confirm")
 	elif spell != "": _aim(p)
+	elif gathering: _mark(p)
 	else:
 		var h := under(p)
 		if touch and picked.size() and picked_units().all(func(u): return u.kind == "folk"):
 			if h.has("u") and h.u.kind == "folk": _choose(h.u); return
 			_order(p); return
-		if h.has("u"): _choose(h.u)
+		if h.has("u") and h.u.kind in D.BEASTS: _chase(h.u)
+		elif h.has("u"): _choose(h.u)
 		elif h.has("s"): audio.play("click"); pick_site(h.s)
+		elif h.has("t"): ui("gather"); _mark(p)
 		else: ui("close")
+func _chase(b: U) -> void:
+	if picked.size() and picked_units().any(func(u): return u.kind == "folk"): sim.order(picked, b.pos, b.id); return
+	var n := sim.rally(b.id)
+	if n: hud.over.rise(Vector3(b.pos.x, 1.2, b.pos.y), "Get it!", Color(1, 0.55, 0.4)); audio.play("clang", 0.5)
+	else: hud.say("That is a job for soldiers. Build a guard tower." if not b.kind in D.SMALL else "Nobody is near enough to help.", "bad")
+func _mark(p: Vector2) -> void:
+	var h := under(p)
+	if h.has("t"): var on: bool = not sim.marks.has(h.t); sim.mark(h.t, on); audio.play("pick" if on else "click")
+	elif h.has("u") and h.u.kind == "folk": gathering = false; _choose(h.u)
 func _choose(u: U) -> void:
 	pick([u.id])
 	var now := Time.get_ticks_msec() / 1000.0
 	poked = poked + 1 if poked_id == u.id and now - poked_t < 6.0 else 0; poked_id = u.id; poked_t = now
-	if u.kind == "folk" and u.grown() and poked >= 3: sim.say(u, "pester")
+	if u.kind == "folk" and u.grown() and poked >= 3:
+		sim.say(u, "pester"); audio.play("boing", 0.7)
+		if randf() < 0.35: last_noise.erase("fart"); noise("fart", u)
 	elif u.kind == "folk": sim.say(u, "select" if u.job == "" and u.grown() else (u.job if u.job != "" else "kid"))
 	elif u.kind == "cow": audio.play("moo", 0.6, 0.12)
 func _hold(p: Vector2) -> void:
@@ -327,7 +400,8 @@ func _aim(p: Vector2) -> void:
 func _order(p: Vector2) -> void:
 	var mine := picked.filter(func(i): return sim.unit(i) and sim.unit(i).kind == "folk")
 	if mine.is_empty(): return
-	var h := under(p); var g := view.ground_at(p)
+	var h := under(p, true); var g := view.ground_at(p)
+	if h.has("t"): g = Vector2(h.t) + Vector2(0.5, 0.5)
 	var r := sim.order(mine, g, h.u.id if h.has("u") else -1, h.s.id if h.has("s") else -1, h.i.id if h.has("i") else -1)
 	if r.has("err"): hud.say(r.err, "bad")
 	elif not r.is_empty():
@@ -372,7 +446,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if e.pressed: view.want_zoom = clampf(view.want_zoom * (0.9 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.11), 13, 74)
 			MOUSE_BUTTON_LEFT:
-				if e.pressed: pressed = true; moved = false; press_at = e.position; boxing = placing == "" and spell == ""
+				if e.pressed: pressed = true; moved = false; press_at = e.position; boxing = placing == "" and spell == "" and not gathering
 				elif pressed:
 					pressed = false; hud.over.frame = Rect2()
 					if not moved or not boxing:
@@ -404,7 +478,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				else: speed = last_speed
 			KEY_1, KEY_2, KEY_3: speed = e.keycode - KEY_0
 			KEY_ESCAPE:
-				if placing != "" or spell != "" or picked.size() or site_id >= 0 or hud.tab != "": ui("close"); view.show_ghost("", Vector2i.ZERO, true)
+				if placing != "" or spell != "" or gathering or picked.size() or site_id >= 0 or hud.tab != "": ui("close"); view.show_ghost("", Vector2i.ZERO, true)
 				else: ui("menu")
 			KEY_B: ui("tab", "build")
 			KEY_M: ui("tab", "map")

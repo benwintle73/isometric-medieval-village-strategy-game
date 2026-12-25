@@ -24,6 +24,9 @@ var fog_img: Image
 var fog_tex: ImageTexture
 var splat_tex: ImageTexture
 var wheat := MultiMeshInstance3D.new()
+var shoots := MultiMeshInstance3D.new()
+var stands := {}                 # tile -> which tree or rock is drawn there
+var falling: Array = []
 var ghost := MeshInstance3D.new()
 var ghost_mat: ShaderMaterial
 var rings: Array = []
@@ -64,6 +67,7 @@ func _init() -> void:
 		var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(0.92, 0.80, 0.42); r.mesh = t; r.material_override = mt
 		r.visible = false; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rings.append(r); add_child(r)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Models.get_("wheat"); wheat.multimesh = mm
+	mm = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Models.get_("shoots"); shoots.multimesh = mm; add_child(shoots)
 
 func _mips(i: Image) -> Image: i.generate_mipmaps(); return i
 
@@ -120,12 +124,13 @@ func _land() -> void:
 	var put := {}
 	var rg := RandomNumberGenerator.new(); rg.seed = sim.m().seed
 	var kind := FastNoiseLite.new(); kind.frequency = 0.07; kind.seed = sim.m().seed
+	stands.clear(); var who := {}
 	for y in D.S: for x in D.S:
-		var t := sim.ground(Vector2i(x, y)); var c := Vector3(x + 0.5, 0, y + 0.5)
+		var t := sim.ground(Vector2i(x, y)); var c := Vector3(x + 0.5, 0, y + 0.5); rg.seed = hash([sim.m().seed, x, y])      # so a felled tree does not shuffle the rest
 		if t == Sim.TREE:
 			var k := kind.get_noise_2d(x, y); var i: int = 3 + rg.randi() % 2 if k > 0.12 else [0, 1, 2, 0][rg.randi() % 4]
-			_add(put, "tree%d" % i, c + Vector3(rg.randf_range(-0.22, 0.22), 0, rg.randf_range(-0.22, 0.22)), rg.randf_range(0.80, 1.22), rg)
-		elif t == Sim.ROCK: _add(put, "rock%d" % (rg.randi() % 3), c, rg.randf_range(0.95, 1.35), rg)
+			_add(put, "tree%d" % i, c + Vector3(rg.randf_range(-0.22, 0.22), 0, rg.randf_range(-0.22, 0.22)), rg.randf_range(0.80, 1.22), rg); who[Vector2i(x, y)] = ["tree%d" % i, put["tree%d" % i].size() - 1]
+		elif t == Sim.ROCK: var j := rg.randi() % 3; _add(put, "rock%d" % j, c, rg.randf_range(0.95, 1.35), rg); who[Vector2i(x, y)] = ["rock%d" % j, put["rock%d" % j].size() - 1]
 		elif t == Sim.GRASS:
 			for q in 2: if rg.randf() < 0.75: _add(put, "tuft%d" % (rg.randi() % 3), c + Vector3(rg.randf_range(-0.5, 0.5), 0, rg.randf_range(-0.5, 0.5)), rg.randf_range(0.7, 1.3), rg)
 			if rg.randf() < 0.07 + 0.2 * maxf(0, kind.get_noise_2d(y * 3, x * 3)): _add(put, "flower%d" % (rg.randi() % 4), c + Vector3(rg.randf_range(-0.4, 0.4), 0, rg.randf_range(-0.4, 0.4)), rg.randf_range(0.8, 1.2), rg)
@@ -135,6 +140,7 @@ func _land() -> void:
 		for i in put[k].size():
 			mm.set_instance_transform(i, put[k][i]); var b := rg.randf_range(0.88, 1.1); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(b * rg.randf_range(0.94, 1.08), b, b * 0.95))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; world.add_child(mi); mi.set_meta("k", k)
+		for w in who: if who[w][0] == k: stands[w] = [mm, who[w][1]]
 		if k.begins_with("tuft") or k.begins_with("flower"): mi.visibility_range_end = 0.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _flat(c: Color) -> StandardMaterial3D:
@@ -210,19 +216,22 @@ func _sync_items() -> void:
 		for g in sim.graves: var m := MeshInstance3D.new(); m.mesh = Models.get_("grave"); m.position = Vector3(g.pos.x, 0, g.pos.y); m.rotation.y = 0.3 * sin(g.pos.x * 7.0); graves.add_child(m)
 
 func _sync_wheat() -> void:
-	var t: Array = []; var c: Array = []
+	var t: Array = [[], []]; var c: Array = [[], []]      # green shoots, then corn in the ear
 	for s in sim.sites:
 		if s.type != "field": continue
 		for i in 16:
 			var g: float = s.crop[i]
 			if g < 0: continue
-			for j in 4:
-				var q := Vector2(s.tile) + Vector2(i % 4 + 0.25 + 0.5 * (j % 2), i / 4 + 0.25 + 0.5 * (j / 2))
-				var k := lerpf(0.22, 1.12, g) * (0.9 + 0.2 * fposmod(sin(q.x * 91.0 + q.y * 47.0) * 91.0, 1.0))
-				t.append(Transform3D(Basis(Vector3.UP, q.x * 9.0).scaled(Vector3(0.95, k, 0.95)), Vector3(q.x, 0.03, q.y))); c.append(Color(0.50, 0.72, 0.34).lerp(Color(1, 1, 1), smoothstep(0.55, 1.0, g)))
-	var mm := wheat.multimesh
-	if mm.instance_count != t.size(): mm.instance_count = t.size()
-	for i in t.size(): mm.set_instance_transform(i, t[i]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, c[i])
+			var ear := 1 if g > 0.5 else 0
+			for j in 5:
+				var q: Vector2 = Vector2(s.tile) + Vector2(i % 4, i / 4) + [Vector2(0.18, 0.22), Vector2(0.68, 0.12), Vector2(0.88, 0.60), Vector2(0.36, 0.86), Vector2(0.50, 0.50)][j]
+				var n := fposmod(sin(q.x * 91.0 + q.y * 47.0) * 91.0, 1.0); var k := (lerpf(0.35, 1.15, g * 2.0) if ear == 0 else lerpf(0.90, 1.05, g)) * (0.9 + 0.2 * n)
+				t[ear].append(Transform3D(Basis(Vector3.UP, n * TAU).scaled(Vector3(0.95, k, 0.95)), Vector3(q.x, 0.03, q.y)))
+				c[ear].append(Color(1, 1, 1) if ear == 0 else Color(0.52, 0.86, 0.50).lerp(Color(1, 1, 1), smoothstep(0.6, 1.0, g)))
+	for e in 2:
+		var mm := [shoots, wheat][e].multimesh as MultiMesh
+		if mm.instance_count != t[e].size(): mm.instance_count = t[e].size()
+		for i in t[e].size(): mm.set_instance_transform(i, t[e][i]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, c[e][i])
 
 # ------------------------------------------------------------------ light and weather
 
@@ -256,6 +265,7 @@ func pos_of(id: int) -> Vector3:
 	var p = puppets.get(id); return p.position if p else Vector3.ZERO
 
 func refresh(dt: float, gs: float) -> void:
+	_falls(dt * maxf(gs, 0.0))
 	if sim == null: return
 	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
 	Scan.tell("wind", clock)
@@ -296,6 +306,9 @@ func refresh(dt: float, gs: float) -> void:
 			var d2: Vector2 = (h.to - p2).normalized(); p2 += d2 * minf(dt * gs * 0.9, p2.distance_to(h.to)); h.yaw = lerp_angle(h.yaw, atan2(d2.x, d2.y), 0.2); h.node.rotation = Vector3(0, h.yaw, 0); h.node.position = Vector3(p2.x, absf(sin(clock * 16.0)) * 0.04, p2.y)
 		else: h.node.rotation.x = maxf(0, sin(clock * 6.0 + h.home.x + h.yaw)) * 0.7
 	for b in builds.values():
+		if b.get("rock", 0.0) > 0:      # if this hut is rocking
+			var r0: float = b.rock; b.rock -= dt; b.mesh.rotation.z = sin(b.rock * 23.0) * 0.022 if b.rock > 0 else 0.0; b.mesh.position.y = absf(sin(b.rock * 23.0)) * 0.03 if b.rock > 0 else 0.0
+			if int(r0 * 2.0) != int(b.rock * 2.0): burst(b.node.position + Vector3(-0.44, 2.4, -0.32), Color(0.85, 0.30, 0.25), 3, 0.7, 1.2, "dot", 0.0)
 		if b.get("pop", 0.0) > 0: b.pop -= dt * 2.2; var k: float = 1.0 - b.pop; var e := 1.0 + sin(k * PI * 2.5) * (1.0 - k) * 0.22; b.mesh.scale = Vector3(2.0 - e, e, 2.0 - e)
 	for s in shots.duplicate():
 		s.t += dt * 1.0 / s.d
@@ -332,6 +345,22 @@ func ground_at(screen: Vector2) -> Vector2:
 	var k := -o.y / d.y
 	return Vector2(o.x + d.x * k, o.z + d.z * k)
 func on_screen(p: Vector3) -> Vector2: return cam.unproject_position(p)
+
+func _fell(e: Dictionary) -> void:
+	if not stands.has(e.t): return
+	var s: Array = stands[e.t]; stands.erase(e.t); var at: Transform3D = s[0].get_instance_transform(s[1])
+	s[0].set_instance_transform(s[1], Transform3D(Basis().scaled(Vector3.ONE * 0.0001), at.origin - Vector3(0, 9, 0)))
+	var g := splat_img.get_pixel(e.t.x, e.t.y); splat_img.set_pixel(e.t.x, e.t.y, Color(0.0, g.g, g.b, g.a)); splat_tex.update(splat_img)
+	if e.kind == "stone": burst(at.origin + Vector3(0, 0.4, 0), Color(0.5, 0.49, 0.47), 26, 2.6, 1.6, "dust"); return
+	var m := MeshInstance3D.new(); m.mesh = s[0].mesh; m.transform = at; world.add_child(m)
+	falling.append({"n": m, "at": at, "t": 0.0, "axis": Vector3(e.dir.y, 0, -e.dir.x).normalized(), "dir": Vector3(e.dir.x, 0, e.dir.y)})
+func _falls(dt: float) -> void:
+	for f in falling.duplicate():
+		if not is_instance_valid(f.n): falling.erase(f); continue
+		var was: float = f.t; f.t += dt
+		f.n.transform = Transform3D(Basis(f.axis, minf(f.t * f.t * 1.7, 1.46)) * f.at.basis, f.at.origin - Vector3(0, maxf(0, f.t - 1.7) * 0.7, 0))
+		if was < 0.93 and f.t >= 0.93: for i in 3: burst(f.at.origin + f.dir * (0.6 + i * 0.7) + Vector3(0, 0.2, 0), Color(0.42, 0.40, 0.24), 8, 1.8, 1.2, "dust")
+		if f.t > 2.8: f.n.queue_free(); falling.erase(f)
 
 func show_ghost(type: String, tile: Vector2i, ok: bool) -> void:
 	ghost.visible = type != ""
@@ -378,6 +407,10 @@ func event(e: Dictionary) -> void:
 	var v3 := func(p: Vector2, y := 0.6) -> Vector3: return Vector3(p.x, y, p.y)
 	match e.e:
 		"placed": pass
+		"chop":
+			if sim.seen(e.t): burst(v3.call(e.at, 0.5), Color(0.72, 0.55, 0.32) if e.kind == "wood" else Color(0.55, 0.54, 0.52), 5, 1.6, 0.6, "dust")
+		"felled": _fell(e)
+		"nookie": if builds.has(e.b): builds[e.b]["rock"] = 3.2
 		"built": burst(v3.call(e.at, 0.5), Color(0.95, 0.88, 0.7), 16, 2.0, 1.0, "dust"); if builds.has(e.id): builds[e.id]["pop"] = 1.0
 		"hearts": burst(v3.call(e.at, 1.0), Color(0.85, 0.30, 0.25), 9, 0.9, 1.0, "dot", 0.0)
 		"born": burst(v3.call(e.at, 0.8), Color(1, 0.78, 0.5), 12, 1.2, 1.0, "dot", 0.0)

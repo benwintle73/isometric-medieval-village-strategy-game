@@ -18,6 +18,9 @@ static func act(s: Sim) -> void:
 	for t in plan:
 		if not t in allow: continue
 		if s.gold < D.B[t].cost: break
+		if s.wood < D.B[t].wood or s.stone < D.B[t].stone:
+			if s.marks.is_empty(): s.mark_near(s.start, "wood" if s.wood < D.B[t].wood else "stone", 4)
+			break
 		for i in 60:
 			var q := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(4, 11))
 			if s.can_place(t, q) == "": s.place(t, q); break

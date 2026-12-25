@@ -169,6 +169,17 @@ def _(k):
     t=(1.15,.88,.38); k.tube([(0,y,0) for y in (0,.03,.12,.24,.34,.42,.44)],[.16,.20,.29,.31,.25,.15,.14],ROCK,t,18,tag=GLOW); k.tube([(0,y,0) for y in (.44,.48,.51,.55,.60)],[.15,.10,.03,.05,.01],ROCK,t,14,tag=GLOW); k.tube([(.26,.16,0),(.40,.24,0),(.46,.40,0),(.55,.46,0)],[.07,.055,.035,.032],ROCK,t,9,tag=GLOW); k.tube([(-.27,.34,0),(-.42,.38,0),(-.48,.25,0),(-.40,.13,0),(-.28,.12,0)],[.025]*5,ROCK,t,7,tag=GLOW)
 @model('shovel',85)
 def _(k): k.tube([(0,.30,0),(.16,1.10,0)],[.025,.022],TIMBER,(1.4,1.2,1),8,tag=0); k.tube([(.07,1.12,0),(.25,1.08,0)],[.028,.028],TIMBER,(1.4,1.2,1),8); k.grid(lambda u,v:((u-.5)*.26*(1 if v>.35 else .35+v*1.8)-.045+.05*v,-.02+.36*v,.05*math.cos((u-.5)*3)),8,8,ROCK,(.95,.98,1.1),tag=GLOW); k.grid(lambda u,v:((u-.5)*.26*(1 if v>.35 else .35+v*1.8)-.045+.05*v,-.02+.36*v,.05*math.cos((u-.5)*3)-.008),8,8,ROCK,(.95,.98,1.1),tag=GLOW,flip=True)
+@model('crown',88)
+def _(k):
+    g=(1.20,.86,.30); k.grid(lambda u,v:(.27*math.cos(u*math.tau),v*(.20+.13*abs(math.cos(u*math.tau*4))**3),-.27*math.sin(u*math.tau)),96,6,ROCK,g,tag=GLOW); k.grid(lambda u,v:(.255*math.cos(u*math.tau),v*(.20+.13*abs(math.cos(u*math.tau*4))**3),-.255*math.sin(u*math.tau)),96,6,ROCK,g,tag=GLOW,flip=True)
+    for y in (.02,.13): k.tube([(.275*math.cos(a),y,.275*math.sin(a)) for a in [i*math.tau/24 for i in range(25)]],[.018]*25,ROCK,g,7,tag=GLOW)
+    for i in range(8): a=i*math.tau/8; k.blob((.262*math.cos(a),.345,.262*math.sin(a)),(.032,.032,.032),ROCK,g,2,.02,tag=GLOW); a+=math.tau/16; k.blob((.275*math.cos(a),.075,.275*math.sin(a)),(.026,.032,.026),ROCK,((1.1,.12,.14),(.15,.35,1.0))[i%2],2,.02,tag=GLOW)
+@model('cheese',89)
+def _(k):
+    y=(1.15,.82,.30); r=(.98,.62,.20); A,B=.35,math.tau-.35; k.grid(lambda u,v:(.42*math.cos(A+(B-A)*u),v*.30,-.42*math.sin(A+(B-A)*u)),40,4,PLASTER,r); k.grid(lambda u,v:(.42*(1-v)*math.cos(A+(B-A)*u),.30,-.42*(1-v)*math.sin(A+(B-A)*u)),40,5,PLASTER,r)
+    for a,f in ((A,False),(B,True)): k.grid(lambda u,v:(.42*u*math.cos(a),v*.30,-.42*u*math.sin(a)),6,4,PLASTER,y,flip=f)
+    for a,s in ((A,1),(B,-1)):
+        for q,h,z in ((.14,.09,.030),(.26,.20,.040),(.34,.08,.028)): k.blob((q*math.cos(a)+.004,h,-q*math.sin(a)),(z,z,z*.6),MUD,(.62,.40,.12),2,.03)
 @model('nest',86)
 def _(k):
     P=[(.05,.0,0,.62),(.02,.22,0,.86),(0,.5,.02,.98),(-.02,.85,0,.94),(.02,1.2,0,.74),(.05,1.5,0,.44),(.08,1.68,0,.12)]

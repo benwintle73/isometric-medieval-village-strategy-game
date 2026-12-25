@@ -11,6 +11,14 @@ func _ready() -> void:
 		match s:
 			"title": await shot(s)
 			"campaign": m.ui("campaign"); await shot(s)
+			"campaign2": m.unlocked = 9; m.hud.campaign(9); await shot(s)
+			"campaign1": m.hud.campaign(9, 0); await shot(s)
+			"letter6", "letter15": m.ui("mission", int(s)); await shot(s)
+			"new6", "new7", "new9", "new11":
+				m.ui("begin", int(s)); m.ui("begin_now"); if s == "new11": m.sim.owed = 1
+				if s == "new9": m.sim._reveal(m.sim.far, 9); m.go(m.sim.far); m.view.focus = m.sim.far; m.view.zoom = 15; m.view.want_zoom = 15
+				for i in 40: await get_tree().process_frame
+				await shot(s)
 			"letter": m.ui("mission", 0); await shot(s)
 			"play":
 				m.ui("begin", 0); m.ui("begin_now")

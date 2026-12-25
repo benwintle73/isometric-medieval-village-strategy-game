@@ -46,7 +46,8 @@ func _ready() -> void:
 	touch = DisplayServer.is_touchscreen_available() or OS.has_environment("MUCK_PHONE")
 	var c := ConfigFile.new()
 	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8)
-	if OS.has_environment("MUCK_ALL"): unlocked = 5
+	if unlocked == D.PART - 1 and not c.has_section_key("me", "parts"): unlocked = D.PART      # there was no telling who had finished the first part, so let them on
+	if OS.has_environment("MUCK_ALL"): unlocked = int(OS.get_environment("MUCK_ALL")) if OS.get_environment("MUCK_ALL") != "1" else D.M.size() - 1
 	add_child(icons); add_child(view); add_child(audio)
 	hud = Hud.new(self); add_child(hud)
 	get_window().size_changed.connect(resize)
@@ -69,7 +70,7 @@ func _redo() -> void:
 
 func _has_save() -> bool: return FileAccess.file_exists(SAVE)
 func prefs() -> void:
-	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
+	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
 func save() -> void:
 	if screen != "play" or sim == null or (sim.result != "" and not sim.free): return
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
@@ -143,7 +144,7 @@ func _process(dt: float) -> void:
 		save_t -= dt; if save_t <= 0: save_t = 30; save()
 		if sim.result != "" and not ended and not sim.free:
 			ended = true; ui("close"); audio.play(sim.result if sim.result == "win" else "lose")
-			if sim.result == "win": unlocked = maxi(unlocked, mini(5, sim.mission + 1)); prefs()
+			if sim.result == "win": unlocked = maxi(unlocked, mini(D.M.size() - 1, sim.mission + 1)); prefs()
 			if _has_save(): DirAccess.remove_absolute(SAVE)
 			hud.ending()
 	view.refresh(dt, gs)

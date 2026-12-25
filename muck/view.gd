@@ -296,7 +296,7 @@ func refresh(dt: float, gs: float) -> void:
 		var on: bool = i < picked.size() and puppets.has(picked[i]) and puppets[picked[i]].visible
 		rings[i].visible = on
 		if on: rings[i].position = puppets[picked[i]].position + Vector3(0, 0.05, 0); rings[i].scale = Vector3.ONE * (0.85 + 0.05 * sin(clock * 5.0)); rings[i].scale.y = 0.4
-	for id in things: if things[id].get_meta("t") in ["teapot", "shovel"]: things[id].rotation.y += dt; things[id].position.y = 0.12 + 0.08 * sin(clock * 2.0)
+	for id in things: if things[id].get_meta("t") in ["teapot", "shovel", "crown", "cheese"]: things[id].rotation.y += dt; things[id].position.y = 0.12 + 0.08 * sin(clock * 2.0)
 	for h in hens:
 		if gs <= 0: break
 		h.wait -= dt * gs

@@ -34,6 +34,7 @@ var start := Vector2(16, 38)
 var far := Vector2(42, 14)
 var den := Vector2(50, 50)
 var most := 0
+var owed := 0
 var named: Array = []            # which of the DAUGHTERS have been born
 var earned := 0
 var born := 0
@@ -72,9 +73,10 @@ func note(t: String, kind := "", at := Vector2(-1, -1)) -> void: ev("note", {"te
 
 func day() -> int: return int(time / D.DAY)
 func frac() -> float: return fposmod(time / D.DAY, 1.0)
-func season() -> int: return (day() / D.DAYS) % 4
+func season() -> int: return 3 if m().get("ever", false) else (day() / D.DAYS) % 4
+func days_left() -> int: return m().get("from", 0) + m().by - day() if m().has("by") and not free else -1
 func night() -> bool: return frac() > D.NIGHT
-func year_part() -> float: return fposmod(time / D.YEAR, 1.0)
+func year_part() -> float: return fposmod(time / D.YEAR, 1.0) if not m().get("ever", false) else 0.875
 
 # ------------------------------------------------------------------ looking things up
 
@@ -108,7 +110,7 @@ func new_game(n: int, sd := -1, is_free := false) -> void:
 	free = is_free
 	var d := m()
 	rng.seed = d.seed if sd < 0 else sd
-	gold = d.gold
+	gold = d.gold; time = d.get("from", 0) * D.DAY
 	_make_land(d)
 	_outcrops()
 	var homes: Array = []
@@ -136,9 +138,10 @@ func new_game(n: int, sd := -1, is_free := false) -> void:
 		var c := _spawn("cow", _free_near(start + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(6, 11)))
 		c.look = rng.randi() % 3
 	if d.has("find"): _item(d.find, far)
+	var gn := 0
 	for g in d.get("guard", []):
-		var u := _spawn(g, _free_near(far + Vector2(1.5, 2.0)))
-		u.hold = u.pos
+		var u := _spawn(g, _free_near(far + [Vector2(1.5, 2.0), Vector2(-2.8, 1.0), Vector2(0.5, -2.8)][gn % 3]))
+		u.hold = u.pos; u.wait = -150.0 * gn if g == "giant" else 0.0; gn += 1      # brothers do not come to dinner on the same night
 	for i in 5:
 		var p := _free_near(Vector2(rng.randf_range(5, D.S - 5), rng.randf_range(5, D.S - 5)))
 		if p.distance_to(start) > 12: _item("chest", p)
@@ -203,9 +206,16 @@ func _make_land(d: Dictionary) -> void:
 			terrain[y * D.S + x] = t
 	_grid()
 	if valley:
+		var laid: Array = []
 		for i in d.traps:
-			var p: Vector2 = trail[int(lerpf(0.56, 0.94, float(i) / d.traps) * 80)] + Vector2(rng.randf_range(-1.1, 1.1), rng.randf_range(-1.1, 1.1))
-			_item("trap", Vector2(Vector2i(p)) + Vector2(0.5, 0.5))
+			for tries in 12:
+				var p: Vector2 = trail[int(lerpf(0.56, 0.94, float(i) / d.traps) * 80)] + Vector2(rng.randf_range(-1.1, 1.1), rng.randf_range(-1.1, 1.1))
+				var q := Vector2i(p)
+				if laid.has(q) or _a.is_point_solid(q): continue
+				_a.set_point_solid(q)      # once seen they are walked round, so there must always be a way round them all
+				if not _reach(start, far): _a.set_point_solid(q, false); continue
+				laid.append(q); _item("trap", Vector2(q) + Vector2(0.5, 0.5)); break
+		for q in laid: _a.set_point_solid(q, false)
 	for i in 200:
 		den = Vector2(rng.randf_range(4, D.S - 4), rng.randf_range(4, D.S - 4))
 		if den.distance_to(start) > 24 and den.distance_to(far) > 10 and ground(Vector2i(den)) == GRASS and _reach(den, start): break
@@ -524,10 +534,10 @@ func cast(uid: int, spell: String, p: Vector2) -> String:
 
 func step(dt: float) -> void:
 	if result != "" and not free: return
-	var d0 := day(); var s0 := season(); var n0 := night()
+	var d0 := day(); var s0 := day() / D.DAYS; var n0 := night()
 	time += dt
 	bless = maxf(0, bless - dt)
-	if season() != s0: _new_season()
+	if day() / D.DAYS != s0: _new_season()
 	if night() and not n0: _nightfall()
 	if fposmod((time - dt) / D.DAY, 1.0) < 0.84 and frac() >= 0.84:
 		for u in folk(): if _trying(u) and not u.name in D.DAUGHTERS: ev("nookie", {"b": u.home, "at": site(u.home).mid(), "dad": u.mate, "mum": u.id})
@@ -616,8 +626,17 @@ func _trying(u: U) -> bool:
 	if not u.girl or u.mate < 0 or u.home < 0 or u.baby > 0 or u.age >= 48 or u.mood <= 30 or u.food < 15 or not u.grown(): return false
 	var dad := unit(u.mate)
 	return dad != null and dad.home == u.home and site(u.home) != null and kids_in(u.home) < 4
+## Mr Pinch calls
+func _levy() -> void:
+	var l: Array = m().levy; var n: int = day() - m().get("from", 0)
+	if free or n <= 0 or n % int(l[1]) != 0: return
+	if gold >= l[0]: gold -= l[0]; note("Mr Pinch has been. He took %d gold and a biscuit." % l[0], "coin"); return
+	owed += 1
+	if owed > 1: _end("loss", "Mr Pinch has taken the village, the cows and the bucket. He left a receipt.")
+	else: note("You could not pay Mr Pinch. He is disappointed. Miss another and he takes the village.", "bad")
 func _dawn() -> void:
 	ev("dawn")
+	if m().has("levy"): _levy()
 	for u in folk():
 		if u.girl and u.mate >= 0 and u.home >= 0 and u.baby <= 0 and u.age < 48 and u.mood > 30:
 			var dad := unit(u.mate)
@@ -653,7 +672,7 @@ func _raids(dt: float) -> void:
 	if kind == "zombie" and not night(): return
 	raid_t = d.raid[1]
 	var from := den
-	if d.get("guard", []).has("crypt"):
+	if kind == "zombie" and d.get("guard", []).has("crypt"):
 		var c := units.filter(func(u): return u.kind == "crypt" and u.alive)
 		if c.is_empty(): return
 		from = c[0].pos
@@ -692,15 +711,18 @@ func goal_text(g: Array) -> Array:       # text, have, want
 		"people": return ["People", folk().size(), g[1]]
 		"cows": return ["Cows fenced", tame(), g[1]]
 		"gold": return ["Gold", gold, g[1]]
-		"item": return ["Find the " + {"teapot": "Teapot", "shovel": "Shovel"}[g[1]], 1 if got.has(g[1]) else 0, 1]
-		"kill": return [{"crypt": "Knock down the crypt", "giant": "Fell the giant"}[g[1]], kills.get(g[1], 0), g[2]]
+		"meals": return ["Meals put by", meals(), g[1]]
+		"born": return ["Babies born", born, g[1]]
+		"item": return ["Find the " + {"teapot": "Teapot", "shovel": "Shovel", "crown": "Crown", "cheese": "Cheese"}[g[1]], 1 if got.has(g[1]) else 0, 1]
+		"kill": return [{"crypt": "Knock down the crypt", "giant": "Fell the giant" if g[2] == 1 else "Giants felled", "nest": "Burn out the nest", "wolf": "Wolves killed"}[g[1]], kills.get(g[1], 0), g[2]]
 	return ["", 0, 1]
 
 func _goals() -> void:
 	if result != "": return
 	var g := grown()
 	if g.is_empty(): _end("loss", "There is nobody left. The cows have formed a committee."); return
-	if not free and m().goal.all(func(x): var t := goal_text(x); return t[1] >= t[2]): _end("win", m().won)
+	if not free and m().goal.all(func(x): var t := goal_text(x); return t[1] >= t[2]): _end("win", m().won); return
+	if days_left() == 0: _end("loss", m().late)
 
 func _end(r: String, w: String) -> void:
 	result = r; why = w
@@ -719,12 +741,13 @@ func _grow(dt: float) -> void:
 					if b.crop[i] >= 0 and b.crop[i] < 1.0: b.crop[i] = minf(1.0, b.crop[i] + dt / 170.0)
 			"pasture":
 				var h := herd(b)
-				if h.size() >= 2 and h.size() < 5 and s != 3:
+				var full: bool = h.size() >= 5      # no room, but if there is a pasture that has some, the calf is born by the gate and gets fetched
+				if h.size() >= 2 and (not full or pasture_room() != null) and s != 3:
 					b.raw += dt
 					if b.raw > 65:
 						b.raw = 0
-						var c := _spawn("cow", b.mid() + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)))
-						c.home = b.id; c.look = h[0].look; c.calf = 60.0
+						var c := _spawn("cow", b.mid() + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) if not full else _free_near(Vector2(b.door()) + Vector2(0.5, 1.5)))
+						c.home = b.id if not full else -1; c.look = h[0].look; c.calf = 60.0
 						note("A calf. All legs and opinions.", "good", b.mid()); ev("moo")
 
 # ------------------------------------------------------------------ walking
@@ -1286,7 +1309,7 @@ func _prey(b: U) -> int:
 
 # ------------------------------------------------------------------ keeping it
 
-const KEEP := ["mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:
@@ -1297,6 +1320,7 @@ func restore(d: Dictionary) -> bool:
 	if d.get("v", 0) != 1: return false
 	if not d.has("wood"): d.wood = 60; d.stone = 30; d.marks = {}; d.plans = []      # saved before there was any
 	if not d.has("named"): d.named = []
+	if not d.has("owed"): d.owed = 0
 	for k in KEEP: set(k, d[k])
 	rng.state = d.rng
 	units = d.units.map(func(x): return U.unpack(U.new(), x))

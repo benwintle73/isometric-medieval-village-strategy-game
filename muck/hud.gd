@@ -352,6 +352,7 @@ func say(tx: String, kind := "", at := Vector2(-1, -1)) -> void:
 func _goals() -> void:
 	var s := ""; var list: Array = sim.m().goal if not sim.free else []
 	for g in list: s += str(sim.goal_text(g))
+	s += str(sim.days_left(), sim.owed)
 	if s == sig: return
 	sig = s
 	for c in goals.get_children(): goals.remove_child(c); c.queue_free()
@@ -359,6 +360,12 @@ func _goals() -> void:
 		var q := sim.goal_text(g); var ok: bool = q[1] >= q[2]
 		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(GREEN if ok else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
 		p.add_child(text(("%s  %d / %d" % q) if q[2] > 1 else (q[0] + (": done" if ok else "")), 15, Color.WHITE, bold_font)); goals.add_child(p)
+	var more: Array = []
+	if sim.days_left() >= 0: more.append(["Days left  %d" % sim.days_left(), sim.days_left() <= 2])
+	if sim.owed > 0 and not sim.free: more.append(["One payment missed", true])
+	for q in more:
+		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(RED if q[1] else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
+		p.add_child(text(q[0], 15, Color.WHITE, bold_font)); goals.add_child(p)
 	_place_sheet()
 
 ## The one most useful thing to do next, in the early missions.
@@ -386,11 +393,15 @@ static func advice(s: Sim, touch: bool) -> Array:
 		if loose.size() and s.tame() < 2: return ["Send a villager to fetch a cow", "herd"]
 	if s.empty_hut() == null and s.of("hut").size() == s.of("hut", false).size() and can.call("hut") and s.grown().any(func(u): return u.mate < 0): return ["Build a hut so the single ones can pair up", "place:hut"]
 	if s.of("hut").size() < 2 and can.call("hut"): return ["Build a second hut", "place:hut"]
-	if s.mission == 1 and s.of("field", false).is_empty() and s.season() < 2 and s.gold >= 105: return ["Plant wheat: a field, then a bakery", "place:field"]
-	if s.of("field").size() and s.of("bakery", false).is_empty() and can.call("bakery") and s.mission <= 2: return ["Build a bakery to turn wheat into bread", "place:bakery"]
-	if s.mission in [1, 2] and s.of("tower", false).is_empty() and can.call("tower"): return ["Build a guard tower before the wolves come", "place:tower"]
-	if s.mission == 3 and s.of("church", false).is_empty() and can.call("church"): return ["Build a church to keep the dead down", "place:church"]
-	if s.mission == 4 and s.of("wizard", false).is_empty() and can.call("wizard"): return ["Build a wizard's house to see the traps", "place:wizard"]
+	var d := s.m(); var raid: String = d.raid[0] if d.has("raid") else ""
+	if s.mission in [1, 6] and s.of("field", false).is_empty() and s.season() < 2 and s.gold >= 105: return ["Plant wheat: a field, then a bakery", "place:field"]
+	if s.of("field").size() and s.of("bakery", false).is_empty() and can.call("bakery"): return ["Build a bakery to turn wheat into bread", "place:bakery"]
+	if raid in ["wolf", "mix"] and s.of("tower", false).is_empty() and can.call("tower"): return ["Build a guard tower before the wolves come", "place:tower"]
+	if raid == "zombie" and s.of("church", false).is_empty() and can.call("church"): return ["Build a church to keep the dead down", "place:church"]
+	if d.has("traps") and s.of("wizard", false).is_empty() and can.call("wizard"): return ["Build a wizard's house to see the traps", "place:wizard"]
+	for g in d.goal:
+		if g[0] == "cows" and g[1] > 5 and s.pasture_room() == null and s.of("pasture", false).size() == s.of("pasture").size() and s.tame() < g[1] and can.call("pasture"): return ["Pastures are full. Build another", "place:pasture"]
+		if g[0] == "meals" and s.meals() < g[1] and s.of("coop").size() * 3 < s.folk().size() and can.call("coop"): return ["More hen houses, more meals", "place:coop"]
 	for k in ["tower", "church", "wizard"]:
 		var j: String = D.TRAIN[k][0]
 		if s.of(k).size() and s.gold >= D.TRAIN[k][1] + 20 and not s.folk().any(func(u): return u.job == j or u.task.get("k", "") == "train"): return ["Train a %s" % j, "site:%d" % s.of(k)[0].id]
@@ -444,7 +455,11 @@ func letter(n: int, go: String) -> void:
 	h.add_child(pic("king", 76))
 	v.add_child(fold(text(d.letter, 17, INK)))
 	var g := box(true, 4); v.add_child(g); g.add_child(text("To win", 19, INK, head_font))
-	for q in d.goal: g.add_child(text("•  " + {"people": "Have %s people", "cows": "Fence in %s cows", "gold": "Hold %s gold", "item": "Find the %s", "kill": "Destroy the %s"}[q[0]] % str(q[1]), 17, INK, bold_font))
+	for q in d.goal:
+		var say_: String = {"people": "Have %s people", "cows": "Fence in %s cows", "gold": "Hold %s gold", "item": "Find the %s", "kill": "Destroy the %s", "meals": "Have %s meals put by", "born": "%s babies born"}[q[0]] % str(q[1])
+		if q[0] == "kill" and q[2] > 1: say_ = "Kill %d %s" % [q[2], {"wolf": "wolves", "giant": "giants"}[q[1]]]
+		g.add_child(text("•  " + say_, 17, INK, bold_font))
+	if d.has("by"): g.add_child(text("•  In %d days" % d.by, 17, INK, bold_font))
 
 func menu() -> void:
 	var v := _modal(380, [button("Carry on", GREEN, func(): main.ui("resume"), "", 21)]); v.add_child(text("Paused", 28, INK, head_font))
@@ -477,10 +492,12 @@ func title(cont: bool) -> void:
 	if tall or not phone: logo.position = Vector2((W - lw) * 0.5, H * 0.10); bs.position = Vector2((W - bw.x) * 0.5, H * (0.70 if tall else 0.72))
 	else: logo.position = Vector2(18, H * 0.16); bs.position = Vector2(18 + (lw - bw.x) * 0.5, H * 0.66)
 
-func campaign(unlocked: int) -> void:
+func campaign(unlocked: int, part := -1) -> void:
 	clear(); size_up()
-	var m := Chart.new(); m.hud = self; m.unlocked = unlocked; m.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(m)
+	if part < 0: part = 1 if unlocked >= D.PART else 0
+	var m := Chart.new(); m.hud = self; m.first = part * D.PART; m.count = D.PART if part == 0 else D.M.size() - D.PART; m.unlocked = unlocked; m.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(m)
 	var b := button("Back", PAPER, func(): main.ui("title"), "", 18); b.position = Vector2(12, 12); root.add_child(b)
+	var o := button("Part Two" if part == 0 else "Part One", BLUE, func(): campaign(unlocked, 1 - part), "", 18); root.add_child(o); o.position = Vector2(W - o.get_combined_minimum_size().x - 12, 12)
 	m.build()
 
 # ------------------------------------------------------------------ drawn things
@@ -572,6 +589,8 @@ class Chart extends Control:
 	## The campaign map
 	var hud: Hud
 	var unlocked := 0
+	var first := 0                # the missions on this map
+	var count := 6
 	var t := 0.0
 	var pts: Array = []
 	var land := PackedVector2Array()
@@ -581,21 +600,20 @@ class Chart extends Control:
 		return Vector2(lerpf(0.10, 0.90, (a.x - 0.13) / 0.76) * hud.W, lerpf(0.30, 0.74, (a.y - 0.30) / 0.46) * hud.H)
 	func build() -> void:
 		var W := hud.W; var H := hud.H; var c := Vector2(W, H) * 0.5
-		var n := FastNoiseLite.new(); n.seed = 4; n.frequency = 1.1
+		var n := FastNoiseLite.new(); n.seed = 4 + first; n.frequency = 1.1
 		for i in 90: var a := i * TAU / 90; var d := Vector2.from_angle(a); land.append(c + d * Vector2(W * 0.52, H * 0.50) * (0.93 + 0.20 * n.get_noise_2d(d.x, d.y)) / pow(pow(absf(d.x), 3.4) + pow(absf(d.y), 3.4), 1.0 / 3.4))
-		for m in D.M: pts.append(spot(m.at))
-		var r := RandomNumberGenerator.new(); r.seed = 9
+		for m in D.M.slice(first, first + count): pts.append(spot(m.at))
+		var r := RandomNumberGenerator.new(); r.seed = 9 + first
 		for i in 60:
 			var p := Vector2(r.randf_range(0.06, 0.94) * W, r.randf_range(0.13, 0.95) * H)
 			if pts.any(func(q): return Rect2(q - Vector2(78, 70), Vector2(156, 150)).has_point(p)) or p.y < 74: continue
 			trees.append([p, r.randi() % 5, r.randf_range(0.8, 1.25)])
 		trees.sort_custom(func(a, b): return a[0].y < b[0].y)
-		var icons := ["hut", "bakery", "teapot", "crypt", "shovel", "igiant"]
-		for i in D.M.size():
-			var open := i <= unlocked; var b := hud.button("", (Color(0.45, 0.11, 0.08) if i == unlocked else Color(0.26, 0.20, 0.15)) if open else Color(0.40, 0.34, 0.26), func(): hud.main.ui("mission", i), "", 16, Vector2(2, 2)); b.disabled = not open; b.custom_minimum_size = Vector2(74, 74); b.size = Vector2(74, 74); b.position = pts[i] - Vector2(37, 40)
+		for i in count:
+			var id := first + i; var open := id <= unlocked; var b := hud.button("", (Color(0.45, 0.11, 0.08) if id == unlocked else Color(0.26, 0.20, 0.15)) if open else Color(0.40, 0.34, 0.26), func(): hud.main.ui("mission", id), "", 16, Vector2(2, 2)); b.disabled = not open; b.custom_minimum_size = Vector2(74, 74); b.size = Vector2(74, 74); b.position = pts[i] - Vector2(37, 40)
 			for st in ["normal", "hover", "pressed", "disabled", "hover_pressed"]: b.get_theme_stylebox(st).set_corner_radius_all(37); b.get_theme_stylebox(st).set_border_width_all(3); b.get_theme_stylebox(st).border_color = Hud.BRASS if open else Color(0.5, 0.42, 0.32)
-			var p := hud.pic(icons[i], 58); p.position = Vector2(8, 4); p.size = Vector2(58, 58); p.modulate = Color.WHITE if open else Color(0.5, 0.45, 0.4, 0.55); b.add_child(p); add_child(b)
-			var l := PanelContainer.new(); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_theme_stylebox_override("panel", Hud.round_(Color(0, 0, 0, 0), 10, 0, Vector2(9, 1))); l.add_child(hud.text(D.M[i].name, 15, Hud.QUILL if open else Color(Hud.QUILL, 0.55), hud.head_font)); l.get_child(0).add_theme_font_size_override("font_size", 19); add_child(l)
+			var p := hud.pic(D.M[id].icon, 58); p.position = Vector2(8, 4); p.size = Vector2(58, 58); p.modulate = Color.WHITE if open else Color(0.5, 0.45, 0.4, 0.55); b.add_child(p); add_child(b)
+			var l := PanelContainer.new(); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_theme_stylebox_override("panel", Hud.round_(Color(0, 0, 0, 0), 10, 0, Vector2(9, 1))); l.add_child(hud.text(D.M[id].name, 15, Hud.QUILL if open else Color(Hud.QUILL, 0.55), hud.head_font)); l.get_child(0).add_theme_font_size_override("font_size", 19); add_child(l)
 			var w := l.get_combined_minimum_size().x; l.position = Vector2(clampf(pts[i].x - w * 0.5, 6, W - w - 6), pts[i].y + 38)
 	func _process(d: float) -> void: t += d; queue_redraw()
 	func _draw() -> void:
@@ -608,14 +626,14 @@ class Chart extends Control:
 		var path: Array = []
 		for i in pts.size() - 1:
 			for j in 14: var f := j / 14.0; path.append([pts[i].cubic_interpolate(pts[i + 1], pts[maxi(i - 1, 0)], pts[mini(i + 2, pts.size() - 1)], f), i])
-		for i in range(0, path.size() - 1, 2): draw_line(path[i][0], path[i + 1][0], Color(0.48, 0.12, 0.08) if path[i][1] < unlocked else Color(ink, 0.4), 3.0, true)
+		for i in range(0, path.size() - 1, 2): draw_line(path[i][0], path[i + 1][0], Color(0.48, 0.12, 0.08) if path[i][1] + first < unlocked else Color(ink, 0.4), 3.0, true)
 		for q in trees:
 			var p: Vector2 = q[0]; var z: float = q[2] * 11.0; var ic := Color(ink, 0.62)
 			if q[1] < 2: # an oak
 				draw_line(p, p + Vector2(0, z * 0.7), ic, 1.6, true); draw_arc(p + Vector2(0, -z * 0.35), z * 0.62, 0, TAU, 14, ic, 1.3, true); draw_arc(p + Vector2(z * 0.12, -z * 0.30), z * 0.36, -0.4, 1.9, 8, Color(ink, 0.4), 1.2, true)
 			elif q[1] < 4: draw_polyline(PackedVector2Array([p + Vector2(-z * 0.45, z * 0.5), p + Vector2(0, -z), p + Vector2(z * 0.45, z * 0.5), p + Vector2(-z * 0.45, z * 0.5)]), ic, 1.3, true); draw_line(p + Vector2(z * 0.06, -z * 0.5), p + Vector2(z * 0.18, z * 0.4), Color(ink, 0.35), 1.2, true)
 			else: draw_polyline(PackedVector2Array([p + Vector2(-z * 1.4, z * 0.6), p + Vector2(-z * 0.4, -z * 0.7), p + Vector2(z * 0.1, 0), p + Vector2(z * 0.6, -z * 0.5), p + Vector2(z * 1.5, z * 0.6)]), ic, 1.5, true); for j in 4: draw_line(p + Vector2(-z * 0.35 + j * z * 0.12, -z * 0.55 + j * z * 0.22), p + Vector2(-z * 0.1 + j * z * 0.16, z * 0.4), Color(ink, 0.3), 1.0, true)
-		if unlocked < pts.size(): draw_arc(pts[unlocked] - Vector2(0, 3), 45 + 3 * sin(t * 2.4), 0, TAU, 40, Color(0.48, 0.12, 0.08, 0.7), 2.0, true)
+		if unlocked >= first and unlocked < first + count: draw_arc(pts[unlocked - first] - Vector2(0, 3), 45 + 3 * sin(t * 2.4), 0, TAU, 40, Color(0.48, 0.12, 0.08, 0.7), 2.0, true)
 	static var sheet_tex: Texture2D
 	static func paper() -> Texture2D:
 		if sheet_tex == null:

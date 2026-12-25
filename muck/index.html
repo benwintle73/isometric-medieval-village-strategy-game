@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Muck & Magic</title>
+<meta name="description" content="Run a medieval village: couples, cows, wheat, wolves, and a king who writes letters. Six missions. Phone or computer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="MUCK">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+body{background:#14100c;color:#ede0c0;overflow:hidden;touch-action:none;font:18px/1.5 Georgia,'Times New Roman',serif}
+#canvas{display:block}#canvas:focus{outline:none}
+#status{position:absolute;inset:0;background:#14100c;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}
+#status img{width:132px;height:132px;border-radius:6px}
+h1{margin:0;font-size:46px;line-height:1.05;font-weight:400;color:#ebcc8f}
+#status p{margin:0;max-width:34em}
+progress{width:min(300px,80vw);height:8px;accent-color:#a8824a}
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas" aria-label="Muck and Magic, the game"></canvas>
+<div id="status">
+<img src="index.icon.png" alt="">
+<h1>Muck &amp; Magic</h1>
+<p id="note" role="status">Loading</p>
+<progress id="bar" max="1"></progress>
+</div>
+<script src="index.js"></script>
+<script>
+{
+const note = document.getElementById('note'), bar = document.getElementById('bar');
+const fail = (t) => { note.textContent = t; bar.remove(); };
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) fail('This browser cannot run the game. Missing: ' + missing.join(', '));
+else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":17480052,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+	onProgress: (now, total) => {
+		note.textContent = 'Loading ' + (now / 1048576).toFixed(0) + (total ? ' of ' + (total / 1048576).toFixed(0) : '') + ' MB';
+		if (total) bar.value = now / total;
+	},
+}).then(() => document.getElementById('status').remove(), (e) => fail('The game could not start: ' + (e.message || e)));
+}
+</script>
+</body>
+</html>
+

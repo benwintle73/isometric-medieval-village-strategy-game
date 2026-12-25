@@ -31,5 +31,6 @@ Open this folder in Godot 4.8. Rules: `defs.gd sim.gd unit.gd site.gd`. Picture:
 
 All CC0: surface scans and plant models from Poly Haven (polyhaven.com); human base mesh, shapes and weights from MakeHuman (makehumancommunity.org).
 Voices: every spoken line acted by Qwen3-TTS VoiceDesign (Apache 2.0) from a description of the character, nobody's real voice, `tools/art/act.py` then `voices.py`. `voices/` has them twice: full for computers and tablets, small for phones. After a web export copy both next to index.html.
-Baby, rooster, cow, hen, snores, sneezes, laughs, birds and crickets: real CC0 recordings, by way of ESC-50, `tools/art/field.py`.
+Pets: two horses, four dogs (the first is always Summer the boxer), two cats, all named, as are the cows. Nothing hurts them. Dogs follow somebody, bark at wolves and bite them. Flower beds and gardens (`flora.gd`, `tools/art/garden.py`) cheer up the huts nearby. Every cemetery brings an undertaker, who fetches the dead on his handcart and buries them.
+Baby, rooster, cow, hen, dog, cat, snores, sneezes, laughs, birds and crickets: real CC0 recordings, by way of ESC-50, `tools/art/field.py`.
 Fonts: Alegreya and Grenze Gotisch, SIL Open Font Licence, text in `assets/fonts/OFL.txt`.

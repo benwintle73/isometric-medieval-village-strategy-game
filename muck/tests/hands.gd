@@ -92,6 +92,29 @@ func _ready() -> void:
 	if m.sim.plans.size():
 		var pl: Dictionary = m.sim.plans[0]; for t in m.sim.marks.keys(): m.sim._cleared(u, t, m.sim.res_at(t))
 		ok("hut goes up by itself", m.sim.plans.is_empty() and m.sim.at(pl.tile) != null); m.sim.gold -= 50; n += 1
+	# animals, gardens and what goes on in the huts
+	ok("Summer is a boxer", m.sim.pets("dog")[0].name == "Summer" and m.sim.pets("dog")[0].look < 4 and m.sim.pets("dog")[0].girl); var beasts: Array = m.sim.units.filter(func(v): return v.kind == "cow" or v.kind in D.PETS)
+	ok("every animal has a name: %d" % beasts.size(), beasts.size() > 7 and beasts.all(func(v): return v.name != "")); ok("no two the same", beasts.all(func(v): return beasts.filter(func(x): return x.name == v.name).size() == 1))
+	var dog: U = m.sim.pets("dog")[0]; m.sim._task(u, {}); u.food = 90; u.water = 90; u.mood = 40; u.pos = m.sim._free_near(m.sim.start + Vector2(0, 4)); dog.pos = m.sim._free_near(u.pos + Vector2(3, 1)); for v in m.sim.units: if v != u and v != dog and v.pos.distance_to(dog.pos) < 2.5: v.pos = m.sim._free_near(u.pos + Vector2(-5, 0))
+	m.go(dog.pos); m.pick([u.id]); await still(); await tap(at(dog.pos, 0.3), true); ok("told to stroke the dog: %s" % u.task, u.task.get("k", "") == "stroke")
+	for i in 200: m.sim.time = D.DAY * 0.3 + i * 0.1; m.sim._do_folk(u, 0.1); m.sim._do_pet(dog, 0.1); if u.task.get("k", "") != "stroke": break
+	ok("cheered up by %s: %d" % [dog.name, u.mood], u.mood > 50); m.sim._hurt(dog, 999, null); ok("nothing hurts a pet", dog.alive and dog.hp == dog.top())
+	m.sim.gold += 200; m.sim.wood += 20; m.sim.stone += 20; m.ui("close"); m.ui("tab", "build"); await rest(); await press("Garden"); var gs: Vector2 = m._spot_for("garden"); ok("garden fits", gs.x > 0); m.ui("close")
+	var ga: Site = null
+	for i in 500: if ga == null: ga = m.sim._put("garden", Vector2i(m.sim.start + Vector2.from_angle(i * 2.4) * 0.4 * sqrt(i)), true)
+	n += 1; ga.raw = 1.0; m.pick_site(ga); await rest(); var sort: int = ga.sort; await press("Change the flowers"); ok("flowers changed", ga.sort == (sort + 1) % 7)
+	var hs: Site = m.sim.of("hut")[0]; m.sim._nice_t = -99.0; ok("a garden cheers up the hut: %.1f" % m.sim.nice(hs.id), hs.mid().distance_to(ga.mid()) > 9.0 or m.sim.nice(hs.id) > 0)
+	var him: Array = m.sim.grown().filter(func(v): return not v.girl); var her: Array = m.sim.grown().filter(func(v): return v.girl); m.used.clear(); m.sim.events.clear(); m.speed = 0
+	m._play_out({"b": hs.id, "at": hs.mid(), "dad": him[0].id, "mum": her[0].id}, 4); 
+	for i in 50: await get_tree().create_timer(0.5).timeout; if m.used.size() >= 3: break
+	ok("a good night: %s" % [m.used], m.used.size() >= 3 and m.used[-1] in D.TALK.n4_m + D.TALK.n4_f + D.TALK.n3_m + D.TALK.n3_f)
+	var cem: Site = null
+	for i in 700: if cem == null: cem = m.sim._put("cemetery", Vector2i(m.sim.start + Vector2.from_angle(i * 2.4) * 0.4 * sqrt(i)), true)
+	n += 1; var poor: U = m.sim._folk(false, m.sim._free_near(m.sim.start + Vector2(2, 3))); poor.age = 71.0; m.sim._die(poor, "tripped over a hen"); var lies: Dictionary = m.sim.graves[-1]; ok("left where he fell", m.sim.lying(lies))
+	var arms := false
+	for i in 1500: m.sim.time = D.DAY * 0.3 + fmod(i * 0.1, D.DAY * 0.3); m.sim._undertake(); var um: U = m.sim.units.filter(func(v): return v.kind == "undertaker")[0]; m.sim._do_undertaker(um, 0.1); arms = arms or lies.by == um.id; if lies.s >= 0: break
+	await get_tree().create_timer(1.5).timeout; ok("the undertaker fetched and buried him", arms and lies.s == cem.id and Rect2(cem.tile, Vector2(4, 3)).has_point(lies.pos) and m.view.graves_n[lies.id][1].begins_with("tomb"))
+	m.pick_site(cem); await get_tree().create_timer(1.5).timeout; ok("the cemetery says who: %s" % m.hud.live.about.text, poor.name in m.hud.live.about.text)
 	m.ui("close"); m.ui("tab", "money"); await rest(); await press("Dear"); ok("price set", m.sim.price == 2); m.ui("close")
 	m.speed = 1; var g: int = m.sim.gold; m.ui("menu"); await rest(); await press("Save and leave"); ok("title again", m.screen == "title")
 	await press("Continue"); ok("same village back: %d %d, %d %d" % [m.sim.gold, g, m.sim.sites.size(), n + 1], m.screen == "play" and absi(m.sim.gold - g) < 60 and m.sim.sites.size() == n + 1)

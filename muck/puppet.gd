@@ -6,6 +6,16 @@ const HAIR := [Color(0.17, 0.11, 0.075), Color(0.28, 0.18, 0.11), Color(0.46, 0.
 const CLOTH := [Color(0.44, 0.25, 0.17), Color(0.47, 0.18, 0.14), Color(0.26, 0.33, 0.38), Color(0.55, 0.43, 0.20), Color(0.32, 0.36, 0.20), Color(0.50, 0.43, 0.33), Color(0.33, 0.25, 0.21), Color(0.41, 0.40, 0.37)]
 const HOSE := [Color(0.33, 0.28, 0.22), Color(0.26, 0.25, 0.25), Color(0.42, 0.36, 0.27), Color(0.28, 0.20, 0.15)]
 const HIDE := [[Color(0.20, 0.15, 0.13), Color(0.80, 0.76, 0.70)], [Color(0.44, 0.24, 0.13), Color(0.84, 0.79, 0.70)], [Color(0.50, 0.33, 0.20), Color(0.57, 0.39, 0.25)]]
+## coat, then mane or stripes, then a cat's bib. The first dog is a proper fawn boxer
+const COAT := {
+	"horse": [[Color(0.40, 0.20, 0.10), Color(0.07, 0.055, 0.05)], [Color(0.50, 0.24, 0.10), Color(0.56, 0.32, 0.15)], [Color(0.60, 0.59, 0.57), Color(0.34, 0.33, 0.33)], [Color(0.10, 0.085, 0.08), Color(0.05, 0.045, 0.045)], [Color(0.66, 0.45, 0.21), Color(0.80, 0.73, 0.58)]],
+	"dog": [[Color(0.62, 0.37, 0.18), Color(0.57, 0.33, 0.155)], [Color(0.42, 0.24, 0.12), Color(0.14, 0.085, 0.055)], [Color(0.46, 0.21, 0.09), Color(0.42, 0.19, 0.08)], [Color(0.66, 0.46, 0.27), Color(0.61, 0.41, 0.23)]],
+	"cat": [[Color(0.44, 0.37, 0.28), Color(0.17, 0.14, 0.11), Color(0.80, 0.76, 0.68)], [Color(0.72, 0.40, 0.16), Color(0.55, 0.26, 0.09), Color(0.88, 0.80, 0.68)], [Color(0.06, 0.055, 0.055), Color(0.05, 0.047, 0.047), Color(0.06, 0.055, 0.055)], [Color(0.07, 0.065, 0.065), Color(0.06, 0.055, 0.055), Color(0.86, 0.84, 0.80)], [Color(0.38, 0.39, 0.41), Color(0.26, 0.27, 0.29), Color(0.62, 0.62, 0.62)]]}
+## what each breed is built from: model, size, how far it sits back, how far down sitting and lying, length of stride
+const DOGS := [["dog", 1.32, 0.62, 0.055, 0.172, 0.26], ["dog", 1.32, 0.62, 0.055, 0.172, 0.26], ["dog", 1.32, 0.62, 0.055, 0.172, 0.26], ["dog", 1.32, 0.62, 0.055, 0.172, 0.26],
+	["collie", 1.28, 0.58, 0.050, 0.165, 0.25], ["labrador", 1.32, 0.58, 0.050, 0.170, 0.26], ["terrier", 1.40, 0.60, 0.032, 0.105, 0.15], ["dachshund", 1.40, 0.26, 0.018, 0.055, 0.09], ["greyhound", 1.30, 0.66, 0.065, 0.225, 0.32], ["labrador", 1.32, 0.58, 0.050, 0.170, 0.26], ["labrador", 1.32, 0.58, 0.050, 0.170, 0.26]]
+const LAB := {5: Color(0.70, 0.52, 0.30), 9: Color(0.24, 0.125, 0.07), 10: Color(0.07, 0.062, 0.058)}
+const COLLAR := [Color(0.62, 0.08, 0.07), Color(0.10, 0.22, 0.45), Color(0.12, 0.34, 0.18), Color(0.60, 0.42, 0.10)]
 var kind := ""
 var sig := ""
 var t := randf() * 9.0
@@ -23,18 +33,20 @@ var base := 1.0
 var phase := randf() * 7.0
 
 static func signature(u: U) -> String:
-	if u.kind != "folk": return u.kind + str(u.look % 3 if u.kind == "cow" else 0)
+	if u.kind != "folk": return u.kind + str(u.look % 3 if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
 	return "%s%d%s%d%d" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58)]
 
+var dead: MeshInstance3D      # on the undertaker's cart
 static var era := 0      # what people are wearing
 func build(u: U) -> void:
 	sig = signature(u); kind = u.kind
 	for c in get_children(): c.queue_free()
 	rig = Node3D.new(); add_child(rig); body = Body.new(); rig.add_child(body); tool = null; held = "?"
-	if kind in ["folk", "zombie", "giant"]: _person(u)
+	if kind in ["folk", "zombie", "giant", "undertaker"]: _person(u)
 	else:
-		body.build("creatures", kind)
+		body.build("creatures", kind if kind != "dog" else DOGS[u.look % DOGS.size()][0])
 		if kind == "cow": var h: Array = HIDE[u.look % 3]; body.dye([h[0], h[1], h[1], h[1], h[1], h[1], Color.WHITE, Color.WHITE, h[1]])
+		elif kind in D.PETS: var h: Array = COAT[kind][u.look % COAT[kind].size()] if kind != "dog" or not LAB.has(u.look) else [LAB[u.look], LAB[u.look]]; body.dye([h[0], h[1], h[1], h[1], COLLAR[u.id % 4], h[1], Color.WHITE, Color.WHITE, h[-1]])
 		else: body.dye([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
 		if kind == "wolf": body.mat.set_shader_parameter("glow", 0.5)
 
@@ -49,6 +61,7 @@ func _person(u: U) -> void:
 	var who := ""; var on: Array = []; var beard: String = ["beard_short", "", "beard_full", "beard_short", ""][(l / 7) % 5]
 	if kind == "zombie": who = "zombie"; skin = Color(0.46, 0.50, 0.40); hair = Color(0.20, 0.18, 0.15); main = Color(0.27, 0.25, 0.22); on = [["hair_bald", "hair_long", ""][l % 3]]
 	elif kind == "giant": who = "giant"; skin = Color(0.72, 0.50, 0.38); hair = Color(0.34, 0.16, 0.08); on = ["hair_long", "beard_full"]
+	elif kind == "undertaker": who = "man"; main = Color(0.055, 0.055, 0.065); hose = Color(0.085, 0.085, 0.095); trim = Color(0.30, 0.29, 0.30); hair = Color(0.34, 0.33, 0.32); skin = Color(0.80, 0.70, 0.62); on = ["hair_long", ["", "beard_full", "beard_long", "beard_short"][l % 4]]
 	elif u.job == "soldier": who = "soldier"; main = [Color(0.42, 0.12, 0.10), Color(0.66, 0.10, 0.08), Color(0.10, 0.13, 0.26), Color(0.09, 0.12, 0.20)][era]; on = ["helmet", "" if girl else beard]
 	elif u.job == "wizard": who = "robe"; main = Color(0.21, 0.20, 0.33); hose = Color(0.17, 0.16, 0.26); trim = Color(0.45, 0.35, 0.18); hair = Color(0.66, 0.65, 0.62); on = ["hat_wizard", "hair_long", "" if girl else "beard_long"]
 	elif u.job == "priest": who = "robe"; main = Color(0.30, 0.22, 0.16); hose = Color(0.25, 0.18, 0.13); trim = Color(0.70, 0.64, 0.50); on = ["veil" if girl else "tonsure"]
@@ -67,6 +80,12 @@ func _person(u: U) -> void:
 	if kind == "zombie": body.mat.set_shader_parameter("glow", 0.8)
 	base = 1.0 + ((l * 7) % 9 - 4) * 0.012
 	var hand := BoneAttachment3D.new(); hand.bone_name = "hand.R"; body.skel.add_child(hand); tool = MeshInstance3D.new(); hand.add_child(tool); _grip()
+	if kind == "undertaker":
+		var top := BoneAttachment3D.new(); top.bone_name = "head"; body.skel.add_child(top); var h := MeshInstance3D.new(); h.mesh = Models.get_("tallhat"); top.add_child(h)
+		var hc: Array = body.info.hc; var hr: Array = body.info.hr; var j: Vector3 = body.joint(body.skel.find_bone("head"))
+		h.transform = Transform3D(body.skel.get_bone_global_rest(body.skel.find_bone("head")).basis.inverse()) * Transform3D(Basis(Vector3.RIGHT, -0.10).scaled(Vector3.ONE * hr[0] / 0.098), Vector3(hc[0], hc[1] + hr[1] * 0.50, hc[2] - 0.012) - j)
+		var c := MeshInstance3D.new(); c.mesh = Models.get_("handcart"); c.position = Vector3(0, 0, 0.90); add_child(c)
+		dead = MeshInstance3D.new(); dead.mesh = Models.get_("shroud"); dead.position = Vector3(0, 0.33, 0.98); dead.rotation.y = PI / 2; dead.scale = Vector3.ONE * 0.92; add_child(dead); dead.hide()
 	if u.job == "soldier":
 		var arm := BoneAttachment3D.new(); arm.bone_name = "farm.L"; body.skel.add_child(arm); var s := MeshInstance3D.new(); s.mesh = Scan.lib.tshield; arm.add_child(s)
 		s.transform = Transform3D((body.hang["farm.L"] as Basis).inverse()) * Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.0), Vector3(0.05, -0.12, 0.045))
@@ -93,6 +112,8 @@ func animate(u: U, dt: float, gs: float) -> void:
 	match kind:
 		"cow": _cow(u, walk, gone); return
 		"wolf": _wolf(walk, gone); return
+		"horse": _horse(u, walk, gone); return
+		"dog", "cat": _small(u, walk, gone); return
 		"wasp":
 			body.lift = Vector3(0, 0.80 + sin(t * 4.0) * 0.07, 0); body.rot("body", Vector3(0.15 - strike * 0.8, 0, sin(t * 2.3) * 0.12)); body.rot("tail", Vector3(0.25 + strike * 1.0 + sin(t * 5.0) * 0.08, 0, 0)); body.rot("head", Vector3(sin(t * 3.0) * 0.1, 0, 0))
 			var w := sin(t * 90.0) * 0.55; body.rot("wl", Vector3(0, 0, w + 0.2)); body.rot("wr", Vector3(0, 0, -w - 0.2)); body.pose(); rig.scale = Vector3.ONE * 1.15; return
@@ -132,6 +153,7 @@ func animate(u: U, dt: float, gs: float) -> void:
 			var k := sin(t * 4.2); _bend(0.10); b.rot("chest", Vector3(0.05, -0.35 * k, 0)); b.rot("uarm.R", Vector3(-0.75 + 0.2 * k, 0, -0.35 - 0.55 * k)); b.rot("farm.R", Vector3(-0.55 + 0.35 * k, 0, 0)); b.rot("uarm.L", Vector3(-0.35, 0, 0.12)); b.rot("farm.L", Vector3(-1.25, 0, 0)); tl = ""
 		"pick":
 			var k := sin(t * 5.0); _bend(0.62, true); b.rot("uarm.R", Vector3(-1.15 + 0.18 * k, 0, -0.05)); b.rot("farm.R", Vector3(-0.5 - 0.3 * k, 0, 0)); b.rot("uarm.L", Vector3(-1.15 - 0.18 * k, 0, 0.05)); b.rot("farm.L", Vector3(-0.5 + 0.3 * k, 0, 0)); tl = "bucket" if u.doing == "Milking" else "basket"
+		"pet": _bend(0.42); b.rot("uarm.R", Vector3(-1.05 + 0.10 * sin(t * 5.0), 0, -0.05)); b.rot("farm.R", Vector3(-0.30 - 0.22 * sin(t * 5.0), 0, 0))
 		"eat": b.rot("uarm.R", Vector3(-0.75, 0, -0.10)); b.rot("farm.R", Vector3(-1.75 - 0.25 * sin(t * 5.0), 0, 0.35)); b.rot("head", Vector3(0.12, 0, 0)); tl = "food"
 		"wave": b.rot("uarm.R", Vector3(0, 0, -2.6)); b.rot("farm.R", Vector3(0, 0, 0.45 + sin(t * 9.0) * 0.4))
 		"cast": b.rot("uarm.R", Vector3(-2.3, 0, -0.3)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-2.3, 0, 0.3)); b.rot("farm.L", Vector3(-0.35, 0, 0)); b.rot("spine", Vector3(-0.15, 0, 0)); b.rot("head", Vector3(-0.35, 0, 0))
@@ -141,7 +163,10 @@ func animate(u: U, dt: float, gs: float) -> void:
 	if strike > 0:
 		var k := smoothstep(1.0, 0.72, strike) ; var h := smoothstep(0.75, 0.45, strike); var back := smoothstep(0.0, 0.35, strike)     # wind up, cut, recover
 		b.rot("uarm.R", Vector3(lerpf(-2.7 * k, -0.75, h) * back - 0.2, 0, -0.25 + 0.4 * h)); b.rot("farm.R", Vector3(lerpf(-1.5 * k, -0.15, h) - 0.25, 0, 0)); b.rot("spine", Vector3((-0.18 * k * (1.0 - h) + 0.34 * h) * back + stoop, 0, 0)); b.rot("chest", Vector3(0.1 * h, lerpf(-0.45 * k, 0.45, h) * back, 0))
-	if u.carry > 0: tl = "wheat"; b.rot("uarm.R", Vector3(-0.55, 0, -0.05)); b.rot("farm.R", Vector3(-1.05, 0, 0.45)); b.rot("uarm.L", Vector3(-0.55, 0, 0.05)); b.rot("farm.L", Vector3(-1.05, 0, -0.45))
+	if kind == "undertaker":
+		dead.visible = u.task.get("got", false) and u.anim != "mine"
+		if u.anim in ["walk", "idle"]: for q in ["L", "R"]: b.rot("uarm." + q, Vector3(-0.22, 0, 0.16 if q == "L" else -0.16)); b.rot("farm." + q, Vector3(-0.42, 0, 0))
+	elif u.carry > 0: tl = "wheat"; b.rot("uarm.R", Vector3(-0.55, 0, -0.05)); b.rot("farm.R", Vector3(-1.05, 0, 0.45)); b.rot("uarm.L", Vector3(-0.55, 0, 0.05)); b.rot("farm.L", Vector3(-1.05, 0, -0.45))
 	b.pose(1.0 - exp(-dt * 16.0 * maxf(gs, 1.0)) if dt > 0 else 1.0)
 	_tool(tl)
 
@@ -171,3 +196,35 @@ func _wolf(walk: bool, gone: float) -> void:
 	_legs(sin(step), cos(step), 0.62 if walk else 0.0, false)
 	body.lift = Vector3(0, 0.03 * absf(sin(step)) if walk else 0.0, 0.12 * strike); body.rot("body", Vector3(-0.35 * strike + (0.07 * sin(step) if walk else 0.0), 0, 0))
 	body.rot("neck", Vector3(0.32 if walk else 0.1, 0, 0)); body.rot("head", Vector3(-0.15 + 0.5 * sin(strike * PI), 0.25 * sin(t * 0.8 + phase) * float(not walk), 0)); body.rot("tail", Vector3(0.35 if walk else 0.05, 0, 0.12 * sin(t * 2.0))); body.pose()
+
+func _horse(u: U, walk: bool, gone: float) -> void:
+	var sz := 1.0 if u.calf <= 0 else lerpf(1.0, 0.55, u.calf / 90.0); rig.scale = Vector3.ONE * sz
+	var run := clampf((speed / sz - 1.9) / 1.2, 0, 1); step += gone / (sz * lerpf(0.50, 0.95, run)) * PI if gone < 1.0 else 0.0
+	_legs(sin(step), cos(step), lerpf(0.36, 0.62, run) if walk else 0.0, run < 0.5)
+	var g := 1.0 if u.anim == "graze" and sin(t * 0.35 + phase) > -0.4 else 0.0
+	if not walk and g == 0: body.rot("bl1", Vector3(-0.16, 0, 0)); body.rot("bl2", Vector3(0.24, 0, 0))      # rests one hind foot
+	body.lift = Vector3(0, 0.03 * absf(sin(step)) * run, 0); body.rot("body", Vector3(0.06 * sin(step) * run, 0.02 * sin(step), 0.01 * sin(t * 0.8 + phase)))
+	body.rot("neck", Vector3(-0.10 + 1.72 * g + 0.30 * run + 0.06 * sin(step * 2.0) * float(walk), 0.16 * sin(t * 0.45 + phase) * (1.0 - g), 0)); body.rot("head", Vector3(-0.35 * g + 0.05 * sin(t * (4.5 if g > 0 else 1.6)), 0.12 * sin(t * 0.7 + phase), 0))
+	body.rot("tail", Vector3(-0.10 + 0.75 * run, 0, 0.22 * sin(t * 1.9 + phase) * (1.0 - run))); body.pose(0.12 if not walk else 0.35)
+
+## Dogs and cats: trot, sit up, or lie down
+func _small(u: U, walk: bool, gone: float) -> void:
+	var dog := kind == "dog"; var q_: Array = DOGS[u.look % DOGS.size()] if dog else ["cat", 1.75, 0.72, 0.030, 0.073, 0.12]; var big: float = q_[1]; var sz := big * (1.0 if u.calf <= 0 else lerpf(1.0, 0.50, u.calf / 90.0)); rig.scale = Vector3.ONE * sz
+	step += gone / (sz * float(q_[5])) * PI if gone < 1.0 else 0.0
+	_legs(sin(step), cos(step), 0.55 if walk else 0.0, speed < 2.4)
+	var glad := u.anim in ["sit", "walk", "idle"] and dog; var wag := sin(t * (13.0 if u.hit > 0 or u.lure >= 0 else 7.0)) * (0.55 if glad else 0.0)
+	body.lift = Vector3(0, 0.015 * absf(sin(step)) if walk else 0.0, 0.05 * strike); body.rot("body", Vector3(0.05 * sin(step) if walk else 0.0, 0.10 * wag * float(dog), 0))
+	body.rot("neck", Vector3(0.10 if walk else 0.0, 0, 0)); body.rot("head", Vector3(0.05 * sin(t * 1.3 + phase) - 0.5 * sin(strike * PI), 0.28 * sin(t * 0.6 + phase) * float(not walk), 0.22 * maxf(0, sin(t * 0.37 + phase) - 0.6) * 2.0 * float(dog and not walk)))
+	body.rot("tail", Vector3(0, 0, wag) if dog else Vector3(-0.2 + 0.1 * sin(t * 1.1), 0, 0.30 * sin(t * 1.4 + phase)))
+	match u.anim:
+		"sit":
+			var a: float = q_[2]; body.lift = Vector3(0, -q_[3], 0); body.rot("body", Vector3(-a, 0, 0)); body.rot("neck", Vector3(a * 0.45, 0, 0)); body.turn["head"] = Basis.from_euler(Vector3(a * 0.55, 0, 0)) * (body.turn["head"] as Basis)
+			for q in ["l", "r"]:
+				var o := 0.16 if q == "l" else -0.16
+				body.rot("f%s1" % q, Vector3(a, 0, 0)); body.rot("f%s2" % q, Vector3.ZERO); body.rot("b%s1" % q, Vector3(a - 1.35 if a > 0.4 else -0.95, o, o * 0.6)); body.rot("b%s2" % q, Vector3(1.38 if a > 0.4 else 1.1, 0, 0))
+			body.rot("tail", Vector3(a * 0.8, 0.8 * wag, 0) if dog else Vector3(-0.9, 0.5 * sin(t * 1.2 + phase), 0))
+		"lie":
+			body.lift = Vector3(0, -q_[4], 0); body.rot("body", Vector3(0, 0, 0.10)); body.rot("neck", Vector3(0.75, 0.35, 0)); body.rot("head", Vector3(-0.35 + 0.02 * sin(t * 1.7), 0, 0))
+			for q in ["l", "r"]: body.rot("f%s1" % q, Vector3(-1.45, 0.1, 0)); body.rot("f%s2" % q, Vector3(0.0, 0, 0)); body.rot("b%s1" % q, Vector3(-1.25, 0.35 if q == "l" else -0.35, 0)); body.rot("b%s2" % q, Vector3(1.20, 0, 0))
+			body.rot("tail", Vector3(0.9, 0.9, 0) if dog else Vector3(-1.2, 1.4, 0))
+	body.pose(0.16 if not walk else 0.5)

@@ -21,7 +21,7 @@ static func act(s: Sim) -> void:
 		for j in s.jobs: if j.k == "build" and s.of(j.x, false).size() < j.base + j.n: plan.push_front(j.x)
 		if s.cows().any(func(c): return c.home < 0) and s.pasture_room() == null and s.of("pasture", false).size() * 14 < ppl: plan.append("pasture")
 	for t in plan:
-		if not t in allow: continue
+		if not t in allow and not t in D.ALWAYS: continue
 		if s.gold < s.price_of(t): break
 		if s.wood < D.B[t].wood or s.stone < D.B[t].stone:
 			if s.marks.is_empty(): s.mark_near(s.start, "wood" if s.wood < D.B[t].wood else "stone", 4)

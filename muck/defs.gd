@@ -25,13 +25,20 @@ const B := {
 	"pasture": {"name": "Pasture", "w": 5, "h": 4, "cost": 70, "wood": 15, "stone": 0, "hp": 200, "work": 8.0, "say": "Holds five cows. Lead them in, milk them, and leave two alone together for calves."},
 	"field": {"name": "Wheat Field", "w": 4, "h": 4, "cost": 25, "wood": 0, "stone": 0, "hp": 1, "work": 0.0, "say": "Tell them to sow each spring. They will never remember."},
 	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
+	"flowers": {"name": "Flower Bed", "w": 1, "h": 1, "cost": 10, "wood": 0, "stone": 2, "hp": 40, "work": 2.0, "say": "Cheers up the huts nearby. Pick the flowers once it is dug."},
+	"garden": {"name": "Garden", "w": 3, "h": 3, "cost": 45, "wood": 10, "stone": 10, "hp": 120, "work": 8.0, "say": "Hedges, a seat and a bath for birds. Everybody nearby cheers up, and they come to sit in it."},
+	"cemetery": {"name": "Cemetery", "w": 4, "h": 3, "cost": 40, "wood": 5, "stone": 15, "hp": 160, "work": 8.0, "say": "The undertaker comes with it. He fetches the dead on his cart and gives them a headstone. Behind a wall, they stay down."},
 	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "wood": 20, "stone": 15, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
 	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "wood": 25, "stone": 30, "hp": 240, "work": 13.0, "say": "Trains priests. The dead stay where you put them."},
 	"wizard": {"name": "Wizard's House", "w": 2, "h": 2, "cost": 140, "wood": 20, "stone": 20, "hp": 160, "work": 13.0, "say": "Trains wizards. Fire, foresight and, in an emergency, a cow."},
 }
 const HAUL := {"wood": 6, "stone": 6}      # from one tree, from one rock
 const CHOP := {"wood": 4.0, "stone": 6.0}
-const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "tower", "church", "wizard"]
+const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "flowers", "garden", "cemetery", "tower", "church", "wizard"]
+const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never needed, and the same through the ages
+const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
+const PLOTS := 13      # one cemetery holds this many
+const PRETTY := ["flowers", "garden"]
 const TRAIN := {"tower": ["soldier", 30], "church": ["priest", 50], "wizard": ["wizard", 60]}
 
 const UNIT := {
@@ -40,6 +47,10 @@ const UNIT := {
 	"priest": {"hp": 80, "dmg": 5, "rate": 1.0, "speed": 2.3},
 	"wizard": {"hp": 75, "dmg": 11, "rate": 1.3, "speed": 2.2},
 	"cow": {"name": "Cow", "hp": 90, "dmg": 0, "rate": 1.0, "speed": 1.5},
+	"undertaker": {"name": "Undertaker", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.35},
+	"horse": {"name": "Horse", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.7},
+	"dog": {"name": "Dog", "hp": 100, "dmg": 4, "rate": 0.9, "speed": 2.6},
+	"cat": {"name": "Cat", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.7},
 	"wolf": {"name": "Wolf", "hp": 55, "dmg": 9, "rate": 0.9, "speed": 3.0},
 	"wasp": {"name": "Giant Wasp", "hp": 34, "dmg": 8, "rate": 0.7, "speed": 3.3},
 	"zombie": {"name": "Zombie", "hp": 70, "dmg": 11, "rate": 1.3, "speed": 1.15},
@@ -47,6 +58,14 @@ const UNIT := {
 	"nest": {"name": "Wasp Nest", "hp": 260, "dmg": 0, "rate": 1.0, "speed": 0.0},
 	"crypt": {"name": "Old Crypt", "hp": 520, "dmg": 0, "rate": 1.0, "speed": 0.0},
 }
+const PETS := ["horse", "dog", "cat"]          # nothing ever hurts these
+## name, then whether she is a she. The first boxer is always Summer
+const CALLED := {
+	"dog": [["Summer", true, 0], ["Shep", false, 4], ["Bruno", false, 1], ["Biscuit", false, 5], ["Frankie", false, 7], ["Pip", true, 6], ["Rosie", true, 2], ["Duchess", true, 8], ["Tyson", false, 3], ["Meg", true, 4], ["Nugget", true, 6], ["Gravy", false, 9], ["Hank", false, 0], ["Dolly", true, 7], ["Shadow", true, 10]],
+	"cat": [["Tiddles", false], ["Marmalade", false], ["Soot", true], ["Lady Paws", true], ["Colin", false], ["Mittens", true], ["Kevin", false], ["Pudding", true]],
+	"horse": [["Dobbin", false], ["Clover", true], ["Thunder", false], ["Midnight", true], ["Honey", true], ["Captain", false], ["Bramble", true], ["Trevor", false]],
+	"cow": ["Buttercup", "Daisy", "Gertrude", "Bluebell", "Moolissa", "Bessie", "Doreen", "Clementine", "Petal", "Brenda", "Primrose", "Big Sue", "Peaches", "Maureen", "Truffle", "Marigold", "Barbara", "Dumpling", "Heather", "Nora", "Poppy", "Winnie", "Blossom", "Pam", "Custard", "Hilda", "Tulip", "Sheila", "Muffin", "Ethel"]}
+const BREED := ["Boxer", "Boxer", "Boxer", "Boxer", "Sheepdog", "Labrador", "Terrier", "Sausage dog", "Greyhound", "Labrador", "Labrador"]      # by look; the first four are boxers in four coats
 const SMALL := ["wolf", "wasp", "zombie"]      # what farmhands will take on
 const BEASTS := ["wolf", "wasp", "zombie", "giant", "nest", "crypt"]
 
@@ -65,9 +84,20 @@ const GIRLS := ["Wilhelmina", "Persephone", "Anastasia", "Guinevere", "Gwendolyn
 const COUPLES := [["Ben", "Sonia"], ["Nathan", "Hayley"]]      # found every village. They are for each other and nobody else, ever
 const DAUGHTERS := ["Ruby", "Ella", "Tahlia", "Jazmin"]          # the first girls born. Grown up, they may settle down with anyone not spoken for. The rude jokes leave them out
 
-const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie"]     # not in front of the children
+const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4"]     # not in front of the children
 const TALK := {
 	"nookie": ["Hey heyyy!", "Wahey!", "Oi oi!", "Ooh, you devil!", "Mind the candle!", "Not with the cow watching!"],
+	# how it went, from "is that it?" to the whole valley knowing. His and hers
+	"n0_m": ["Is that it?", "Sorry. Cramp.", "That's never happened before.", "Give us a minute.", "Ta-da! No?"],
+	"n0_f": ["Is that it?", "Oh. Have you finished?", "I've had longer sneezes.", "Never mind, love.", "Was that you or the draught?"],
+	"n1_m": ["Mmm. Very pleasant.", "There we are, then.", "Ooh. That'll do nicely.", "Not bad for a Tuesday."],
+	"n1_f": ["Mmm. That was quite nice.", "Ooh. Not bad at all.", "Better than turnips.", "Mm-hmm. Seven out of ten."],
+	"n2_m": ["Ooh! Hello!", "Phwoar!", "Ha ha! Get in!", "Ooh, you saucy thing!", "Hey hey hey!"],
+	"n2_f": ["Ooh! Ooh, hello!", "Hee hee hee! Oh, you!", "Ooh, that's the one!", "Oh my word!", "Hey hey hey!"],
+	"n3_m": ["Woo-hoo-hoo! Still got it!", "Oh yes! Oh yes! Oh yes!", "Whoa! Whoa! Wahey!", "Oh ho ho! Look at me go!", "Ooh! Ooh! Ooh! Mind my back!"],
+	"n3_f": ["Woo-hoo! Again! Again!", "Oh! Oh my! Oh my goodness!", "Yes! Yes! Yes! Wahey!", "Ooh! Ooh! Ooh! Don't you dare stop!", "Ha ha ha! Where did you learn that?"],
+	"n4_m": ["Yeeee-hah! I am the king of the castle!", "Woo! Woo! Woo-hoo! Tell my mother I was magnificent!", "Aaah! Ha ha ha! I can see heaven! It's full of cheese!", "Waheyyy! Somebody write this down!"],
+	"n4_f": ["Woooo! Ring the church bells! Ring them all!", "Oh! Oh! Oh, my giddy aunt! Waheyyy!", "Yes! Yes! Yes! Hallelujah! Fetch the vicar!", "Aaah! Ha ha ha! I've gone cross-eyed!"],
 	"pardon": ["Pardon me.", "Better out than in.", "It was the cow.", "Who stepped on a duck?", "Ooh, that one had a tune.", "That's the turnips talking.", "Did somebody tread on a frog?"],
 	"chop": ["Timber!", "Sorry, tree. It's you or the hut.", "Nice bit of wood, that.", "I've been eyeing you up, tree.", "Stand back! I've no idea where it'll land.", "I'm a lumberjack now. Mother will weep."],
 	"mine": ["Rocks. My favourite.", "This one looks like the King.", "I hit it. It hit back.", "Hard work, rocks. Clue's in the name.", "Thick as a brick? I'll show you a brick."],

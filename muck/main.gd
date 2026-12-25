@@ -116,7 +116,7 @@ func _ease(dt: float) -> void:
 	var v := get_viewport()
 	slow_t = slow_t + dt if dt > 1.0 / 27.0 else maxf(0.0, slow_t - dt * 2.0)
 	if slow_t > 2.5 and not eased: slow_t = 0.0; eased = true; RenderingServer.directional_shadow_atlas_set_size(2048, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	elif slow_t > 2.5 and v.scaling_3d_scale > 0.55: slow_t = 0.0; v.scaling_3d_scale -= 0.15; v.msaa_3d = Viewport.MSAA_2X
+	elif slow_t > 2.5 and v.scaling_3d_scale > 0.71: slow_t = 0.0; v.scaling_3d_scale -= 0.15; v.msaa_3d = Viewport.MSAA_2X
 
 func _process(dt: float) -> void:
 	_ease(minf(dt, 0.25))
@@ -166,23 +166,24 @@ func _noises(dt: float) -> void:
 	noise_t -= dt
 	if noise_t > 0 or speed == 0 or hud.modal: return
 	noise_t = randf_range(0.5, 1.1)
-	var now := Time.get_ticks_msec() / 1000.0; var all: Array = sim.units.filter(func(u): return u.alive and u.kind in ["folk", "cow"] and u.pos.distance_to(view.focus) < 13.0 and sim.seen(Vector2i(u.pos)))
+	var now := Time.get_ticks_msec() / 1000.0; var all: Array = sim.units.filter(func(u): return u.alive and (u.kind in ["folk", "cow"] or u.kind in D.PETS) and u.pos.distance_to(view.focus) < 13.0 and sim.seen(Vector2i(u.pos)))
 	if all.is_empty(): return
 	var busy := all.filter(func(u): return u.kind == "folk" and (u.anim == "eat" or (u.anim == "sleep" and u.inside >= 0) or u.doing == "Milking" and u.anim == "pick"))
 	var u: U = (busy if busy.size() and randf() < 0.7 else all).pick_random(); var k := ""
 	if u.kind == "cow": k = ["cowfart", "moo", "munch"].pick_random() if randf() < 0.22 else ""
+	elif u.kind in D.PETS: k = {"dog": "bark", "cat": "meow", "horse": "snort"}[u.kind] if randf() < 0.18 and not sim.night() else ""
 	elif u.anim == "eat": k = "glug" if u.task.get("k", "") == "drink" else ["munch", "slurp", "burp"].pick_random()
 	elif u.anim == "sleep": k = "snore" if randf() < 0.8 else "fart"
 	elif u.doing == "Milking" and u.anim == "pick": k = "squirt"
 	elif u.inside < 0 and u.anim in ["idle", "walk"] and randf() < 0.16: k = ["fart", "fart", "burp", "hic", "sneeze", "sneeze", "laugh"].pick_random()
 	if k == "laugh" and not u.grown(): k = "hic"
 	if k != "": noise(k, u)
-const GAP := {"fart": 14.0, "cowfart": 22.0, "burp": 9.0, "snore": 2.6, "sneeze": 18.0, "laugh": 25.0, "hic": 10.0, "moo": 9.0, "munch": 1.5, "slurp": 4.0, "glug": 1.5, "squirt": 1.2}
+const GAP := {"bark": 24.0, "meow": 26.0, "snort": 18.0, "fart": 14.0, "cowfart": 22.0, "burp": 9.0, "snore": 2.6, "sneeze": 18.0, "laugh": 25.0, "hic": 10.0, "moo": 9.0, "munch": 1.5, "slurp": 4.0, "glug": 1.5, "squirt": 1.2}
 func noise(k: String, u: U) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - last_noise.get(k, -99.0) < GAP.get(k, 1.0): return
 	last_noise[k] = now
-	var v := clampf(1.15 - u.pos.distance_to(view.focus) / 16.0, 0.15, 1.0); var n: int = {"fart": 4, "burp": 3, "snore": 2}.get(k, 1); if k in ["sneeze", "laugh"]: k += "1" if u.girl else "0"
+	var v := clampf(1.15 - u.pos.distance_to(view.focus) / 16.0, 0.15, 1.0); var n: int = {"fart": 4, "burp": 3, "snore": 2, "bark": 2, "meow": 2}.get(k, 1); if k in ["sneeze", "laugh"]: k += "1" if u.girl else "0"
 	var kid := u.kind == "folk" and not u.grown()
 	audio.play(k + (str(randi() % n) if n > 1 else ""), v * 0.8, 0.08, 0.1, 1.35 if kid else (1.12 if u.girl and n > 1 else 1.0))
 	if k in ["fart", "cowfart"]:
@@ -204,22 +205,45 @@ func _turn(u: U, e: Dictionary) -> bool:
 	if not get_viewport().get_visible_rect().grow(-20).has_point(view.on_screen(Vector3(u.pos.x, 1.0, u.pos.y))): return false
 	if e.key in topics or talkers.any(func(t): return t[0] == u.id): return false
 	return talkers.is_empty() or talkers.back()[1] != audio.who(u.id, e.girl, e.kid)
-## one hut at a time, so each is heard: the bed starts, one of them calls out, then the other answers
+## One hut at a time, so each is heard. The bed starts, one of them calls out, the other answers, and then you find out how it went.
+## 0 is a let-down, 1 pleasant, 2 good, 3 very good, 4 wakes the dog. The same two do not get the same night twice running.
 var frisky: Array = []
 var busy := 0.0
+var went := -1
+var used: Array = []      # lines heard lately
 func _nookie(dt: float) -> void:
 	busy -= dt; hold_ -= dt
 	if busy > 0 or frisky.is_empty(): return
-	var e: Dictionary = frisky.pop_front(); busy = 8.0
+	var e: Dictionary = frisky.pop_front(); var how: int = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4].filter(func(x): return x != went).pick_random(); went = how
+	_play_out(e, how)
+func _play_out(e: Dictionary, how: int) -> void:
 	var loud := clampf(1.25 - e.at.distance_to(view.focus) / 24.0, 0.6, 1.0)      # loud enough to hear wherever you are looking
-	view.event({"e": "rock", "b": e.b}); audio.play("bed", loud, 0.05)
-	for k in 2: get_tree().create_timer(1.2 + 3.0 * k).timeout.connect(_hey.bind(e, loud, k))
-func _hey(e: Dictionary, loud: float, k: int) -> void:
-	var u := sim.unit(e.dad if k == 0 else e.mum) if sim and screen == "play" else null
-	if u == null: return
-	var tx: String = D.TALK.nookie[0] if k == 0 else D.TALK.nookie.slice(1).pick_random()
-	audio.voice(4 if k == 0 else u.id, u.girl, false, tx, loud, true); audio.play("bed", loud, 0.05, 0.5)      # 4: the man who says it clearest
-	hud.over.rise(Vector3(e.at.x, 2.4 + 0.5 * k, e.at.y), tx, Color(1, 0.62, 0.55), 5.0)
+	var acts: Array = [["nookie", 0]]; var a := randi() % 2; var b := 1 - a      # who starts is a toss-up
+	match how:
+		0: acts += [["n3", a], ["n0", b]] if randf() < 0.6 else [["n0", a], ["n0", b]]      # one of them thought it was marvellous
+		1: acts += [["n1", b], ["n1", a]]
+		2: acts += [["n2", b], ["n2", a]]
+		3: acts += [["n2", b], ["n3", a], ["n3", b]]
+		4: acts += [["n3", b], ["n4", a], ["n4", b]]
+	busy = 60.0; view.event({"e": "rock", "b": e.b}); audio.play("bed", loud, 0.05); hold_ = maxf(hold_, 3.0)
+	await get_tree().create_timer(1.1).timeout
+	for i in acts.size():
+		var u := sim.unit(e.dad if acts[i][1] == 0 else e.mum) if sim and screen == "play" else null
+		if u == null or not u.alive: break
+		var last := i == acts.size() - 1; var hot := 0 if last and how < 2 else how
+		var tx := _line(acts[i][0], u.girl); var t := audio.voice(u.id if acts[i][0] != "nookie" or u.girl else 4, u.girl, false, tx, loud, true)      # 4: the man who says it clearest
+		hud.over.rise(Vector3(e.at.x, 2.4 + 0.45 * (i % 2), e.at.y), tx, Color(1, 0.62, 0.55) if hot < 3 else Color(1, 0.45, 0.35), 4.5); hold_ = maxf(hold_, t + 1.0)
+		if hot > 0:
+			view.event({"e": "rock", "b": e.b}); audio.play("bed", loud, 0.05, 0.2, 1.0 + 0.09 * hot)      # the better it is going, the faster the bed
+			if hot >= 3: view.event({"e": "hearts", "at": e.at})
+		await get_tree().create_timer(maxf(t, 1.4) + (0.9 if last or how == 0 else 0.35)).timeout
+	if how == 4 and sim and screen == "play": audio.play("bark0", 0.45 * loud)
+	busy = 3.0
+func _line(k: String, girl: bool) -> String:
+	var all: Array = D.TALK[k] if D.TALK.has(k) else D.TALK[k + ("_f" if girl else "_m")]; var fresh := all.filter(func(x): return not x in used)
+	var tx: String = (fresh if fresh.size() else all).pick_random(); used.append(tx)
+	if used.size() > 24: used.pop_front()
+	return tx
 func _event(e: Dictionary) -> void:
 	view.event(e)
 	if screen != "play": return
@@ -249,8 +273,11 @@ func _event(e: Dictionary) -> void:
 		"born": audio.play("cry", 0.85 * maxf(0.35, near.call(e.at)), 0.08, 2.0)
 		"nookie":
 			if frisky.size() < 3 and not frisky.any(func(f): return f.b == e.b): frisky.append(e)
+		"buried": audio.play("scythe", 0.6 * near.call(e.at)); view.burst(Vector3(e.at.x, 0.2, e.at.y), Color(0.42, 0.33, 0.24), 12, 1.0, 0.8, "dust")
 		"trained": audio.play("magic", 0.8)
 		"moo", "fenced": audio.play("moo", 0.7, 0.12, 0.6)
+		"bark": audio.play("bark%d" % (randi() % 2), 0.6 * near.call(e.at), 0.08, 0.7)
+		"petted": audio.play({"dog": "bark1", "cat": "purr", "horse": "snort"}[e.k], 0.6 * near.call(e.at))
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)
 		"howl": audio.play("howl", 0.7, 0.08, 4.0)
 		"groan": audio.play("groan")
@@ -258,7 +285,7 @@ func _event(e: Dictionary) -> void:
 		"sting": audio.play("groan", 0.8)
 		"ruin", "trap": audio.play("fire", 0.8)
 		"spell": audio.play("fire" if e.s in ["fire", "smite"] else "magic")
-		"strike": var u := sim.unit(e.id); if u: audio.play("magic" if e.zap else ("clang" if u.job == "soldier" else "swing"), 0.45 * near.call(u.pos), 0.15, 0.09)
+		"strike": var u := sim.unit(e.id); if u and not u.kind in D.PETS: audio.play("magic" if e.zap else ("clang" if u.job == "soldier" else "swing"), 0.45 * near.call(u.pos), 0.15, 0.09)
 		"die": if e.kind != "wasp": audio.play("huh" if e.kind == "folk" else ("moo" if e.kind == "cow" else "groan"), 0.7 * near.call(e.at))
 
 # ------------------------------------------------------------------ what the buttons ask for
@@ -314,6 +341,9 @@ func ui(what: String, v = null) -> void:
 			if e != "": hud.say(e, "bad")
 			else: hud.say("Somebody is on their way to train.", "")
 		"sow": sim.set_sow(v)
+		"sort":
+			var fb := sim.site(v)
+			if fb: fb.sort = (fb.sort + 1) % Flora.NAMES.size(); audio.play("scythe", 0.4); view.burst(Vector3(fb.mid().x, 0.4, fb.mid().y), Color(0.45, 0.34, 0.24), 10, 1.4, 0.7, "dust")
 		"sell": sim.sell(v); ui("close")
 		"spell":
 			if v in ["bless", "cow"]:
@@ -378,7 +408,7 @@ func under(p: Vector2, not_us := false) -> Dictionary:
 		var h: float = {"giant": 1.6, "nest": 0.8, "crypt": 0.9, "wasp": 1.1}.get(u.kind, 0.5)
 		var big: float = {"giant": 1.9, "nest": 1.8, "crypt": 2.2, "cow": 1.2, "wolf": 1.5, "wasp": 1.5, "zombie": 1.4}.get(u.kind, 1.0)
 		var d := view.on_screen(view.puppets[u.id].position + Vector3(0, h, 0)).distance_to(p) / big
-		if u.kind == "cow": d += 3
+		if u.kind == "cow" or u.kind in D.PETS: d += 3
 		if u.id in picked: d += 999 if not_us else 14      # you are pointing at something for them, not at them
 		if d < bd: bd = d; best = {"u": u}
 	if best.is_empty():
@@ -428,6 +458,8 @@ func _choose(u: U) -> void:
 		if randf() < 0.35: last_noise.erase("fart"); noise("fart", u)
 	elif u.kind == "folk": sim.say(u, "select" if u.job == "" and u.grown() else (u.job if u.job != "" else "kid"))
 	elif u.kind == "cow": audio.play("moo", 0.6, 0.12)
+	elif u.kind == "undertaker": audio.play("huh", 0.5, 0.05)
+	elif u.kind in D.PETS: audio.play({"dog": "bark0", "cat": "meow0", "horse": "snort"}[u.kind], 0.6, 0.08)
 func _hold(p: Vector2) -> void:
 	var h := under(p)
 	if h.has("u") and h.u.kind == "folk":

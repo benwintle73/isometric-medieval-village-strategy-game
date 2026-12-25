@@ -190,7 +190,7 @@ func _head(v: Control, s: String, sub := "") -> void:
 	h.add_child(_x())
 
 func open_build() -> void:
-	var allowed: Array = D.BUILD.filter(func(k): return k in sim.m().build or sim.free)
+	var allowed: Array = D.BUILD.filter(func(k): return k in sim.m().build or k in D.ALWAYS or sim.free)
 	var v := _open(minf(W - 16, (allowed.size() + 1) * 118 + 32), "build"); _head(v, "Build")
 	var sc := Swipe.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.custom_minimum_size.y = 124; v.add_child(sc)
 	var row := box(false, 6); sc.add_child(row)
@@ -237,8 +237,14 @@ func open_money() -> void:
 	live["sums"] = text("", 15, SOFT); v.add_child(live.sums)
 	_place_sheet()
 func open_map() -> void:
-	var s := minf(minf(W - 40, H - 190), 380.0)
-	var v := _open(s + 24, "map"); _head(v, "Map"); var m := Mini.new(); m.hud = self; m.custom_minimum_size = Vector2(s, s); m.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(m); _place_sheet()
+	var wide := phone and not tall; var s := minf(minf(W - 44, H - (260 if not wide else 110)), 600.0)
+	var v := _open(s + 24 + (150 if wide else 0), "map"); _head(v, "Map"); var m := Mini.new(); m.hud = self; m.custom_minimum_size = Vector2(s, s)
+	var key: Container = box(true, 3) if wide else HFlowContainer.new(); if not wide: key.add_theme_constant_override("h_separation", 14); key.add_theme_constant_override("v_separation", 2)
+	for q in [["Villagers", Mini.MAN], ["Army", Mini.ARMY], ["Cows", Mini.COW], ["Pets", Mini.PET], ["Beasts", Mini.BEAST], ["Finds", Mini.FIND]]:
+		var r := box(false, 5); var d := Dot.new(); d.c = q[1]; d.custom_minimum_size = Vector2(12, 12); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(d); r.add_child(text(q[0], 14, SOFT, bold_font)); key.add_child(r)
+	if wide: var h := box(false, 12); h.add_child(m); h.add_child(key); v.add_child(h)
+	else: m.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(m); v.add_child(key)
+	_place_sheet()
 
 func _need(v: Control, k: String, icon: String, c: Color) -> void:
 	var r := box(false, 4); grow(r); r.add_child(pic(icon, 24)); live[k] = bar(c, 40, 12); grow(live[k]); r.add_child(live[k]); v.add_child(r)
@@ -263,7 +269,8 @@ func open_who(ids: Array) -> void:
 		_spells(v, us)
 		live["tip"] = fold(text(("Tap" if main.touch else "Right-click") + " a place, a cow, a beast or a building to give an order." if u.grown() else "Too small to work. Wait until 14.", 14, SOFT)); v.add_child(live.tip)
 	else:
-		c.add_child(text(D.UNIT[u.kind].name, 23, INK, head_font)); live["about"] = fold(text("", 15, SOFT)); c.add_child(live.about); h.add_child(_x())
+		c.add_child(text(u.name if u.name != "" else D.UNIT[u.kind].name, 23, INK, head_font)); live["about"] = fold(text("", 15, SOFT)); c.add_child(live.about); h.add_child(_x())
+		if u.kind in D.PETS: v.add_child(fold(text("Choose somebody, then %s %s. It cheers them up." % ["tap" if main.touch else "right-click", u.name], 14, SOFT)))
 	_place_sheet()
 
 func _spells(v: Control, us: Array) -> void:
@@ -285,6 +292,7 @@ func open_site(s: Site) -> void:
 	var r := box(false, 8); v.add_child(r)
 	if D.TRAIN.has(s.type) and s.done: live["train"] = button("Train a %s  %d" % D.TRAIN[s.type], GREEN, func(): main.ui("train", s.id), "icoin", 18, Vector2(12, 9)); grow(live.train); r.add_child(live.train)
 	if s.type == "field": live["sow"] = button("Sow the wheat", GREEN, func(): main.ui("sow", s.id)); grow(live.sow); r.add_child(live.sow)
+	if s.type in D.PRETTY and s.done: live["sort"] = button("Plant something else" if s.type == "flowers" else "Change the flowers", GREEN, func(): main.ui("sort", s.id)); grow(live.sort); r.add_child(live.sort)
 	r.add_child(button("Sell  %d" % (int(d.cost * 0.5) if s.done else Long.price(s.type, s.style)), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
 	_place_sheet()
 
@@ -310,6 +318,10 @@ func _live() -> void:
 				live.doing.text = u.doing; live.food.value = u.food; live.water.value = u.water; live.hp.value = 100.0 * u.hp / u.top()
 				if live.has("mana"): live.mana.value = u.mana
 			elif u.kind == "cow": live.about.text = "Loose. Send somebody to lead her to a pasture." if u.home < 0 else ("Still a calf." if u.calf > 0 else ("Ready to milk." if u.ready >= 1 else "Making milk. Do not rush her."))
+			elif u.kind == "undertaker": live.about.text = "Undertaker. %s" % (u.doing if not u.task.is_empty() else D.UNDER[u.look][1])
+			elif u.kind in D.PETS:
+				var o := sim.unit(u.lure)
+				live.about.text = {"dog": D.BREED[u.look % D.BREED.size()] + ("" if u.calf <= 0 else " puppy"), "cat": "Cat" if u.calf <= 0 else "Kitten", "horse": "Horse" if u.calf <= 0 else "Foal"}[u.kind] + ". " + ({"dog": "%s goes where %s goes, and bites wolves." % ["She" if u.girl else "He", o.name if o else "the food"], "cat": "%s does as %s likes." % (["She", "she"] if u.girl else ["He", "he"]), "horse": "%s eats grass and thinks about running." % ("She" if u.girl else "He")}[u.kind])
 			else: live.about.text = "%d of %d health" % [ceili(u.hp), int(u.top())]
 		"site":
 			var s: Site = main.site_open()
@@ -323,6 +335,11 @@ func _live() -> void:
 					"pasture": a = "%d of 5 cows, %d pails of milk." % [sim.herd(s).size(), s.stock]
 					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + ".") if ns.size() else "Empty. A couple will move in."
 					"field": a = _field_word(s)
+					"cemetery":
+						var lie: Array = sim.graves.filter(func(g): return g.get("s", -1) == s.id); lie.reverse()
+						a = "Nobody yet. Give it time." if lie.is_empty() else "Here %s %s%s." % ["lies" if lie.size() == 1 else "lie", ", ".join(lie.slice(0, 5).map(func(g): return "%s, %d" % [g.name, g.age] if g.has("age") else g.name)), " and %d more" % (lie.size() - 5) if lie.size() > 5 else ""]
+						if lie.size() >= D.PLOTS: a += " It is full."
+					"flowers", "garden": a = (Flora.NAMES[s.sort] + ". " + Flora.SAYS[s.sort]) if s.type == "flowers" else "%s, %s and two more." % [Flora.NAMES[s.sort], Flora.NAMES[(s.sort + 1) % 7].to_lower()]; a += " Back in spring." if sim.season() == 3 else (" Just planted." if s.raw < 0.5 else " In flower." if sim.season() < 2 else "")
 					_: a = Long.words(s.type, s.style)
 				if s.hp < D.B[s.type].hp * 0.95 and s.type != "field": a += " Damaged."
 			live.about.text = a
@@ -580,29 +597,76 @@ class Dial extends Control:
 			for i in 8: var d := Vector2.from_angle(i * TAU / 8 + s.time * 0.2); draw_line(c + d * 7, c + d * 11, Hud.BRASS, 1.8, true)
 			draw_circle(c, 5.6, Color(0.88, 0.70, 0.36), true, -1, true)
 
+class Dot extends Control:
+	var c := Color.WHITE
+	func _draw() -> void: draw_circle(size * 0.5, 5.5, Color(0, 0, 0, 0.6), true, -1, true); draw_circle(size * 0.5, 4.2, c, true, -1, true)
+
+## The map: land drawn by a shader, then every building, person and animal. It closes in on whatever has been explored.
 class Mini extends Control:
+	const MAN := Color(1, 0.97, 0.90); const ARMY := Color(0.36, 0.62, 1.0); const COW := Color(0.62, 0.36, 0.20); const PET := Color(1.0, 0.62, 0.22); const BEAST := Color(1.0, 0.18, 0.12); const FIND := Color(1.0, 0.86, 0.20)
 	var hud: Hud
+	var land := ColorRect.new()
+	var top := Control.new()
 	var tex: ImageTexture
 	var t := 0.0
+	var slow := 0.0
+	var from := Vector2.ZERO
+	var span := 56.0
+	func _ready() -> void:
+		clip_contents = true; mouse_filter = Control.MOUSE_FILTER_STOP
+		for c in [land, top]: add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new(); m.shader = preload("res://shaders/map.gdshader"); land.material = m; top.draw.connect(_paint)
 	func _process(d: float) -> void:
-		t -= d; if t <= 0: t = 0.5; _make(); queue_redraw()
+		slow -= d; t += d
+		if slow <= 0: slow = 0.6; _make()
+		top.queue_redraw()
 	func _make() -> void:
-		var s := hud.sim; var im := Image.create(D.S, D.S, false, Image.FORMAT_RGB8)
-		var g := [Color(0.36, 0.38, 0.21), Color(0.17, 0.25, 0.26), Color(0.44, 0.43, 0.40), Color(0.18, 0.24, 0.12), Color(0.55, 0.49, 0.36), Color(0.44, 0.35, 0.25)]
-		for y in D.S: for x in D.S: im.set_pixel(x, y, g[s.terrain[y * D.S + x]] if s.fog[y * D.S + x] else Color(0.075, 0.075, 0.07))
-		for b in s.sites: im.fill_rect(Rect2i(b.tile, Vector2i(b.w, b.h)), Color(0.80, 0.66, 0.38) if b.type != "field" else Color(0.60, 0.42, 0.25))
-		tex = ImageTexture.create_from_image(im)
-	func _draw() -> void:
-		var s := hud.sim; var k := size.x / D.S
-		if tex: draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
-		for u in s.units:
-			if not s.seen(Vector2i(u.pos)): continue
-			var c := Color.WHITE if u.kind == "folk" and u.job == "" else (Color(0.30, 0.55, 1.0) if u.kind == "folk" else (Color(0.55, 0.32, 0.18) if u.kind == "cow" else Color(1, 0.15, 0.1)))
-			draw_circle(u.pos * k, 3.6, Color(0, 0, 0, 0.5), true, -1, true); draw_circle(u.pos * k, 2.7, c, true, -1, true)
-		for i in s.items: if i.seen and s.seen(Vector2i(i.pos)): draw_circle(i.pos * k, 3.5, Color(1, 0.8, 0.1) if i.t != "trap" else Color(0.9, 0.1, 0.1), true, -1, true)
-		var f: Vector2 = hud.main.view.want_focus * k; draw_rect(Rect2(f - Vector2(26, 20), Vector2(52, 40)), Color.WHITE, false, 2)
+		var s := hud.sim; var n: int = D.S; var b := PackedByteArray(); b.resize(n * n * 2); var lo := Vector2(n, n); var hi := Vector2.ZERO
+		for i in n * n:
+			b[i * 2] = s.terrain[i] * 20
+			if s.fog[i]: b[i * 2 + 1] = 255; lo = lo.min(Vector2(i % n, i / n)); hi = hi.max(Vector2(i % n, i / n))
+		tex = ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RG8, b))
+		span = clampf(maxf(hi.x - lo.x, hi.y - lo.y) + 3.0, 26.0, n); from = ((lo + hi + Vector2.ONE) * 0.5 - Vector2(span, span) * 0.5).clamp(Vector2.ZERO, Vector2(n - span, n - span))
+		var m: ShaderMaterial = land.material; var v: View = hud.main.view
+		for q in [["data", tex], ["soft", tex], ["splat", v.splat_tex], ["origin", from], ["span", span], ["n", float(n)], ["snow", 1.0 if s.season() == 3 else 0.0], ["paved", v.paved]]: m.set_shader_parameter(q[0], q[1])
+	func at(p: Vector2) -> Vector2: return (p - from) / span * size.x
+	func _dot(p: Vector2, r: float, c: Color) -> void: top.draw_circle(p, r + 1.3, Color(0, 0, 0, 0.65), true, -1, true); top.draw_circle(p, r, c, true, -1, true)
+	func _paint() -> void:
+		var s := hud.sim; var k := size.x / span
+		if tex == null: return
+		var all := s.sites.duplicate(); all.sort_custom(func(a, b): return a.mid().y < b.mid().y)
+		for b in all:
+			var r := Rect2(at(Vector2(b.tile)), Vector2(b.w, b.h) * k)
+			if b.type == "field":
+				var ripe: float = clampf(b.crop.reduce(func(a, x): return a + maxf(x, 0.0), 0.0) / 16.0, 0, 1); top.draw_rect(r, Color(0.40, 0.27, 0.16).lerp(Color(0.88, 0.70, 0.28), ripe))
+				for i in 6: var y := r.position.y + r.size.y * (i + 0.5) / 6.0; top.draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(0.24, 0.16, 0.09, 0.55), maxf(1.0, k * 0.12))
+				top.draw_rect(r, Color(0.20, 0.13, 0.07), false, 1.5)
+			elif b.type == "cemetery": top.draw_rect(r, Color(0.30, 0.38, 0.22)); top.draw_rect(r, Color(0.05, 0.04, 0.03, 0.6), false, 4.0); top.draw_rect(r, Color(0.66, 0.65, 0.62), false, 2.0)
+			elif b.type in D.PRETTY:
+				top.draw_rect(r, Color(0.20, 0.34, 0.13)); var fc: Color = [Color(0.85, 0.15, 0.2), Color(0.55, 0.38, 0.85), Color(0.95, 0.7, 0.15), Color(0.95, 0.95, 0.9), Color(1, 0.75, 0.1), Color(0.95, 0.2, 0.1), Color(0.85, 0.4, 0.65)][b.sort]
+				for i in (4 if b.type == "flowers" else 9): var n := (3.0 if b.type != "flowers" else 2.0); top.draw_circle(r.position + r.size * Vector2((i % int(n) + 0.5) / n, (i / int(n) + 0.5) / n), maxf(1.4, k * 0.17), fc if s.season() < 3 else Color(0.8, 0.82, 0.85), true, -1, true)
+			elif b.type == "pasture": top.draw_rect(r, Color(0.42, 0.52, 0.22)); top.draw_rect(r, Color(0.05, 0.04, 0.03, 0.6), false, 4.0); top.draw_rect(r, Color(0.86, 0.78, 0.60), false, 2.0)
+			else:
+				var w := maxf(b.w * k * 1.35, 19.0 if b.type != "well" else 13.0); var c: Vector2 = at(b.mid()); top.draw_circle(c + Vector2(0, w * 0.12), w * 0.40, Color(0.05, 0.04, 0.03, 0.40), true, -1, true)
+				top.draw_texture_rect(Icons.tex(Long.model(b.type, b.style)), Rect2(c - Vector2(w, w) * 0.5, Vector2(w, w)), false, Color(1.25, 1.25, 1.2) if b.done else Color(1, 1, 1, 0.45))
+		for q in s.graves: var g := at(q.pos); top.draw_line(g + Vector2(0, -4), g + Vector2(0, 3), Color(0.92, 0.92, 0.88), 1.6); top.draw_line(g + Vector2(-2.5, -1.8), g + Vector2(2.5, -1.8), Color(0.92, 0.92, 0.88), 1.6)
+		for q in s.marks: var g := at(Vector2(q) + Vector2(0.5, 0.5)); top.draw_texture_rect(Icons.tex("iaxe" if s.res_at(q) == "wood" else "ipick"), Rect2(g - Vector2(6, 6), Vector2(12, 12)), false)
+		for i in s.items:
+			if not i.seen or not s.seen(Vector2i(i.pos)): continue
+			var g := at(i.pos); var r := 5.0; top.draw_colored_polygon(PackedVector2Array([g + Vector2(0, -r - 1.5), g + Vector2(r + 1.5, 0), g + Vector2(0, r + 1.5), g + Vector2(-r - 1.5, 0)]), Color(0, 0, 0, 0.7)); top.draw_colored_polygon(PackedVector2Array([g + Vector2(0, -r), g + Vector2(r, 0), g + Vector2(0, r), g + Vector2(-r, 0)]), FIND if i.t != "trap" else BEAST)
+		for pass_ in 2:      # beasts on top of everybody
+			for u in s.units:
+				if u.inside >= 0 or not s.seen(Vector2i(u.pos)) or (u.kind in D.BEASTS) != (pass_ == 1): continue
+				var g := at(u.pos)
+				if u.kind in D.BEASTS: var big: bool = not u.kind in D.SMALL; top.draw_circle(g, (7.0 if not big else 11.0) + 4.0 * fposmod(t, 1.0), Color(1, 0.2, 0.1, 0.55 * (1.0 - fposmod(t, 1.0))), false, 2.0, true); _dot(g, 3.6 if not big else 6.0, BEAST)
+				elif u.kind == "folk": _dot(g, 3.2 if u.job != "" else (2.7 if u.grown() else 2.0), ARMY if u.job != "" else MAN)
+				else: _dot(g, {"cow": 2.7, "horse": 3.0, "dog": 2.5, "cat": 2.0, "undertaker": 3.0}[u.kind], Color(0.12, 0.11, 0.13) if u.kind == "undertaker" else COW if u.kind == "cow" else PET)
+		for id in hud.main.picked: var u := s.unit(id); if u: top.draw_circle(at(u.pos), 7.5, Color(1, 0.95, 0.6), false, 2.0, true)
+		var v: View = hud.main.view; var o := PackedVector2Array(); var sc := v.get_viewport().get_visible_rect().size
+		for c in [Vector2.ZERO, Vector2(sc.x, 0), sc, Vector2(0, sc.y), Vector2.ZERO]: o.append(at(v.ground_at(c)))
+		top.draw_polyline(o, Color(0, 0, 0, 0.5), 4.0, true); top.draw_polyline(o, Color(1, 0.96, 0.85), 1.8, true); top.draw_rect(Rect2(Vector2.ZERO, size), Color(0.55, 0.42, 0.24), false, 3.0)
 	func _gui_input(e: InputEvent) -> void:
-		if (e is InputEventMouseButton and e.pressed) or (e is InputEventMouseMotion and e.button_mask): hud.main.go(e.position / size.x * D.S); accept_event(); queue_redraw()
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventMouseMotion and e.button_mask): hud.main.go((e.position / size.x * span + from).clamp(Vector2.ONE, Vector2(D.S - 1, D.S - 1))); accept_event()
 
 class Swipe extends ScrollContainer:
 	## a row you can drag with a finger or a mouse without pressing what is under it
@@ -717,11 +781,13 @@ class Over extends Control:
 		for u in s.units:
 			if not v.puppets.has(u.id) or not v.puppets[u.id].visible or not s.seen(Vector2i(u.pos)): continue
 			var sel: bool = u.id in hud.main.picked
-			var tall: float = {"giant": 3.4, "nest": 2.0, "crypt": 2.4, "cow": 1.2, "wolf": 1.0, "wasp": 1.6}.get(u.kind, 1.12 if u.age >= D.ADULT or u.kind != "folk" else 0.85)
+			var tall: float = {"giant": 3.4, "nest": 2.0, "crypt": 2.4, "cow": 1.2, "wolf": 1.0, "wasp": 1.6, "horse": 1.35, "dog": 0.62, "cat": 0.34}.get(u.kind, 1.12 if u.age >= D.ADULT or u.kind != "folk" else 0.85)
 			var p := v.on_screen(v.puppets[u.id].position + Vector3(0, tall, 0))
 			if p.x < -40 or p.y < -40 or p.x > size.x + 40 or p.y > size.y + 40: continue
 			if (sel or u.hp < u.top() * 0.95) and u.hp > 0:
 				var w := 30.0 if u.kind != "giant" else 70.0; draw_rect(Rect2(p + Vector2(-w * 0.5 - 1.5, -7.5), Vector2(w + 3, 7)), Color(0.05, 0.04, 0.03, 0.85)); draw_rect(Rect2(p + Vector2(-w * 0.5, -6), Vector2(w * clampf(u.hp / u.top(), 0, 1), 4)), Color(0.48, 0.60, 0.24) if u.kind == "folk" or u.kind == "cow" else Color(0.72, 0.18, 0.12))
+			if u.name != "" and u.kind != "folk" and (sel or (u.kind in D.PETS and v.zoom < 27.0)):
+				var nw := hud.bold_font.get_string_size(u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x; var np := p + Vector2(-nw * 0.5, -10 if u.hp >= u.top() * 0.95 and not sel else -14); draw_string_outline(hud.bold_font, np, u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0.05, 0.04, 0.03, 0.8)); draw_string(hud.bold_font, np, u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.93, 0.76))
 			if u.kind == "folk" and not says.has(u.id) and (u.food < 12 or u.water < 12): draw_texture_rect(Icons.tex("iegg" if u.food < u.water else "idrop"), Rect2(p + Vector2(-13, -36 + sin(u.age * 60.0) * 2.0), Vector2(26, 26)), false)
 			if says.has(u.id):
 				var tx: String = says[u.id][0]; var a: float = clampf(says[u.id][1] * 3.0, 0, 1); var ts := hud.bold_font.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)

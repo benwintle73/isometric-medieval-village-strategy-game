@@ -29,10 +29,10 @@ const DEAR := [1.0, 1.7, 2.8, 4.5]     # what building costs, age by age
 const LOAVES := [2, 2, 3, 4]
 const RANKS := [[0, "Puddle"], [14, "Hamlet"], [24, "Village"], [40, "Big Village"], [60, "Town"], [85, "Market Town"], [115, "City"], [150, "Great City"]]
 
-static func title(type: String, style: int) -> String: return NAMES[type][style] if style > 0 else D.B[type].name
+static func title(type: String, style: int) -> String: return NAMES[type][style] if style > 0 and NAMES.has(type) else D.B[type].name
 static func words(type: String, style: int) -> String: return SAYS[type][style] if style > 0 and SAYS.has(type) else D.B[type].say
-static func price(type: String, style: int) -> int: return int(D.B[type].cost * DEAR[style] / 5) * 5
-static func model(type: String, style: int) -> String: return "a%d%s" % [style, type] if style > 0 and type != "field" else type
+static func price(type: String, style: int) -> int: return int(D.B[type].cost * (DEAR[style] if not type in D.ALWAYS else 1.0) / 5) * 5
+static func model(type: String, style: int) -> String: return "a%d%s" % [style, type] if style > 0 and type != "field" and not type in D.ALWAYS else type
 static func rank(n: int) -> String:
 	var r := ""
 	for q in RANKS: if n >= q[0]: r = q[1]
@@ -88,8 +88,8 @@ static func ask(s: Sim) -> Dictionary:
 	var pop := s.folk().size(); var r := s.rng; var pool: Array = []; var now: Array = s.jobs.map(func(j): return j.k); var army := s.folk().filter(func(u): return u.job == "soldier").size()
 	var j := {"id": s.next, "x": "", "base": 0, "by": 0, "age": s.era}; s.next += 1
 	# the first few teach the ropes
-	for q in [["pasture", 1], ["hut", 3], ["field", 1], ["tower", 1], ["bakery", 1], ["church", 1], ["wizard", 1]]:
-		if s.of(q[0], false).size() < q[1] and s.jobs_done >= [0, 0, 2, 3, 3, 6, 9][["pasture", "hut", "field", "tower", "bakery", "church", "wizard"].find(q[0])] and not s.jobs.any(func(o): return o.x == q[0]):
+	for q in [["pasture", 1], ["hut", 3], ["field", 1], ["tower", 1], ["garden", 1], ["bakery", 1], ["church", 1], ["cemetery", 1], ["wizard", 1]]:
+		if s.of(q[0], false).size() < q[1] and s.jobs_done >= [0, 0, 2, 3, 3, 4, 6, 7, 9][["pasture", "hut", "field", "tower", "bakery", "garden", "church", "cemetery", "wizard"].find(q[0])] and not s.jobs.any(func(o): return o.x == q[0]):
 			j.k = "build"; j.x = q[0]; j.n = q[1] - s.of(q[0]).size(); j.base = s.of(q[0]).size(); return _word(s, j, 60)
 	if pop < CROWD * 0.88: pool += ["people", "people", "born", "weds"]
 	if s.of("pasture").size() and s.tame() < 45: pool.append("cows")
@@ -172,7 +172,7 @@ static func tick(s: Sim) -> void:
 	s.fix_t -= 0.5
 	if s.fix_t <= 0:
 		s.fix_t = 2.5
-		var old := s.sites.filter(func(b): return b.done and b.style < s.era and b.type != "field")
+		var old := s.sites.filter(func(b): return b.done and b.style < s.era and b.type != "field" and not b.type in D.ALWAYS)
 		if old.size():
 			old.sort_custom(func(a, b): return a.mid().distance_squared_to(s.start) < b.mid().distance_squared_to(s.start))
 			var b: Site = old[0]; b.style += 1; b.hp = D.B[b.type].hp; s.ev("rebuilt", {"id": b.id, "at": b.mid()})

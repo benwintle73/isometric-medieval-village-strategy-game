@@ -4,7 +4,7 @@ import sys,re,os,json,struct,subprocess,hashlib
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')
 src=open(R+'/defs.gd').read(); src=src[src.index('const TALK'):]; src=src[:src.index('\n}')]
 TALK={k:json.loads('['+v+']') for k,v in re.findall(r'"(\w+)": \[(.*)\]',src)}
-ADULT=['love','baby','milk','fight','soldier','wizard','priest','select','pester','idle','idle_m','idle_f','chop','mine','pardon','nookie']   # never said by a child
+ADULT=['love','baby','milk','fight','soldier','wizard','priest','select','pester','idle','idle_m','idle_f','chop','mine','pardon','nookie']+[f'n{i}_{s}' for i in range(5) for s in 'mf']   # never said by a child
 CAST=['man0','man1','man2','girl0','girl1','girl2','kid0','kid1']
 def jobs():
     for v in CAST:

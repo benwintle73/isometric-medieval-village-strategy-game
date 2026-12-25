@@ -160,6 +160,7 @@ func new_game(n: int, sd := -1, is_free := false, forever := false) -> void:
 		if p.distance_to(start) > 12: _item("chest", p)
 	raid_t = (d.raid[1] * 1.15 if not long else 280.0) if d.has("raid") else 1e9
 	_explore()
+	_pets()
 	most = folk().size()
 
 ## There is always something to chop and something to dig close to home.
@@ -274,6 +275,7 @@ func _spawn(kind: String, p: Vector2) -> U:
 	u.pos = p
 	u.hp = u.top()
 	u.think = rng.randf() * 0.5
+	if kind == "cow": u.name = _cow_name()
 	units.append(u)
 	_byid[u.id] = u
 	return u
@@ -303,6 +305,7 @@ func _put(type: String, t: Vector2i, done := false) -> Site:
 		for i in 16: s.crop.append(-1.0)
 		s.sow = season() < 2
 	if type == "coop" and done: s.stock = 7
+	if type in D.PRETTY: s.sort = s.id % 7
 	sites.append(s)
 	_sid[s.id] = s
 	_block(s, true)
@@ -466,6 +469,7 @@ func meaning(u: U, p: Vector2, target: int, sid: int, item: int) -> Dictionary:
 		if v.kind in D.BEASTS: return {"k": "fight", "u": v.id, "say": "Attack"} if u.grown() else {}
 		if v.kind == "cow" and v.home < 0: return {"k": "herd", "u": v.id, "say": "Fetch the cow"} if pasture_room() else {"err": "Build a pasture with room in it first"}
 		if v.kind == "cow": return {"k": "milk", "u": v.id, "b": v.home, "say": "Milk her"}
+		if v.kind in D.PETS: return {"k": "stroke", "u": v.id, "say": "Stroke %s" % v.name}
 		if v.kind == "folk" and suited(u, v): return {"k": "court", "u": v.id, "say": "Get together"}
 	for i in items: if i.id == item and i.seen and i.t != "trap": return {"k": "pick", "i": i.id, "say": "Pick it up"}
 	var s := site(sid)
@@ -568,8 +572,10 @@ func step(dt: float) -> void:
 		match u.kind:
 			"folk": _do_folk(u, dt)
 			"cow": _do_cow(u, dt)
+			"horse", "dog", "cat": _do_pet(u, dt)
+			"undertaker": _do_undertaker(u, dt)
 			_: _do_beast(u, dt)
-	_grow(dt)
+	_grow(dt); _undertake()
 	_raids(dt)
 	_slow -= dt
 	if _slow <= 0:
@@ -582,7 +588,61 @@ func step(dt: float) -> void:
 			for u in units: _byid[u.id] = u
 		_goals()
 
+# ------------------------------------------------------------------ the dead
+
+## Still lying where they fell. After a while they get a stone there, unless a cemetery has room
+func lying(g: Dictionary) -> bool: return g.get("s", -1) < 0 and time - g.get("t", -99.0) < 60.0
+func plots(s: Site) -> int: return D.PLOTS - graves.filter(func(g): return g.get("s", -1) == s.id).size()
+func _undertake() -> void:
+	for g in graves:
+		if g.get("by", -1) >= 0:
+			var u := unit(g.by)
+			if u == null or not u.alive or u.task.get("g", 0) != g.id: g.by = -1; g.pos = Vector2(_free_near(g.pos))      # put down for now
+			else: g.pos = u.pos
+		if g.get("s", -1) >= 0 and site(g.s) == null: g.s = -1; g.t = -99.0
+	# one of them to each cemetery
+	for s in sites:
+		if s.type != "cemetery" or not s.done or units.any(func(u): return u.kind == "undertaker" and u.alive and u.home == s.id): continue
+		var u := U.new(); var n := units.filter(func(v): return v.kind == "undertaker" and v.alive).size(); u.id = next; next += 1; u.kind = "undertaker"; u.look = n % D.UNDER.size(); u.name = D.UNDER[u.look][0]; u.age = 50.0; u.home = s.id; u.hp = u.top()
+		u.pos = Vector2(s.door()) + Vector2(0.5, 0.5) if open(s.door()) else Vector2(_free_near(s.mid())); units.append(u); _byid[u.id] = u; note("%s the undertaker has arrived. %s" % [u.name, D.UNDER[u.look][1]], "good", u.pos)
+	for u in units: if u.kind == "undertaker" and site(u.home) == null: u.alive = false
+## He fetches the dead on his cart, buries them, and otherwise waits. He is good at waiting
+func _do_undertaker(u: U, dt: float) -> void:
+	var s := site(u.home)
+	if s == null: return
+	var t := u.task; var found := graves.filter(func(q): return q.id == t.get("g", 0))
+	if t.is_empty() or found.is_empty():
+		u.task = {}; u.think -= dt; u.doing = "Waiting. He is good at waiting."
+		if u.think <= 0:
+			u.think = 1.0
+			if plots(s) > 0:
+				var best := 1e9
+				for g in graves:
+					if g.get("s", -1) >= 0 or g.get("by", -1) >= 0 or time < g.get("no", -1.0) or units.any(func(v): return v != u and v.kind == "undertaker" and v.task.get("g", 0) == g.id): continue
+					if u.pos.distance_to(g.pos) < best: best = u.pos.distance_to(g.pos); u.task = {"g": g.id, "n": 0.0, "got": false}; u.wait = 0
+		if u.task.is_empty() and _beside(u, s, dt): u.anim = "idle"; u.face = Vector2(0, 1)
+		return
+	var g: Dictionary = found[0]; t.n += dt
+	if t.n > 120: g["no"] = time + 90; u.task = {}; return      # no way through. Try again later
+	if not t.got:
+		u.doing = "Coming for %s" % g.name; var to := _stand(u.pos, Vector2i(g.pos))
+		if u.pos.distance_to(g.pos) < 1.3 or (to.x >= 0 and _walk(u, to, dt)):
+			u.anim = "pick"; u.wait += dt; u.path = []; u.goal = Vector2i(-1, -1)
+			if u.wait > 2.0: t.got = true; g.by = u.id; u.wait = 0
+	else:
+		u.doing = "Taking %s to the cemetery" % g.name
+		if _beside(u, s, dt):
+			u.doing = "Burying %s" % g.name; u.face = Vector2(0, -1); u.anim = "mine"; u.wait += dt
+			if u.wait > 3.5: g.pos = _plot(s); g.s = s.id; g.by = -1; u.wait = 0; u.task = {}; note("%s has been laid to rest." % g.name, "", s.mid()); ev("buried", {"at": g.pos})
+func _plot(s: Site) -> Vector2:
+	var full := graves.filter(func(g): return g.get("s", -1) == s.id).map(func(g): return g.pos)
+	for row in 3: for col in 5:
+		var p := Vector2(s.tile) + Vector2(0.52 + 0.74 * col, 0.50 + 0.76 * row)
+		if (row == 0 and col == 2) or (row == 2 and col == 3): continue      # the cross, and the way in
+		if not full.any(func(q): return q.distance_to(p) < 0.2): return p
+	return s.mid()
 func _new_season() -> void:
+	_young()
 	var s := season()
 	ev("season", {"s": s})
 	var n := grown().size() * int(D.TAX[tax])
@@ -606,6 +666,7 @@ func _nightfall() -> void:
 		if of("church").is_empty():
 			var up := 0
 			for g in graves.duplicate():
+				if g.get("s", -1) >= 0 or g.get("by", -1) >= 0: continue      # walled in, or on somebody's arms
 				if up < 3 and rng.randf() < 0.4:
 					up += 1; graves.erase(g)
 					_spawn("zombie", g.pos)
@@ -761,6 +822,7 @@ func _grow(dt: float) -> void:
 		if not b.done: continue
 		match b.type:
 			"coop": if b.raw + b.stock < 14 + 8 * b.style: b.raw += dt * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * b.style)
+			"flowers", "garden": if b.raw < 1.0 and s < 3: b.raw = minf(1.0, b.raw + dt / 150.0)
 			"field":
 				for i in 16:
 					if b.crop[i] >= 0 and b.crop[i] < 1.0: b.crop[i] = minf(1.0, b.crop[i] + dt / 170.0)
@@ -831,7 +893,7 @@ func _do_folk(u: U, dt: float) -> void:
 	elif u.hp < u.top(): u.hp = minf(u.top(), u.hp + dt * (2.0 if asleep else 0.5))
 	if u.age > 74 and rng.randf() < dt * 0.012: _die(u, "died of old age"); return
 	if u.job in ["wizard", "priest"]: u.mana = minf(100, u.mana + dt * 1.6)
-	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0)
+	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home)
 	u.mood = lerpf(u.mood, clampf(want, 0, 100), dt * 0.03)
 	if u.mood < 9 and not u.order and u.job == "" and u.grown() and rng.randf() < dt * 0.02:
 		note("%s has left to find somewhere cheaper." % u.name, "bad", u.pos)
@@ -905,11 +967,26 @@ func _choose(u: U) -> void:
 			if d < bs: bs = d; best = c
 		if not best.is_empty(): _task(u, best.t); return
 	if u.task.is_empty() or u.wait <= 0:
+		if season() < 3 and u.job == "" and sites.any(func(s): return s.type in D.PRETTY):      # somewhere worth a walk
+			var g := sites.filter(func(s): return s.type in D.PRETTY and s.done and s.raw > 0.4 and s.mid().distance_to(u.pos) < 14)
+			if g.size() and rng.randf() < 0.35: _task(u, {"k": "smell", "b": g[rng.randi() % g.size()].id}); return
 		var c: Vector2 = site(u.home).mid() if u.home >= 0 else start
 		_task(u, {"k": "idle", "at": _free_near(c + Vector2(rng.randf_range(-4.5, 4.5), rng.randf_range(-3, 5)))})
 		u.wait = rng.randf_range(2, 6)
 		say(u, "kid" if not u.grown() else ("dear" if price >= 2 and rng.randf() < 0.5 else ("cold" if season() == 3 and rng.randf() < 0.4 else "idle")), 0.13)
 
+## What the gardens near a hut are worth to whoever lives there. Worked out every few seconds, not for each of them each time
+var _nice := {}
+var _nice_t := -99.0
+func nice(home: int) -> float:
+	if absf(time - _nice_t) > 5.0:
+		_nice_t = time; _nice.clear(); var g := sites.filter(func(s): return s.type in D.PRETTY and s.done)
+		if g.size():
+			for h in of("hut"):
+				var x := 0.0
+				for s in g: if s.mid().distance_to(h.mid()) < 9.0: x += (9.0 if s.type == "garden" else 3.0) * Flora.level(s.raw, season()) / 4.0
+				_nice[h.id] = minf(18.0, x)
+	return _nice.get(home, 0.0)
 func _best_site(u: U, f: Callable) -> Site:
 	var best: Site = null
 	var bd := 1e9
@@ -928,6 +1005,7 @@ func _jobs(u: U) -> Array:
 			if not kid and _claims("build", "b", s.id, u) < 3: add.call(-6.0 if not s.done else 6.0, s, {"k": "build", "b": s.id})
 			if not s.done: continue
 		match s.type:
+			"flowers", "garden": if s.raw < 0.95 and season() < 3 and _claims("tend", "b", s.id, u) < 1: add.call(3.0, s, {"k": "tend", "b": s.id})
 			"coop": if s.raw >= 2 and s.stock < 12 + 8 * s.style and _claims("eggs", "b", s.id, u) < 1: add.call(-8.0 if meals() < 8 else 0.0, s, {"k": "eggs", "b": s.id})
 			"field":
 				if kid: continue
@@ -1119,6 +1197,29 @@ func _work(u: U, dt: float) -> void:
 				if u.wait > 1.5:
 					if not _pair(u, v): note("%s and %s need a hut of their own." % [u.name, v.name], "bad", u.pos)
 					_task(v, {}); _task(u, {})
+		"tend":
+			u.doing = "Gardening"
+			t["n"] = t.get("n", 0.0) + dt
+			if s == null or s.raw >= 1.0 or t.n > 40: _task(u, {}); return
+			if _beside(u, s, dt):
+				u.face = (s.mid() - u.pos).normalized(); u.anim = "sow"; s.raw = minf(1.0, s.raw + dt * 0.03); u.wait += dt
+				if u.wait > 9: _task(u, {})
+		"smell":
+			u.doing = "Smelling the flowers"
+			t["n"] = t.get("n", 0.0) + dt
+			if s == null or t.n > 30: _task(u, {}); return
+			if _beside(u, s, dt):
+				u.face = (s.mid() - u.pos).normalized(); u.anim = "idle"; u.wait += dt
+				if u.wait > 6: u.mood = minf(100, u.mood + 8); ev("smelt", {"at": u.pos}); _task(u, {})
+		"stroke":
+			var v := unit(t.u)
+			if v == null: _task(u, {}); return
+			u.doing = "Stroking %s" % v.name; var near: bool = u.pos.distance_to(v.pos) < (1.15 if v.kind == "horse" else 0.95)
+			if near or _walk(u, Vector2i(v.pos), dt, 1.15):
+				if near: v.wait = 0.6; v.path = []; v.goal = Vector2i(-1, -1); v.hold = Vector2(-1, -1); v.anim = "idle" if v.kind == "horse" else "sit"
+				u.face = (v.pos - u.pos).normalized() if v.pos != u.pos else u.face; u.anim = "wave" if v.kind == "horse" else "pet"; u.wait += dt
+				if u.wait > 2.6:
+					u.mood = minf(100, u.mood + 15); ev("hearts", {"at": v.pos}); ev("petted", {"at": v.pos, "k": v.kind}); _task(u, {})
 		"pick":
 			u.doing = "Fetching something shiny"
 			var i := items.filter(func(x): return x.id == t.i)
@@ -1190,7 +1291,7 @@ func _attack(u: U, b: U, dt: float, reach := 1.0) -> void:
 		else: _walk(u, Vector2i(b.pos), dt, 1.1)
 
 func _hurt(u: U, n: float, by: U, how := "") -> void:
-	if not u.alive: return
+	if not u.alive or u.kind in D.PETS or u.kind == "undertaker": return
 	u.hp -= n
 	if by or n > 5:
 		u.hit = 0.25; ev("hurt", {"id": u.id, "at": u.pos, "n": n})
@@ -1206,10 +1307,11 @@ func _die(u: U, how: String) -> void:
 		if u.task.has("paid"): gold += u.task.paid
 		if u.carry: u.carry = 0
 		for c in units: if c.lure == u.id: c.lure = -1
-		graves.append({"pos": Vector2(Vector2i(u.pos)) + Vector2(0.5, 0.5), "name": u.name})
-		if graves.size() > 24: graves.pop_front()
+		graves.append({"pos": Vector2(Vector2i(u.pos)) + Vector2(0.5, 0.5), "name": u.name, "age": int(u.age), "id": died, "t": time, "s": -1, "by": -1})
+		var loose := graves.filter(func(g): return g.get("s", -1) < 0 and g.get("by", -1) < 0)
+		if loose.size() > 24: graves.erase(loose[0])
 		note("%s %s, aged %d." % [u.name, how, int(u.age)], "bad", u.pos)
-	elif u.kind == "cow": note("A cow has been eaten.", "bad", u.pos)
+	elif u.kind == "cow": note("%s the cow has been eaten." % u.name, "bad", u.pos)
 	else:
 		kills[u.kind] = kills.get(u.kind, 0) + 1
 		if u.kind in ["nest", "crypt", "giant"]: note({"nest": "The wasp nest is finished.", "crypt": "The crypt is rubble.", "giant": "The giant is down! Mind the turnips."}[u.kind], "good", u.pos)
@@ -1246,6 +1348,73 @@ func _do_cow(c: U, dt: float) -> void:
 	elif c.hold.x < 0: c.hold = Vector2(Vector2i(_free_near(c.pos + Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3)))))
 	if c.hold.x < 0 or _walk(c, Vector2i(c.hold), dt, 0.45):
 		c.wait = rng.randf_range(3, 9); c.hold = Vector2(-1, -1); c.goal = Vector2i(-1, -1)
+
+# ------------------------------------------------------------------ horses, boxers and cats
+
+var dice := RandomNumberGenerator.new()      # their own, so that a wandering cat does not change the weather
+var woof := -99.0
+var mouse := 60.0
+func pets(kind: String) -> Array: return units.filter(func(u): return u.kind == kind and u.alive)
+func _cow_name() -> String:
+	var used := cows().map(func(c): return c.name); var all: Array = D.CALLED.cow
+	for i in all.size(): var n: String = all[(next * 7 + i) % all.size()]; if not n in used: return n
+	return all[next % all.size()]
+func _pets() -> void:
+	dice.seed = land + int(time)
+	for k in D.PETS: while pets(k).size() < (4 if k == "dog" else 2): _pet(k, start)
+func _pet(kind: String, p: Vector2) -> U:
+	var used := pets(kind).map(func(c): return c.name); var all: Array = D.CALLED[kind]; var i := 0
+	if kind != "dog": i = dice.randi() % all.size()      # dogs come in order: Summer first, then one of most sorts
+	while all[i % all.size()][0] in used and used.size() < all.size(): i += 1
+	var u := U.new(); u.id = next; next += 1; u.kind = kind; u.name = all[i % all.size()][0]; u.girl = all[i % all.size()][1]; u.hp = u.top(); u.look = i % all.size() if kind != "dog" else all[i % all.size()][2]
+	u.pos = _spot(p, 5.0); u.pos = p + Vector2(0, 2) if u.pos.x < 0 else u.pos + Vector2(0.5, 0.5); units.append(u); _byid[u.id] = u; return u
+## Somewhere open near there, off the fields and out of the pastures
+func _spot(c: Vector2, r: float) -> Vector2:
+	for i in 14:
+		var t := Vector2i(c + Vector2.from_angle(dice.randf() * TAU) * r * sqrt(dice.randf()))
+		if open(t) and at(t) == null: return Vector2(t)
+	return Vector2(-1, -1)
+func _young() -> void:
+	for k in D.PETS:
+		var all := pets(k); var mums := all.filter(func(u): return u.girl and u.calf <= 0)
+		if mums.is_empty() or mums.size() == all.size() or all.size() >= (5 if k == "dog" else 3) + (0 if not long else mini(folk().size() / 14, 5)) or dice.randf() > 0.3: continue
+		var b := _pet(k, mums[0].pos); b.calf = 90.0; b.look = mums[0].look; b.pos = mums[0].pos
+		note({"dog": "%s has had a puppy. It is called %s and it has already eaten a shoe.", "cat": "%s has had a kitten. It is called %s. It owns the place.", "horse": "%s has had a foal. It is called %s and it is mostly legs."}[k] % [mums[0].name, b.name], "good", b.pos); ev("hearts", {"at": b.pos})
+func _tag_along(p: U, to: Vector2, dt: float, k: float) -> void:      # only looks for a new path once the old one is well out
+	if p.goal.x < 0 or p.path.is_empty() or Vector2(p.goal).distance_to(to) > 2.0: _walk(p, Vector2i(to), dt, k)
+	else: _walk(p, p.goal, dt, k)
+func _do_pet(p: U, dt: float) -> void:
+	p.calf = maxf(0, p.calf - dt); p.think -= dt
+	if p.kind == "dog":
+		if p.think <= 0:
+			p.think = 0.5; var b := _near_beast(p.pos, 9.0) if p.calf <= 0 else null; p.foe = b.id if b and b.kind in D.SMALL and b.pos.distance_to(start) < 24 else -1
+			if b and time - woof > 45: woof = time; ev("bark", {"at": p.pos, "id": p.id}); note("%s is barking. Something is out there." % p.name, "bad", b.pos)
+			if unit(p.lure) == null:      # everybody needs somebody
+				var g := folk(); if g.size(): p.lure = g[dice.randi() % g.size()].id
+		var foe := unit(p.foe)
+		if foe and foe.alive:
+			p.wait = 0; p.hold = Vector2(-1, -1)
+			if p.pos.distance_to(foe.pos) > 1.1: _tag_along(p, foe.pos, dt, 1.35)
+			else:
+				p.anim = "idle"; p.face = (foe.pos - p.pos).normalized() if foe.pos != p.pos else p.face
+				if p.cool <= 0: p.cool = 1.0; ev("strike", {"id": p.id, "to": foe.id, "zap": false}); ev("bark", {"at": p.pos, "id": p.id}); _hurt(foe, D.UNIT.dog.dmg, null)
+			return
+		var o := unit(p.lure)
+		if o and p.wait <= 0 and o.inside < 0 and not night() and p.pos.distance_to(o.pos) > 3.4 and o.pos.distance_to(start) < 26: p.hold = Vector2(-1, -1); _tag_along(p, o.pos, dt, 1.0 if p.pos.distance_to(o.pos) < 8 else 1.4); return
+		if o and night() and p.wait <= 0 and p.hold.x < 0:
+			var h := site(o.home); if h and p.pos.distance_to(h.mid()) > 3.0: p.hold = Vector2(h.door())
+	if p.wait > 0: p.wait -= dt; return
+	if p.hold.x < 0:
+		var c := p.pos; var r := 3.5
+		if p.kind == "cat" and sites.size() and dice.randf() < 0.6: c = sites[dice.randi() % sites.size()].mid(); r = 3.0
+		if p.kind == "horse": r = 7.0
+		if c.distance_to(start) > (18.0 if not long else 26.0): c = c.lerp(start, 0.5)
+		p.hold = _spot(c, r); p.goal = Vector2i(-1, -1); p.busy = 2.0 if p.kind == "horse" and dice.randf() < 0.2 and not night() else 1.0      # off for a gallop
+	if p.hold.x < 0 or _walk(p, Vector2i(p.hold), dt, p.busy, 0.4):
+		p.hold = Vector2(-1, -1); p.goal = Vector2i(-1, -1); var q := dice.randf()
+		p.wait = dice.randf_range(5, 13) * (2.5 if night() and p.kind != "cat" else 1.0)
+		p.anim = ("graze" if q < 0.7 else "idle") if p.kind == "horse" else ("lie" if q < (0.35 if not night() or p.kind == "cat" else 0.95) else ("sit" if q < 0.8 else "idle"))
+		if p.kind == "cat" and time > mouse and seen(Vector2i(p.pos)): mouse = time + 260.0; note(["%s has brought you a mouse. It is not quite dead.", "%s has knocked something off a shelf, on purpose.", "%s is asleep in somebody's dinner."][dice.randi() % 3] % p.name, "", p.pos)
 
 func _do_beast(b: U, dt: float) -> void:
 	b.think -= dt
@@ -1354,4 +1523,7 @@ func restore(d: Dictionary) -> bool:
 	for u in units: _byid[u.id] = u; u.goal = Vector2i(-1, -1)
 	for s in sites: _sid[s.id] = s
 	_grid()
+	for u in units: if u.kind == "cow" and u.name == "": u.name = _cow_name()
+	for i in graves.size(): if not graves[i].has("id"): graves[i]["id"] = -1 - i; graves[i]["by"] = -1; graves[i]["s"] = -1
+	_pets()      # a village saved before there were any gets some
 	return true

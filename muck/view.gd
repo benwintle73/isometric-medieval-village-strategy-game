@@ -14,7 +14,7 @@ var shift := Vector2.ZERO        # screen offset, so panels do not hide what mat
 var puppets := {}
 var builds := {}                 # site id -> {node, state}
 var things := {}                 # item id -> node
-var graves_n := 0
+var graves_n := {}               # who: [what is drawn, how it looks now]
 var graves := Node3D.new()
 var world := Node3D.new()
 var ground_mat := ShaderMaterial.new()
@@ -81,7 +81,7 @@ func show_sim(s: Sim) -> void:
 	sim = s
 	for c in world.get_children(): c.queue_free()
 	for c in graves.get_children(): c.queue_free()
-	graves_n = 0
+	graves_n = {}
 	for d in [puppets, builds, things]:
 		for k in d: (d[k] if d[k] is Node else d[k].node).queue_free()
 		d.clear()
@@ -218,10 +218,14 @@ func _sync_sites() -> void:
 				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl))
 			elif s.type == "coop":
 				if not hens.any(func(h): return h.s == s.id): for i in 3: _hen(s, i)
+			if s.type in D.PRETTY and s.done: var fl := MeshInstance3D.new(); b.node.add_child(fl); b["flora"] = fl; b["lv"] = -1
 			if s.type == "field": var sh := MeshInstance3D.new(); b.node.add_child(sh); sh.position = Vector3(1.6, 0.05, 1.55); b["sheaf"] = sh; b["sn"] = -1
 		if not s.done: b.mesh.scale.y = maxf(0.03, s.work / maxf(0.1, D.B[s.type].work))
 		elif b.has("pop") and b.pop > 0: pass
 		else: b.mesh.scale = Vector3.ONE
+		if b.has("flora"):
+			var lv: int = Flora.level(s.raw, sim.season()) + 10 * s.sort
+			if b.lv != lv: b.lv = lv; b.flora.mesh = Flora.mesh(s.type, s.sort, lv % 10)
 		if b.has("sheaf") and b.sn != mini(6, ceili(s.wheat / 5.0)): b.sn = mini(6, ceili(s.wheat / 5.0)); b.sheaf.mesh = Models.get_("sheaf") if b.sn else null; b.sheaf.scale = Vector3.ONE * (0.6 + 0.12 * b.sn)
 		if s.done and s.hp < D.B[s.type].hp * 0.5 and s.type != "field" and randf() < 0.3: burst(Vector3(s.mid().x, 1.2, s.mid().y), Color(0.16, 0.14, 0.13), 3, 0.7, 1.5, "dust", 0.0)
 	for id in builds.keys():
@@ -249,11 +253,16 @@ func _sync_items() -> void:
 		if not things.has(i.id):
 			var m := MeshInstance3D.new(); m.mesh = Models.get_(i.t); m.position = Vector3(i.pos.x, 0, i.pos.y); m.rotation.y = 0.5; add_child(m); things[i.id] = m; m.set_meta("t", i.t)
 	for id in things.keys(): if not live.has(id): things[id].queue_free(); things.erase(id)
-	if graves_n != sim.graves.size() or graves.get_child_count() != sim.graves.size():
-		graves_n = sim.graves.size()
-		for c in graves.get_children(): graves.remove_child(c); c.queue_free()
-		for g in sim.graves: var m := MeshInstance3D.new(); m.mesh = Models.get_("grave"); m.position = Vector3(g.pos.x, 0, g.pos.y); m.rotation.y = 0.3 * sin(g.pos.x * 7.0); graves.add_child(m)
-
+	var here := {}
+	for g in sim.graves:
+		var k: int = g.get("id", 0); 
+		if g.get("by", -1) >= 0: continue      # on the cart, which draws it
+		here[k] = true
+		var look: String = "shroud" if sim.lying(g) else ("tomb%d" % (k % 4) if g.get("s", -1) >= 0 else "grave")
+		if graves_n.has(k) and graves_n[k][1] == look and Vector2(graves_n[k][0].position.x, graves_n[k][0].position.z).distance_to(g.pos) < 0.05: continue
+		if graves_n.has(k): graves_n[k][0].queue_free()
+		var m := MeshInstance3D.new(); m.mesh = Models.get_(look); m.position = Vector3(g.pos.x, 0, g.pos.y); m.rotation.y = 0.12 * sin(g.pos.x * 7.0) if look != "shroud" else k * 1.7; graves.add_child(m); graves_n[k] = [m, look]
+	for k in graves_n.keys(): if not here.has(k): graves_n[k][0].queue_free(); graves_n.erase(k)
 func _sync_wheat() -> void:
 	var t: Array = [[], []]; var c: Array = [[], []]      # green shoots, then corn in the ear
 	for s in sim.sites:

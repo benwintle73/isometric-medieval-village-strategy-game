@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, alpha_to_coverage;
 // Foliage cards. COLOR.r = depth inside the crown, UV2.x: 0 broadleaf, 1 conifer, 2 grass and flowers
 #include "common.gdshaderinc"
 uniform sampler2D leaves : filter_linear_mipmap, repeat_disable;
@@ -19,7 +19,7 @@ void vertex() {
 	if (kind < 0.5 && bare > fract(COLOR.g * 7.3 + mine)) VERTEX = vec3(0.0);
 }
 void fragment() {
-	vec4 t = texture(leaves, UV); if (t.a < 0.45) discard;
+	vec4 t = texture(leaves, UV, -1.5); float a = clamp((t.a - 0.36) / max(fwidth(t.a) * 1.2, 0.02) + 0.5, 0.0, 1.0); if (a < 0.1) discard;      // soft edges, not steps
 	vec3 c = t.rgb;
 	float l = dot(c, vec3(0.35, 0.5, 0.15));
 	if (kind < 0.5) c = mix(c, l * leaf_col * 2.1, 0.80) * mix(vec3(1.0), vec3(1.12, 0.98, 0.82), mine * 0.6);
@@ -29,5 +29,5 @@ void fragment() {
 	c = mix(c, vec3(0.78, 0.83, 0.90) * (0.55 + 0.45 * COLOR.r), snow * smoothstep(0.25, 0.75, COLOR.r * 0.55 + vn3(wp * 6.0) * 0.6) * (kind > 1.5 ? 0.35 : 0.72));
 	float s = seen_at(wp);
 	ALBEDO = c * s; ROUGHNESS = 0.9; SPECULAR = 0.1 * s; NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	BACKLIGHT = c * 0.35 * s; EMISSION = MIST * (1.0 - s);
+	ALPHA = a; ALPHA_SCISSOR_THRESHOLD = 0.1; BACKLIGHT = c * 0.35 * s; EMISSION = MIST * (1.0 - s);
 }

@@ -2,7 +2,7 @@ extends Node
 ## Walks through every screen of the real game and photographs each. OUT folder, STEPS list
 var m: Node
 func shot(n: String) -> void:
-	for i in (14 if n == "who" else 3): await get_tree().process_frame
+	for i in (14 if n.begins_with("who") else 3): await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [OS.get_environment("OUT"), n])
 func _ready() -> void:
@@ -36,6 +36,17 @@ func _ready() -> void:
 				if OS.has_environment("Z"): m.view.want_zoom = float(OS.get_environment("Z")); m.view.zoom = m.view.want_zoom
 				for i in 40: await get_tree().process_frame
 				await shot(s)
+			"pets", "garden", "petsfar":      # everybody's animals by a garden
+				m.ui("begin", 4); m.ui("begin_now"); var q: Sim = m.sim; q._reveal(q.start, 22); m.speed = 0
+				for k in ["garden", "flowers", "flowers", "flowers", "flowers", "flowers"]:
+					for i in 400: var t := Vector2i(q.start + Vector2.from_angle(i * 2.4) * (1.5 + 0.25 * sqrt(i))); if q.can_place(k, t, true) == "": var b := q._put(k, t, true); b.raw = 1.0; break
+				var g: Vector2 = q.of("garden")[0].mid(); var n := 0
+				for u in q.units: if u.kind in D.PETS: var a := n * 2.4; n += 1; u.pos = q._free_near(g + Vector2(cos(a), sin(a) * 0.7 + 0.5) * (2.3 + 0.12 * n)); u.anim = ["sit", "lie", "walk", "idle"][n % 4] if u.kind != "horse" else "graze"; u.face = Vector2.from_angle(n * 1.3)
+				m.view.show_sim(q); m.view.want_zoom = 14 if s != "petsfar" else 28; m.view.zoom = m.view.want_zoom; m.view.focus = g; m.view.want_focus = g
+				for i in 24: await get_tree().process_frame
+				await shot(s)
+			"whodog": var dg: U = m.sim.pets("dog")[0]; m.picked = [dg.id]; m._reopen(); await shot(s)
+			"bed": m.ui("close"); m.site_id = m.sim.of("flowers")[0].id; m._reopen(); await shot(s)
 			"jobs": m.hud.jobs(); await shot(s)
 			"newage": m.hud.age(2); await shot(s); m.ui("resume")
 			"welcome": m.ui("forever_new"); await shot(s)

@@ -33,6 +33,8 @@ static func tex(k: String) -> Texture2D:
 		var m := Models.get_(k); var b := m.get_aabb(); var flat := k.begins_with("i") or k in ["heart", "crown", "king"]
 		var v := me._studio(256, maxf(b.size.y, b.size.length() * 0.80) * (1.0 if not flat else 1.02) if not flat else maxf(b.size.x, b.size.y) * 1.12, b.get_center(), 0.55 if not flat else 0.15, PI / 4 if not flat else 0.25)
 		var i := MeshInstance3D.new(); i.mesh = m; v.add_child(i)
+		if k in D.PRETTY:
+			var fl := MeshInstance3D.new(); fl.mesh = Flora.mesh(k, 0 if k == "garden" else 5, Flora.FULL); var fm: ShaderMaterial = Flora.mat.duplicate(); fm.set_shader_parameter("lit", 1.0); fm.set_shader_parameter("snow", 0.0); fl.material_override = fm; v.add_child(fl)
 		for q in m.get_surface_count():
 			var o: Material = m.surface_get_material(q)
 			if o == Scan.mat: i.set_surface_override_material(q, mat)
@@ -46,8 +48,11 @@ static func portrait(u: U) -> void:
 	if me.doll == null: me.doll = Puppet.new(); me.face.add_child(me.doll)
 	if me.doll.sig != Puppet.signature(u): me.doll.build(u); me.doll.body.mat.set_shader_parameter("lit", 1.0); me.doll.body.mat.set_shader_parameter("snow", 0.0)
 	var c: Camera3D = me.face.get_child(0); var at := Vector3(0, 0.5, 0); c.size = 1.3; var b := me.doll.body
-	if u.kind in ["folk", "zombie", "giant"]: at = Vector3(b.info.hc[0], b.info.hc[1] - 0.012, b.info.hc[2]) ; c.size = 0.27
+	if u.kind in ["folk", "zombie", "giant", "undertaker"]: at = Vector3(b.info.hc[0], b.info.hc[1] - 0.012, b.info.hc[2]) ; c.size = 0.27
 	elif u.kind == "cow": at = Vector3(0, 0.55, 0.3); c.size = 1.0
+	elif u.kind == "horse": at = Vector3(0, 0.80, 0.42); c.size = 0.72
+	elif u.kind == "dog": at = Vector3(0, 0.355, 0.17); c.size = 0.33
+	elif u.kind == "cat": at = Vector3(0, 0.135, 0.075); c.size = 0.165
 	c.look_at_from_position(at + Vector3(0.42, 0.10, 0.9).normalized() * 20, at)
 
 func _process(dt: float) -> void:

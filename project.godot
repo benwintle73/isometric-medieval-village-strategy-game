@@ -1,0 +1,67 @@
+config_version=5
+
+[application]
+
+config/name="Wattle & Woe"
+config/description="A small medieval hamlet, six opinionated villagers, one winter."
+config/version="1.0.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://assets/icon.png"
+boot_splash/bg_color=Color(0.93, 0.88, 0.76, 1)
+boot_splash/show_image=false
+config/use_custom_user_dir=true
+config/custom_user_dir_name="WattleAndWoe"
+
+[audio]
+
+buses/default_bus_layout=""
+
+[display]
+
+window/size/viewport_width=1440
+window/size/viewport_height=810
+window/size/mode=2
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/defaults/default_clear_color=Color(0.89, 0.83, 0.70, 1)
+
+[shader_globals]
+
+g_snow={
+"type": "float",
+"value": 0.0
+}
+g_night={
+"type": "float",
+"value": 0.0
+}
+g_leaf={
+"type": "color",
+"value": Color(0.45, 0.6, 0.25, 1)
+}
+g_grass_a={
+"type": "color",
+"value": Color(0.62, 0.72, 0.38, 1)
+}
+g_grass_b={
+"type": "color",
+"value": Color(0.5, 0.63, 0.32, 1)
+}
+g_wind={
+"type": "float",
+"value": 0.0
+}
+g_bare={
+"type": "float",
+"value": 0.0
+}

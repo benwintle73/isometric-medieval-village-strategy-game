@@ -41,13 +41,15 @@ func fetch(small: bool) -> void:
 	while words.is_empty():
 		await get_tree().create_timer(0.5).timeout
 		if JavaScriptBridge.eval("!!window.muckVoices", true):
-			_hear(JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices)); JavaScriptBridge.eval("window.muckVoices=null", true); return
+			var got := JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices); JavaScriptBridge.eval("window.muckVoices=null", true); _hear(got); return
 var cast := 6            # how many men, and as many women
-const VOICES := 9        # add one when the recordings change, so nobody keeps the old ones
+var reel := 0            # where in the tape the sound starts
+const VOICES := 10       # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
-	tape = b.slice(4 + n); lead = tape.slice(0, int(head.lead)); words = head.say; for w in words: for l in words[w]: Sim.spoken[l] = true
+	tape = b; reel = 4 + n; lead = b.slice(reel, reel + int(head.lead))      # not a copy of it: that is another 40 MB on a phone
+	words = head.say; for w in words: for l in words[w]: Sim.spoken[l] = true
 	cast = words.keys().filter(func(k): return k.begins_with("man")).size()
 func who(id: int, girl: bool, kid: bool) -> String: return ("kid%d" % (id % 2)) if kid else (("girl%d" if girl else "man%d") % ((id / 2) % cast))
 func voice(id: int, girl: bool, kid: bool, tx: String, v := 1.0, first := false) -> float:
@@ -56,7 +58,7 @@ func voice(id: int, girl: bool, kid: bool, tx: String, v := 1.0, first := false)
 	if mouth.playing and not first: return 0.0
 	var q: Array = words[me][tx]; mouth.stop(); mouth.stream = null
 	# browsers never let go of a sound once handed over, so every line goes into the same slot
-	slot.packet_sequence = AudioStreamOggVorbis.load_from_buffer(lead + tape.slice(int(q[0]), int(q[0]) + int(q[1]))).packet_sequence
+	slot.packet_sequence = AudioStreamOggVorbis.load_from_buffer(lead + tape.slice(reel + int(q[0]), reel + int(q[0]) + int(q[1]))).packet_sequence
 	if OS.has_feature("web"): AudioServer.register_stream_as_sample(slot)
 	mouth.stream = slot
 	mouth.volume_db = linear_to_db(v * sound * 1.15); mouth.pitch_scale = 1.0 + float((id * 37) % 9 - 4) * 0.011; mouth.play()

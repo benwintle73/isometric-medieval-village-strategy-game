@@ -2,20 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Muck & Magic</title>
+<title>Village Havoc</title>
 <meta name="description" content="Run a medieval village: couples, cows, wheat, wolves, and a king who writes letters. Sixteen missions, or play on for ever. Phone or computer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-title" content="MUCK">
+<meta name="apple-mobile-web-app-title" content="Village Havoc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 html,body,#canvas{margin:0;padding:0;border:0}
 body{background:#14100c;color:#ede0c0;overflow:hidden;touch-action:none;font:18px/1.5 Georgia,'Times New Roman',serif}
 #canvas{display:block}#canvas:focus{outline:none}
-#status{position:absolute;inset:0;background:#14100c;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}
-#status img{width:132px;height:132px;border-radius:6px}
-h1{margin:0;font-size:46px;line-height:1.05;font-weight:400;color:#ebcc8f}
-#status p{margin:0;max-width:34em}
-progress{width:min(300px,80vw);height:8px;accent-color:#a8824a}
+#status{position:absolute;inset:0;background:#120c09;overflow:hidden}
+#status .back{position:absolute;inset:-40px;background:url(load2.jpg) center/cover;filter:blur(24px) brightness(.45);opacity:0;transition:opacity 1.2s}
+#page{position:absolute;inset:0;margin:auto;width:min(100vw,56.28vh);width:min(100vw,56.28dvh);aspect-ratio:941/1672}
+#page img{position:absolute;inset:0;width:100%;height:100%;display:block}
+#page .two{opacity:0;transition:opacity 1.2s}
+#status.two .back,#status.two .two{opacity:1}
+progress{position:absolute;appearance:none;-webkit-appearance:none;left:12.9%;width:74.2%;top:71.05%;height:1.95%;box-sizing:border-box;border:2px solid #d9a441;border-radius:99px;background:#1b110b;overflow:hidden;padding:2px}
+progress::-webkit-progress-bar{background:#1b110b;border-radius:99px}
+progress::-webkit-progress-value{background:linear-gradient(#ffe28a,#d99a1f);border-radius:99px}
+progress::-moz-progress-bar{background:linear-gradient(#ffe28a,#d99a1f);border-radius:99px}
+#status.two progress{left:14.9%;width:70.4%;top:93.95%;height:2.5%}
+#note{position:absolute;left:6%;right:6%;top:73.6%;margin:0;text-align:center;font-size:16px;line-height:1.3;color:#f3dfae;text-shadow:0 1px 4px #000,0 0 10px #000}
+#status.two #note{top:96.7%}#status.bad #note{top:62%;font-size:19px;background:#120c09e0;padding:14px;border-radius:10px}
+#page img{-webkit-mask:linear-gradient(90deg,#0000,#000 7%,#000 93%,#0000);mask:linear-gradient(90deg,#0000,#000 7%,#000 93%,#0000)}
+@media(max-aspect-ratio:941/1672){#page img{-webkit-mask:linear-gradient(#0000,#000 5%,#000 97%,#0000);mask:linear-gradient(#0000,#000 5%,#000 97%,#0000)}}
+@media(prefers-reduced-motion:reduce){#status .back,#page .two{transition:none}}
 #login{border:2px solid #a8824a;border-radius:12px;background:#211913;color:#ede0c0;width:min(340px,86vw);padding:20px;margin:6vh auto auto;box-sizing:border-box}
 #login::backdrop{background:#080505b0}#login form{display:grid;gap:12px}#login h2{margin:0;font-size:28px;font-weight:400;color:#ebcc8f}#login p{margin:0;font-size:16px;line-height:1.4}
 #login label{display:grid;gap:4px;font-size:16px}#login input,#login button{font:inherit;padding:11px 12px;border-radius:8px;border:1px solid #6b5333;box-sizing:border-box;width:100%}
@@ -24,15 +35,17 @@ progress{width:min(300px,80vw);height:8px;accent-color:#a8824a}
 <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-<link rel="icon" href="index.icon.png?v=2"><link rel="apple-touch-icon" href="index.apple-touch-icon.png?v=2">
+<link rel="icon" href="fav.png?v=3"><link rel="apple-touch-icon" href="index.apple-touch-icon.png?v=3">
 </head>
 <body>
-<canvas id="canvas" aria-label="Muck and Magic, the game"></canvas>
+<canvas id="canvas" aria-label="Village Havoc, the game"></canvas>
 <div id="status">
-<img src="index.icon.png" alt="">
-<h1>Muck &amp; Magic</h1>
+<div class="back"></div>
+<div id="page">
+<img src="load1.jpg" alt="Village Havoc"><img class="two" src="load2.jpg" alt="">
+<progress id="bar" max="1" value="0" aria-label="Loading"></progress>
 <p id="note" role="status">Loading</p>
-<progress id="bar" max="1"></progress>
+</div>
 </div>
 <dialog id="login" aria-labelledby="login-t"><form>
 <h2 id="login-t">Log in</h2>
@@ -83,14 +96,14 @@ if (!navigator.maxTouchPoints) {      // Safari on a Mac says it its own way
 <script>
 {
 if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: sound even with the side switch on silent
-const note = document.getElementById('note'), bar = document.getElementById('bar');
-const fail = (t) => { note.textContent = t; bar.remove(); };
+const note = document.getElementById('note'), bar = document.getElementById('bar'), all = document.getElementById('status');
+const fail = (t) => { note.textContent = t; all.classList.add('bad'); bar.remove(); };
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) fail('This browser cannot run the game. Missing: ' + missing.join(', '));
-else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38822324,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38875060,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
 	onProgress: (now, total) => {
-		note.textContent = 'Loading ' + (now / 1048576).toFixed(0) + (total ? ' of ' + (total / 1048576).toFixed(0) : '') + ' MB';
-		if (total) bar.value = now / total;
+		note.textContent = (now / 1048576).toFixed(0) + (total ? ' of ' + (total / 1048576).toFixed(0) : '') + ' MB';
+		if (total) { bar.value = now / total; all.classList.toggle('two', now / total > 0.4 && all.querySelector('.two').complete); }
 	},
 }).then(() => document.getElementById('status').remove(), (e) => fail('The game could not start: ' + (e.message || e)));
 }

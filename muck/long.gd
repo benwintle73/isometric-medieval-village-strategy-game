@@ -17,6 +17,7 @@ const NAMES := {
 	"pasture": ["Pasture", "Paddock", "Dairy Yard", "Dairy Farm"], "field": ["Wheat Field", "Wheat Field", "Wheat Field", "Wheat Field"], "bakery": ["Bakery", "Bakehouse", "Bread Factory", "Supermarket"],
 	"fishing": ["Fishing Hut", "Fishmonger", "Fish Dock", "Seafood Bar"], "gym": ["Gym", "Boxing Club", "Iron Works Gym", "Fitness Club"], "beauty": ["Beauty Studio", "Hair Salon", "Beauty Parlour", "Beauty Bar"], "barber": ["Barber", "Gentlemen's Barber", "Barber Shop", "Barber Lounge"],
 	"hospital": ["Hospital", "Cottage Hospital", "Infirmary", "Medical Centre"],
+	"stable": ["Stable", "Coach House", "Cab Yard", "Riding School"],
 	"tower": ["Guard Tower", "Watch House", "Police Station", "Police HQ"], "church": ["Church", "Spired Church", "Brick Church", "Modern Church"], "wizard": ["Wizard's House", "Observatory", "Laboratory", "Science Centre"]}
 const SAYS := {
 	"hut": ["", "Straight walls. One couple, four children and a door that shuts.", "Two couples, side by side, listening.", "Three couples. The car does not start."],
@@ -29,6 +30,7 @@ const SAYS := {
 	"beauty": ["", "The women come out with bigger hair. The men notice.", "Steam, curlers and scandal. The men notice.", "It takes three hours to look like that. The men notice."],
 	"barber": ["", "Hot towels and cold razors. The women notice.", "A shave, a trim and an opinion. The women notice.", "Two hours on one beard. The women notice."],
 	"hospital": ["", "Clean sheets, some weeks. The doctor has a bell now.", "Forty beds and one saw. They boil it these days.", "Please take a number. Your number is four hundred and six."],
+	"stable": ["", "Bigger loads of wood and stone. The horses have a clock.", "Bigger loads, and a boy with a shovel who never stops.", "Bigger loads. The horses have better insurance than you."],
 	"tower": ["", "Trains soldiers. Has a nice little hat on.", "Trains soldiers. There is a clock, so you know how late they are.", "Trains soldiers. There is a car. Nobody has the keys."],
 	"church": ["", "Trains priests. The dead stay where you put them.", "Trains priests. The dead stay down out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace."],
 	"wizard": ["", "Trains wizards. He says the telescope is for the stars.", "Trains wizards. Mind the green bit.", "Trains wizards. They call themselves scientists now. Same hats."]}
@@ -39,8 +41,8 @@ const RANKS := [[0, "Puddle"], [14, "Hamlet"], [24, "Village"], [40, "Big Villag
 
 static func title(type: String, style: int) -> String: return NAMES[type][style] if style > 0 and NAMES.has(type) else D.B[type].name
 static func words(type: String, style: int) -> String: return SAYS[type][style] if style > 0 and SAYS.has(type) else D.B[type].say
-static func price(type: String, style: int) -> int: return int(D.B[type].cost * (DEAR[style] if not type in D.ALWAYS else 1.0) / 5) * 5
-static func model(type: String, style: int) -> String: return "a%d%s" % [style, type] if style > 0 and type != "field" and not type in D.ALWAYS else type
+static func price(type: String, style: int) -> int: return int(D.B[type].cost * (DEAR[style] if not type in D.SAME else 1.0) / 5) * 5
+static func model(type: String, style: int) -> String: return "a%d%s" % [style, type] if style > 0 and type != "field" and not type in D.SAME else type
 static func rank(n: int) -> String:
 	var r := ""
 	for q in RANKS: if n >= q[0]: r = q[1]
@@ -58,6 +60,7 @@ const ASK := {
 	"stone": [["The Mason", "Dig out %d stone. The King wants a statue. He wants it bigger than he is."], ["The Highways Man", "%d stone to fill a hole in the road. We lost a horse in it. And a road."]],
 	"soldiers": [["The Captain of the Guard", "Have %d soldiers. Two is a queue. More is an army."], ["A Nervous Man", "I heard a noise. Could there be %d soldiers, please. By tonight, if possible."]],
 	"wolf": [["The Huntsman", "See off %d wolves. I would do it myself, but they know me."], ["A Hen", "Cluck. (%d wolves, dead. She was very firm about it.)"]],
+	"coats": [["Granny Frost", "Get %d of you into a wool coat. I can see your knees from here."], ["The Royal Draught", "It is chilly in the palace. Somehow %d of you in coats will help."]],
 	"bread": [["The Baker", "Bake %d loaves. My mother is coming and she counts."], ["The Royal Toast Office", "%d loaves. Sliced, when somebody works out how."]],
 	"weds": [["The Vicar", "%d more couples under one roof. They are doing it in the hay and I have to bless that hay."], ["Mrs Trotter, No. 2", "Marry off %d couples. I have bought a hat."]],
 	"build": [["The Royal Planner", "Build %d more: %s. I have already drawn it on the map, in ink."], ["The Neighbours", "We would like %d more: %s. Not next to us."]],
@@ -67,7 +70,7 @@ const ASK := {
 	"crypt": [["The Bishop", "There is an old crypt out there and the lid is loose. Knock it down by daylight."]],
 	"giant": [["King Osbert the Loud", "There is a giant. He has sat on a duke. It was one of the good dukes. Fell him."]]}
 const DONE := ["Done, and hardly anybody hurt.", "The King nodded. He may have been asleep.", "Very good. Nobody expected that.", "Lovely. It will not last.", "Paid in full, with only one bent coin."]
-const SHORT := {"people": "People", "cows": "Cows fenced", "meals": "Meals put by", "born": "Babies born", "earn": "Gold earned", "wood": "Wood chopped", "stone": "Stone dug", "soldiers": "Soldiers", "wolf": "Wolves killed", "bread": "Loaves baked", "weds": "Couples wed", "happy": "Village mood", "nest": "Burn out the nest", "crypt": "Knock down the crypt", "giant": "Fell the giant"}
+const SHORT := {"coats": "Coats worn", "people": "People", "cows": "Cows fenced", "meals": "Meals put by", "born": "Babies born", "earn": "Gold earned", "wood": "Wood chopped", "stone": "Stone dug", "soldiers": "Soldiers", "wolf": "Wolves killed", "bread": "Loaves baked", "weds": "Couples wed", "happy": "Village mood", "nest": "Burn out the nest", "crypt": "Knock down the crypt", "giant": "Fell the giant"}
 const GOODS := ["teapot", "shovel", "crown", "cheese"]
 
 static func count(s: Sim, j: Dictionary) -> int:
@@ -78,7 +81,7 @@ static func count(s: Sim, j: Dictionary) -> int:
 		"meals": x = s.meals()
 		"born": x = s.born
 		"earn": x = s.earned
-		"wood", "stone", "bread", "weds": x = s.tally.get(j.k, 0)
+		"wood", "stone", "bread", "weds", "coats": x = s.tally.get(j.k, 0)
 		"soldiers": x = s.folk().filter(func(u): return u.job == "soldier").size()
 		"wolf", "nest", "crypt", "giant": x = s.kills.get(j.k, 0)
 		"build": x = s.of(j.x).size()
@@ -101,6 +104,7 @@ static func ask(s: Sim) -> Dictionary:
 			j.k = "build"; j.x = q[0]; j.n = q[1] - s.of(q[0]).size(); j.base = s.of(q[0]).size(); return _word(s, j, 60)
 	if pop < CROWD * 0.88: pool += ["people", "people", "born", "weds"]
 	if s.of("pasture").size() and s.tame() < 45: pool.append("cows")
+	if s.of("fold").size(): pool.append("coats")
 	pool += ["meals", "earn", "wood", "stone", "build", "build"]
 	if s.of("tower").size() and army < maxi(4, pop / 5): pool.append("soldiers")
 	if s.raid_n > 1 and s.of("tower").size(): pool.append("wolf")
@@ -126,6 +130,7 @@ static func ask(s: Sim) -> Dictionary:
 		"bread": j.n = 20 + pop / 10 * 5
 		"weds": j.n = 1 + pop / 25
 		"happy": j.n = mini(78, mood(s) + 12)
+		"coats": j.n = 4 + pop / 12
 		"build":
 			var c: Array = []
 			if s.empty_hut() == null: c += ["hut", "hut", "hut"]
@@ -133,7 +138,7 @@ static func ask(s: Sim) -> Dictionary:
 			if s.of("well").size() * 12 < pop: c += ["well", "well"]
 			if s.of("field").size() * 14 < pop: c.append("field")
 			if s.of("bakery").size() * 26 < pop: c.append("bakery")
-			for q in [["fishing", 26], ["gym", 45], ["beauty", 45], ["barber", 45], ["hospital", 60]]: if pop >= 14 and s.of(q[0]).size() * q[1] < pop and (q[0] != "fishing" or s.near_water()): c.append(q[0])
+			for q in [["fishing", 26], ["gym", 45], ["beauty", 45], ["barber", 45], ["hospital", 60], ["sty", 34], ["fold", 34], ["stable", 60], ["kennel", 60]]: if pop >= 14 and s.of(q[0]).size() * q[1] < pop and (q[0] != "fishing" or s.near_water()): c.append(q[0])
 			if s.of("tower").size() * 40 < pop: c.append("tower")
 			if s.of("church").size() * 60 < pop: c.append("church")
 			if s.of("pasture").size() * 14 < pop: c.append("pasture")
@@ -146,7 +151,7 @@ static func ask(s: Sim) -> Dictionary:
 		"nest", "crypt", "giant":
 			j.n = 1; fee += {"nest": 120, "crypt": 180, "giant": 350}[j.k]; var p := _wild(s, 24, 44, 11); if p.x < 0: return {}
 			var u := s._spawn(j.k, p); u.hold = p; u.wait = 0.0; j.u = u.id; j.at = p
-	if j.k in ["born", "earn", "wood", "stone", "bread", "weds"]: j.base = s.earned if j.k == "earn" else (s.born if j.k == "born" else s.tally.get(j.k, 0))
+	if j.k in ["born", "earn", "wood", "stone", "bread", "weds", "coats"]: j.base = s.earned if j.k == "earn" else (s.born if j.k == "born" else s.tally.get(j.k, 0))
 	if j.k in ["wolf", "nest", "crypt", "giant"]: j.base = s.kills.get(j.k, 0)
 	if j.k == "build": j.base = s.of(j.x).size()
 	if j.k in ["meals", "wood", "stone", "bread", "earn", "cows"] and s.jobs_done > 4 and r.randf() < 0.4: j.by = s.day() + 7; fee *= 2
@@ -181,7 +186,7 @@ static func tick(s: Sim) -> void:
 	s.fix_t -= 0.5
 	if s.fix_t <= 0:
 		s.fix_t = 25.0 / hurry      # one house at a time
-		var old := s.sites.filter(func(b): return b.done and b.style < s.era and b.type != "field" and not b.type in D.ALWAYS)
+		var old := s.sites.filter(func(b): return b.done and b.style < s.era and b.type != "field" and not b.type in D.SAME)
 		if old.size():
 			old.sort_custom(func(a, b): return a.mid().distance_squared_to(s.start) < b.mid().distance_squared_to(s.start))
 			var b: Site = old[0]; b.style += 1; b.hp = D.B[b.type].hp; s.ev("rebuilt", {"id": b.id, "at": b.mid()})

@@ -37,6 +37,10 @@ static func act(s: Sim) -> void:
 			for i in 60:
 				var q := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(11, 22))
 				if s.can_place(t, q) == "": s.place(t, q); break
+			if s.sites.size() == had and s.plans.is_empty():      # then clear some, as anybody would
+				for i in 200:
+					var q := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(4, 16))
+					if s.in_way(t, q).size() in range(1, 7): s.plan(t, q); break
 	if ppl < 7: s.price = 1
 	else: s.price = 1
 	s.tax = 1

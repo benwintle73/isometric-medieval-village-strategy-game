@@ -35,6 +35,10 @@ var phase := randf() * 7.0
 static func signature(u: U) -> String:
 	if D.CREW.has(u.kind): return "%s%d%d" % [u.kind, u.look, era]
 	if u.fine: return "fine%d%d%d" % [u.look, int(u.girl), era]
+	if u.coat: return "wool" + _sig(u)
+	return _sig(u)
+static func _sig(u: U) -> String:
+	if u.kind == "sheep": return "sheep%d%d" % [int(u.ready > 0.45 or u.calf > 0), u.look % 3]
 	if u.kind != "folk": return u.kind + str((u.look % 3 if u.look < 100 else 9) if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
 	return "%s%d%s%d%d" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58)]
 
@@ -48,6 +52,9 @@ func build(u: U) -> void:
 	for c in get_children(): c.queue_free()
 	prop = null; rig = Node3D.new(); add_child(rig); body = Body.new(); rig.add_child(body); tool = null; held = "?"
 	if kind in ["folk", "zombie", "giant"] or D.CREW.has(kind): _person(u)
+	elif kind in ["pig", "sheep"]:
+		body.build("farm", "pig" if kind == "pig" else ("sheep" if u.ready > 0.45 or u.calf > 0 else "shorn")); var h: Array = [[[Color(0.80, 0.52, 0.45), Color(0.70, 0.42, 0.36)], [Color(0.78, 0.55, 0.48), Color(0.16, 0.13, 0.13)], [Color(0.42, 0.24, 0.15), Color(0.30, 0.17, 0.11)]], [[Color(0.80, 0.76, 0.67), Color(0.10, 0.09, 0.09)], [Color(0.74, 0.69, 0.60), Color(0.62, 0.54, 0.46)], [Color(0.33, 0.27, 0.23), Color(0.12, 0.10, 0.09)]]][int(kind == "sheep")][u.look % 3]
+		body.dye([h[0], h[1], h[1], h[1], h[1], h[1], Color.WHITE, Color.WHITE, h[1]])
 	else:
 		body.build("creatures", kind if kind != "dog" else DOGS[u.look % DOGS.size()][0])
 		if kind == "cow": var h: Array = HIDE[u.look % 3]; body.dye([h[0], h[1], h[1], h[1], h[1], h[1], Color.WHITE, Color.WHITE, h[1]])
@@ -92,9 +99,14 @@ func _person(u: U) -> void:
 	if era > 1 and "" in on and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a.begins_with("cap")): on.append("hair_short" if not girl else "fem_bun")
 	body.build("people", who); body.arms_down()
 	for a in on: if a != "": body.wear(a, a.begins_with("fem") or a in ["coif", "veil"])
+	var wool: bool = kind == "folk" and u.coat and not u.fine and u.job == ""
+	if wool: main = [Color(0.72, 0.66, 0.54), Color(0.50, 0.44, 0.37), Color(0.60, 0.42, 0.24), Color(0.36, 0.30, 0.27)][l % 4]
 	if hose.is_equal_approx(main): hose = hose.darkened(0.3)
 	body.dye([skin, hair, main, hose, hide, Color(0.62, 0.64, 0.68), Color.WHITE, Color.WHITE, trim])
 	if kind == "zombie": body.mat.set_shader_parameter("glow", 0.8)
+	if wool:      # a great big collar
+		var top := BoneAttachment3D.new(); top.bone_name = "neck"; body.skel.add_child(top); var co := MeshInstance3D.new(); var ring := TorusMesh.new(); var r: float = body.info.hr[0] / 0.098; ring.inner_radius = 0.048 * r; ring.outer_radius = 0.108 * r; ring.rings = 14; ring.ring_segments = 8
+		var ma := StandardMaterial3D.new(); ma.albedo_color = main.lightened(0.16); ma.roughness = 1.0; ring.material = ma; co.mesh = ring; co.scale = Vector3(1.0, 0.85, 1.0); co.position.y = 0.012 * r; top.add_child(co)
 	base = 1.0 + ((l * 7) % 9 - 4) * 0.012
 	var hand := BoneAttachment3D.new(); hand.bone_name = "hand.R"; body.skel.add_child(hand); tool = MeshInstance3D.new(); hand.add_child(tool); _grip()
 	if u.fine and girl:
@@ -138,6 +150,7 @@ func animate(u: U, dt: float, gs: float) -> void:
 	var walk := u.anim == "walk"
 	match kind:
 		"cow": _cow(u, walk, gone); return
+		"pig", "sheep": _cow(u, walk, gone, 0.62); return
 		"wolf": _wolf(walk, gone); return
 		"horse": _horse(u, walk, gone); return
 		"dog", "cat": _small(u, walk, gone); return
@@ -264,9 +277,9 @@ func _legs(s: float, c: float, amp: float, diag: bool) -> void:
 		var v: float = q[1]; var a := -amp * s * signf(v) + (0.0 if diag else (0.35 if absf(v) < 1 else 0.0) * amp); var f := maxf(0, c * signf(v)) * amp * 1.5
 		body.rot(q[0] + "1", Vector3(a, 0, 0)); body.rot(q[0] + "2", Vector3(f if q[0][0] == "f" else f * 0.7, 0, 0))
 
-func _cow(u: U, walk: bool, gone: float) -> void:
+func _cow(u: U, walk: bool, gone: float, short := 1.0) -> void:
 	var sz := (1.0 if u.calf <= 0 else lerpf(1.0, 0.58, u.calf / 60.0)); rig.scale = Vector3.ONE * sz
-	step += gone / (sz * 0.42) * PI if gone < 1.0 else 0.0
+	step += gone / (sz * 0.42 * short) * PI if gone < 1.0 else 0.0
 	_legs(sin(step), cos(step), 0.34 if walk else 0.0, true)
 	var gr := u.anim == "graze" and sin(t * 0.35 + phase) > -0.3; var g := 1.0 if gr else 0.0
 	body.lift.y = 0.008 * absf(cos(step)) if walk else 0.0; body.rot("body", Vector3(0.05 * g, 0.02 * sin(step), 0.012 * sin(t * 0.8 + phase)))

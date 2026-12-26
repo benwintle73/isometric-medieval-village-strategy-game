@@ -16,6 +16,7 @@ var sow := false             # the player has said so
 var wheat := 0
 var burn := 0.0
 var sort := 0                # which flowers
+var brood := 0.0             # until the next piglet or lamb
 var style := 0               # which age it is built in; see Long
 
 func pack() -> Dictionary:

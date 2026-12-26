@@ -183,7 +183,7 @@ func _wear() -> void:
 	if k == worn: return
 	worn = k; var a := PackedFloat32Array(); a.resize(D.S * D.S)
 	for s in sim.sites:
-		var c: Vector2 = s.mid(); var hx: float = s.w * 0.5; var hy: float = s.h * 0.5; var soft: bool = s.type in ["pasture", "field"]
+		var c: Vector2 = s.mid(); var hx: float = s.w * 0.5; var hy: float = s.h * 0.5; var soft: bool = s.type in D.FLAT
 		for y in range(maxi(0, int(c.y - hy - 3)), mini(D.S, int(c.y + hy + 4))): for x in range(maxi(0, int(c.x - hx - 3)), mini(D.S, int(c.x + hx + 4))):
 			var d := Vector2(maxf(0, absf(x + 0.5 - c.x) - hx), maxf(0, absf(y + 0.5 - c.y - 0.4) - hy)).length()
 			a[y * D.S + x] = maxf(a[y * D.S + x], (1.0 if not soft else 0.55) * (1.0 - smoothstep(0.0, 1.5 if soft else 2.4, d)))
@@ -191,7 +191,7 @@ func _wear() -> void:
 	splat_tex.update(splat_img)
 	if sim.era > 0:      # nothing grows through a proper street
 		for t in weeds.keys():
-			if a[t.y * D.S + t.x] < 0.4 or sim.at(t) != null and sim.at(t).type == "pasture": continue
+			if a[t.y * D.S + t.x] < 0.4 or sim.at(t) != null and sim.at(t).type in D.PENS: continue
 			for q in weeds[t]: q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3(t.x, -9, t.y)))
 			weeds.erase(t)
 
@@ -467,6 +467,7 @@ func event(e: Dictionary) -> void:
 		"rock": if builds.has(e.b): builds[e.b]["rock"] = 7.0
 		"built": burst(v3.call(e.at, 0.5), Color(0.95, 0.88, 0.7), 16, 2.0, 1.0, "dust"); if builds.has(e.id): builds[e.id]["pop"] = 1.0
 		"flirt": burst(v3.call(e.at, 1.25), Color(0.90, 0.36, 0.42), 7 if e.keen else 3, 0.6, 1.0, "dot", 0.0)
+		"poof": burst(v3.call(e.at, 0.4), Color(0.82, 0.70, 0.42), 26, 2.2, 0.9, "dust")
 		"rice": for i in 4: burst(v3.call(e.at + Vector2(randf_range(-0.8, 0.8), randf_range(-0.4, 0.8)), 1.6), [Color(1, 0.97, 0.88), Color(0.96, 0.55, 0.62), Color(1, 0.90, 0.60), Color(1, 1, 1)][i], 26, 2.6, 0.8, "dot")
 		"hearts": burst(v3.call(e.at, 1.0), Color(0.85, 0.30, 0.25), 9, 0.9, 1.0, "dot", 0.0)
 		"born": burst(v3.call(e.at, 0.8), Color(1, 0.78, 0.5), 12, 1.2, 1.0, "dot", 0.0)

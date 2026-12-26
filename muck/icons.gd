@@ -50,6 +50,7 @@ static func portrait(u: U) -> void:
 	var c: Camera3D = me.face.get_child(0); var at := Vector3(0, 0.5, 0); c.size = 1.3; var b := me.doll.body
 	if u.kind in ["folk", "zombie", "giant"] or D.CREW.has(u.kind): at = Vector3(b.info.hc[0], b.info.hc[1] - 0.012, b.info.hc[2]) ; c.size = 0.27
 	elif u.kind == "cow": at = Vector3(0, 0.55, 0.3); c.size = 1.0
+	elif u.kind in ["pig", "sheep"]: at = Vector3(0, 0.40, 0.25); c.size = 0.75
 	elif u.kind == "horse": at = Vector3(0, 0.80, 0.42); c.size = 0.72
 	elif u.kind == "dog": at = Vector3(0, 0.355, 0.17); c.size = 0.33
 	elif u.kind == "cat": at = Vector3(0, 0.135, 0.075); c.size = 0.165

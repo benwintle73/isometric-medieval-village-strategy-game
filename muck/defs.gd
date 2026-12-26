@@ -23,6 +23,10 @@ const B := {
 	"well": {"name": "Well", "w": 1, "h": 1, "cost": 35, "wood": 0, "stone": 8, "hp": 150, "work": 5.0, "say": "Everybody drinks. Nobody asks what the bucket brought up."},
 	"coop": {"name": "Hen House", "w": 2, "h": 2, "cost": 45, "wood": 10, "stone": 0, "hp": 80, "work": 6.0, "say": "Eggs all year. The quickest way to feed people."},
 	"pasture": {"name": "Pasture", "w": 5, "h": 4, "cost": 70, "wood": 15, "stone": 0, "hp": 200, "work": 8.0, "say": "Holds five cows. Lead them in, milk them, and leave two alone together for calves."},
+	"sty": {"name": "Pigsty", "w": 4, "h": 3, "cost": 55, "wood": 12, "stone": 0, "hp": 160, "work": 6.0, "say": "Comes with two pigs. They have piglets, they get fat, and then there is bacon."},
+	"fold": {"name": "Sheep Pen", "w": 4, "h": 3, "cost": 60, "wood": 12, "stone": 0, "hp": 160, "work": 6.0, "say": "Comes with two sheep. Clip them for warm coats, and there is cheese."},
+	"stable": {"name": "Stable", "w": 3, "h": 2, "cost": 75, "wood": 20, "stone": 5, "hp": 160, "work": 8.0, "say": "Comes with a horse. Horses sleep in it, and pull bigger loads of wood and stone home."},
+	"kennel": {"name": "Kennels", "w": 2, "h": 2, "cost": 35, "wood": 10, "stone": 0, "hp": 100, "work": 4.0, "say": "Comes with a puppy. Dogs with a bed bark sooner and bite twice as hard."},
 	"field": {"name": "Wheat Field", "w": 4, "h": 4, "cost": 25, "wood": 0, "stone": 0, "hp": 1, "work": 0.0, "say": "Tell them to sow each spring. They will never remember."},
 	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
 	"flowers": {"name": "Flower Bed", "w": 1, "h": 1, "cost": 10, "wood": 0, "stone": 2, "hp": 40, "work": 2.0, "say": "Cheers up the huts nearby. Pick the flowers once it is dug."},
@@ -39,13 +43,17 @@ const B := {
 }
 const HAUL := {"wood": 6, "stone": 6}      # from one tree, from one rock
 const CHOP := {"wood": 4.0, "stone": 6.0}
-const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "fishing", "gym", "beauty", "barber", "flowers", "garden", "hospital", "cemetery", "tower", "church", "wizard"]
+const PENS := ["pasture", "sty", "fold"]           # fenced, with one gate
+const FLAT := ["field", "pasture", "sty", "fold"]  # you can walk over it
+const STOCK := ["cow", "pig", "sheep"]
+const SAME := ["flowers", "garden", "cemetery", "sty", "fold", "kennel"]      # built the same way whatever the year
+const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "fishing", "gym", "beauty", "barber", "flowers", "garden", "hospital", "cemetery", "tower", "church", "wizard"]
 const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never needed, and the same through the ages
 const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
 const VICARS := [["Reverend Pew", "He has lost his trousers. He says it was the wind."], ["Father Goodbody", "He does a wedding in under a minute if he is hungry."], ["Reverend Mumble", "Nobody has ever heard the end of his sermon."], ["Canon Thunder", "He is deaf, so you will hear him coming."]]
 const DOCS := [["Dr Leech", "He washed his hands last year."], ["Dr Quill", "She has read half of a book about it.", true], ["Dr Bonesaw", "It is a family name. He hopes."], ["Dr Pox", "She has had most of it herself.", true]]
 const CREW := {"undertaker": ["cemetery", UNDER], "vicar": ["church", VICARS], "doctor": ["hospital", DOCS]}      # who comes with which building. A third entry means a woman
-const EXTRA := ["fishing", "gym", "beauty", "barber", "hospital"]      # always allowed, and they change with the ages
+const EXTRA := ["fishing", "gym", "beauty", "barber", "hospital", "sty", "fold", "stable", "kennel"]      # always allowed, and they change with the ages
 const OUTING := {"gym": 9.0, "beauty": 9.0, "barber": 7.0}      # how long each takes
 const PLOTS := 13      # one cemetery holds this many
 const PRETTY := ["flowers", "garden"]
@@ -60,6 +68,8 @@ const UNIT := {
 	"undertaker": {"name": "Undertaker", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.35},
 	"vicar": {"name": "Vicar", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.0},
 	"doctor": {"name": "Doctor", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},
+	"pig": {"name": "Pig", "hp": 60, "dmg": 0, "rate": 1.0, "speed": 1.5},
+	"sheep": {"name": "Sheep", "hp": 50, "dmg": 0, "rate": 1.0, "speed": 1.5},
 	"horse": {"name": "Horse", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.7},
 	"dog": {"name": "Dog", "hp": 100, "dmg": 4, "rate": 0.9, "speed": 2.6},
 	"cat": {"name": "Cat", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.7},
@@ -75,6 +85,8 @@ const PETS := ["horse", "dog", "cat"]          # nothing ever hurts these
 const CALLED := {
 	"dog": [["Summer", true, 0], ["Shep", false, 4], ["Bruno", false, 1], ["Biscuit", false, 5], ["Frankie", false, 7], ["Pip", true, 6], ["Rosie", true, 2], ["Duchess", true, 8], ["Tyson", false, 3], ["Meg", true, 4], ["Nugget", true, 6], ["Gravy", false, 9], ["Hank", false, 0], ["Dolly", true, 7], ["Shadow", true, 10]],
 	"cat": [["Tiddles", false], ["Marmalade", false], ["Soot", true], ["Lady Paws", true], ["Colin", false], ["Mittens", true], ["Kevin", false], ["Pudding", true]],
+	"pig": ["Crackling", "Sir Loin", "Hamlet", "Duchess", "Pork Chop", "Gammon", "Percy", "Big Brenda", "Truffles", "Chipolata", "Lord Trotter", "Rasher", "Snouty", "Kevin"],
+	"sheep": ["Shaun", "Baabara", "Woolly Jumper", "Mint Sauce", "Lambert", "Fluff", "Ewenice", "Cardigan", "Dolores", "Ramsay", "Sheila", "Nimbus", "Doris", "Merlin"],
 	"horse": [["Dobbin", false], ["Clover", true], ["Thunder", false], ["Midnight", true], ["Honey", true], ["Captain", false], ["Bramble", true], ["Trevor", false]],
 	"cow": ["Buttercup", "Daisy", "Gertrude", "Bluebell", "Moolissa", "Bessie", "Doreen", "Clementine", "Petal", "Brenda", "Primrose", "Big Sue", "Peaches", "Maureen", "Truffle", "Marigold", "Barbara", "Dumpling", "Heather", "Nora", "Poppy", "Winnie", "Blossom", "Pam", "Custard", "Hilda", "Tulip", "Sheila", "Muffin", "Ethel"]}
 const BREED := ["Boxer", "Boxer", "Boxer", "Boxer", "Sheepdog", "Labrador", "Terrier", "Sausage dog", "Greyhound", "Labrador", "Labrador"]      # by look; the first four are boxers in four coats

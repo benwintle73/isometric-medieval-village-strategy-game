@@ -381,6 +381,8 @@ func _live() -> void:
 				if live.has("mana"): live.mana.value = u.mana
 			elif Maureen.is_her(sim, u) and u.home < 0: live.about.text = u.doing + "."; _maureen_live()
 			elif u.kind == "cow": live.about.text = "Sulking. No milk until she has got over the dog." if Maureen.is_her(sim, u) and sim.star.sulk > 0 else "Loose. Send somebody to lead her to a pasture." if u.home < 0 else ("Still a calf." if u.calf > 0 else ("Ready to milk." if u.ready >= 1 else "Making milk. Do not rush her."))
+			elif u.kind == "pig": live.about.text = "Pig. " + ("Still a piglet." if u.calf > 0 else ("As fat as it gets." if u.ready >= 1 else "Eating. Always eating."))
+			elif u.kind == "sheep": live.about.text = "Sheep. " + ("Still a lamb." if u.calf > 0 else ("Needs a haircut." if u.ready >= 1 else ("Growing its coat back." if u.ready > 0.45 else "Freshly clipped, and furious.")))
 			elif u.kind == "undertaker": live.about.text = "Undertaker. %s" % (u.doing if not u.task.is_empty() else D.UNDER[u.look][1])
 			elif D.CREW.has(u.kind): live.about.text = "%s. %s" % [u.doing if u.doing != "" else D.UNIT[u.kind].name, D.CREW[u.kind][1][u.look][1]]
 			elif u.kind in D.PETS:
@@ -399,6 +401,7 @@ func _live() -> void:
 					"pasture": a = "%d of 5 cows, %d pails of milk." % [sim.herd(s).size(), s.stock]
 					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + ".") if ns.size() else "Empty. A couple will move in."
 					"field": a = _field_word(s)
+					"sty", "fold", "stable", "kennel": a = Farm.about(sim, s)
 					"fishing": a = "%d fish ready to eat." % s.stock
 					"hospital":
 						var q := Ward.queue(sim, s.id); var doc := Ward.doctor(sim, s.id); var bed: Array = q.filter(func(v): return v.inside == s.id).map(func(v): return v.name)
@@ -749,7 +752,7 @@ class Mini extends Control:
 			elif b.type in D.PRETTY:
 				top.draw_rect(r, Color(0.20, 0.34, 0.13)); var fc: Color = [Color(0.85, 0.15, 0.2), Color(0.55, 0.38, 0.85), Color(0.95, 0.7, 0.15), Color(0.95, 0.95, 0.9), Color(1, 0.75, 0.1), Color(0.95, 0.2, 0.1), Color(0.85, 0.4, 0.65)][b.sort]
 				for i in (4 if b.type == "flowers" else 9): var n := (3.0 if b.type != "flowers" else 2.0); top.draw_circle(r.position + r.size * Vector2((i % int(n) + 0.5) / n, (i / int(n) + 0.5) / n), maxf(1.4, k * 0.17), fc if s.season() < 3 else Color(0.8, 0.82, 0.85), true, -1, true)
-			elif b.type == "pasture": top.draw_rect(r, Color(0.42, 0.52, 0.22)); top.draw_rect(r, Color(0.05, 0.04, 0.03, 0.6), false, 4.0); top.draw_rect(r, Color(0.86, 0.78, 0.60), false, 2.0)
+			elif b.type in D.PENS: top.draw_rect(r, Color(0.42, 0.52, 0.22)); top.draw_rect(r, Color(0.05, 0.04, 0.03, 0.6), false, 4.0); top.draw_rect(r, Color(0.86, 0.78, 0.60), false, 2.0)
 			else:
 				var w := maxf(b.w * k * 1.35, 19.0 if b.type != "well" else 13.0); var c: Vector2 = at(b.mid()); top.draw_circle(c + Vector2(0, w * 0.12), w * 0.40, Color(0.05, 0.04, 0.03, 0.40), true, -1, true)
 				top.draw_texture_rect(Icons.tex(Long.model(b.type, b.style)), Rect2(c - Vector2(w, w) * 0.5, Vector2(w, w)), false, Color(1.25, 1.25, 1.2) if b.done else Color(1, 1, 1, 0.45))
@@ -886,7 +889,7 @@ class Over extends Control:
 		for u in s.units:
 			if not v.puppets.has(u.id) or not v.puppets[u.id].visible or not s.seen(Vector2i(u.pos)): continue
 			var sel: bool = u.id in hud.main.picked
-			var tall: float = {"giant": 3.4, "nest": 2.0, "crypt": 2.4, "cow": 1.2, "wolf": 1.0, "wasp": 1.6, "horse": 1.35, "dog": 0.62, "cat": 0.34}.get(u.kind, 1.12 if u.age >= D.ADULT or u.kind != "folk" else 0.85)
+			var tall: float = {"giant": 3.4, "nest": 2.0, "crypt": 2.4, "cow": 1.2, "pig": 0.75, "sheep": 0.85, "wolf": 1.0, "wasp": 1.6, "horse": 1.35, "dog": 0.62, "cat": 0.34}.get(u.kind, 1.12 if u.age >= D.ADULT or u.kind != "folk" else 0.85)
 			var p := v.on_screen(v.puppets[u.id].position + Vector3(0, tall, 0))
 			if p.x < -40 or p.y < -40 or p.x > size.x + 40 or p.y > size.y + 40: continue
 			if (sel or u.hp < u.top() * 0.95) and u.hp > 0:

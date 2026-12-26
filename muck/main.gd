@@ -176,11 +176,13 @@ func _noises(dt: float) -> void:
 	noise_t -= dt
 	if noise_t > 0 or speed == 0 or hud.modal: return
 	noise_t = randf_range(0.5, 1.1)
-	var now := Time.get_ticks_msec() / 1000.0; var all: Array = sim.units.filter(func(u): return u.alive and (u.kind in ["folk", "cow"] or u.kind in D.PETS) and u.pos.distance_to(view.focus) < 13.0 and sim.seen(Vector2i(u.pos)))
+	var now := Time.get_ticks_msec() / 1000.0; var all: Array = sim.units.filter(func(u): return u.alive and (u.kind == "folk" or u.kind in D.STOCK or u.kind in D.PETS) and u.pos.distance_to(view.focus) < 13.0 and sim.seen(Vector2i(u.pos)))
 	if all.is_empty(): return
 	var busy := all.filter(func(u): return u.kind == "folk" and (u.anim == "eat" or (u.anim == "sleep" and u.inside >= 0) or u.doing == "Milking" and u.anim == "pick"))
 	var u: U = (busy if busy.size() and randf() < 0.7 else all).pick_random(); var k := ""
 	if u.kind == "cow": k = ["cowfart", "moo", "munch"].pick_random() if randf() < 0.22 else ""
+	elif u.kind == "pig": k = ["oink", "oink", "fart"].pick_random() if randf() < 0.18 else ""
+	elif u.kind == "sheep": k = "baa" if randf() < 0.16 else ""
 	elif u.kind in D.PETS: k = {"dog": "bark", "cat": "meow", "horse": "snort"}[u.kind] if randf() < 0.18 and not sim.night() else ""
 	elif u.anim == "eat": k = "glug" if u.task.get("k", "") == "drink" else ["munch", "slurp", "burp"].pick_random()
 	elif u.anim == "sleep": k = "snore" if randf() < 0.8 else "fart"
@@ -298,6 +300,9 @@ func _event(e: Dictionary) -> void:
 		"bells": audio.play("bells", 0.75 * maxf(0.25, near.call(e.at)), 0.0, 3.0)
 		"rice": audio.play("cheer", 0.7 * near.call(e.at), 0.04, 1.0)
 		"kneel": audio.play("love", 0.5 * near.call(e.at))
+		"oink": audio.play("oink%d" % (randi() % 2), 0.55 * near.call(e.at), 0.08)
+		"baa": audio.play("baa%d" % (randi() % 2), 0.5 * near.call(e.at), 0.08)
+		"snip": audio.play("snip", 0.5 * near.call(e.at), 0.05)
 		"glam": audio.play("magic", 0.35 * near.call(e.at), 0.05, 0.0, 1.5); view.burst(Vector3(e.at.x, 1.0, e.at.y), Color(1.0, 0.86, 0.55), 18, 1.0, 1.0)
 		"petted": audio.play({"dog": "bark1", "cat": "purr", "horse": "snort"}[e.k], 0.6 * near.call(e.at))
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)
@@ -308,7 +313,7 @@ func _event(e: Dictionary) -> void:
 		"ruin", "trap": audio.play("fire", 0.8)
 		"spell": audio.play("fire" if e.s in ["fire", "smite"] else "magic")
 		"strike": var u := sim.unit(e.id); if u and not u.kind in D.PETS: audio.play("magic" if e.zap else ("clang" if u.job == "soldier" else "swing"), 0.45 * near.call(u.pos), 0.15, 0.09)
-		"die": if e.kind != "wasp": audio.play("huh" if e.kind == "folk" else ("moo" if e.kind == "cow" else "groan"), 0.7 * near.call(e.at))
+		"die": if e.kind != "wasp": audio.play("huh" if e.kind == "folk" else ({"cow": "moo", "pig": "oink0", "sheep": "baa0"}.get(e.kind, "groan")), 0.7 * near.call(e.at))
 
 # ------------------------------------------------------------------ what the buttons ask for
 
@@ -470,7 +475,7 @@ func under(p: Vector2, not_us := false) -> Dictionary:
 		var h: float = {"giant": 1.6, "nest": 0.8, "crypt": 0.9, "wasp": 1.1}.get(u.kind, 0.5)
 		var big: float = {"giant": 1.9, "nest": 1.8, "crypt": 2.2, "cow": 1.2, "wolf": 1.5, "wasp": 1.5, "zombie": 1.4}.get(u.kind, 1.0)
 		var d := view.on_screen(view.puppets[u.id].position + Vector3(0, h, 0)).distance_to(p) / big
-		if u.kind == "cow" or u.kind in D.PETS: d += 3
+		if u.kind in D.STOCK or u.kind in D.PETS: d += 3
 		if u.id in picked: d += 999 if not_us else 14      # you are pointing at something for them, not at them
 		if d < bd: bd = d; best = {"u": u}
 	if best.is_empty():
@@ -479,7 +484,7 @@ func under(p: Vector2, not_us := false) -> Dictionary:
 		for h in [0.9, 0.4, 0.0]:
 			var o: Vector3 = view.cam.project_ray_origin(p); var r: Vector3 = view.cam.project_ray_normal(p); var g: Vector3 = o + r * ((h - o.y) / r.y)
 			var s := sim.at(Vector2i(Vector2(g.x, g.z).floor()))
-			if s and (h == 0.0 or not s.type in ["field", "pasture"]): return {"s": s}
+			if s and (h == 0.0 or not s.type in D.FLAT): return {"s": s}
 		for h in [0.0, 0.7, 1.3]:
 			var o: Vector3 = view.cam.project_ray_origin(p); var r: Vector3 = view.cam.project_ray_normal(p); var g: Vector3 = o + r * ((h - o.y) / r.y)
 			var t := Vector2i(Vector2(g.x, g.z).floor()); var kind := sim.res_at(t)
@@ -520,6 +525,8 @@ func _choose(u: U) -> void:
 		if randf() < 0.35: last_noise.erase("fart"); noise("fart", u)
 	elif u.kind == "folk": sim.say(u, "select" if u.job == "" and u.grown() else (u.job if u.job != "" else "kid"))
 	elif u.kind == "cow": audio.play("moo", 0.6, 0.12)
+	elif u.kind == "pig": audio.play("oink0", 0.6, 0.12)
+	elif u.kind == "sheep": audio.play("baa0", 0.6, 0.12)
 	elif u.kind == "vicar" or u.kind == "doctor": sim.say(u, "guest" if u.kind == "vicar" else "doc_flu")
 	elif u.kind == "undertaker": audio.play("huh", 0.5, 0.05)
 	elif u.kind in D.PETS: audio.play({"dog": "bark0", "cat": "meow0", "horse": "snort"}[u.kind], 0.6, 0.08)

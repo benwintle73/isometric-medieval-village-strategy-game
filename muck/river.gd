@@ -14,6 +14,7 @@ static func rain(s: Sim) -> float:
 	var x := s.frac() * D.DAY - 9.0; return smoothstep(0.0, 2.5, x) * (1.0 - smoothstep(17.0, 20.0, x))
 ## Water finds its way along a bed one tile at a time. What nothing runs into has to wait for the sky
 static func flow(s: Sim, dt: float) -> void:
+	if s.digs.size(): give_up(s)
 	if s.beds.is_empty(): return
 	s.flow_t -= dt; if s.flow_t > 0: return
 	s.flow_t = 0.3; var r := rain(s) * 0.3 / 13.0; var now: Array = []
@@ -50,16 +51,24 @@ static func mark(s: Sim, t: Vector2i, k: String, on := true) -> String:
 	if not on: s.digs.erase(t); s.mark(t, false); return ""
 	var e := why(s, t, k)
 	if e != "": return e
-	s.digs[t] = k
+	s.digs[t] = k; s.dig_t = s.time
 	if k == "dig" and s.res_at(t) != "": s.mark(t)      # that comes out first
 	return ""
 static func clear_under(s: Sim, r: Rect2i) -> void: for t in s.digs.keys(): if r.has_point(t): s.digs.erase(t)
 
+## Nothing dug or felled for a while, though there is some to do: what is left is where nobody can stand. They lean over with a long shovel
+static func stuck(s: Sim) -> bool: return s.time - s.dig_t > 20.0
+static func give_up(s: Sim) -> void:
+	if s.dig_t < 0: s.dig_t = s.time      # just loaded
+	if s.time - s.dig_t < 75.0 or not s.digs.values().has("dig") or s.units.any(func(u): return u.alive and u.task.get("k", "") in ["dig", "chop"]): return
+	for t in s.digs: if s.digs[t] == "dig" and side(s, s.start, t).x >= 0: s.dig_t = s.time - 25.0; return      # they are only busy
+	for t in s.digs.keys(): if s.digs[t] == "dig": s.digs.erase(t); s.mark(t, false)
+	s.note("Nobody can get to the last of that river. They have left it.", "bad")
 static func job(s: Sim, u: U) -> Dictionary:
 	var best := Vector2i(-1, -1); var taken := {}; var near: Array = []
 	for v in s.units: if v != u and v.alive and v.task.get("k", "") == "dig": taken[v.task.t] = true
 	for t in s.digs:
-		if taken.has(t) or s.res_at(t) != "" or s.digs[t] == "bridge" and s.wood < PLANK: continue
+		if taken.has(t) or (s.res_at(t) != "" and not stuck(s)) or s.digs[t] == "bridge" and s.wood < PLANK: continue
 		near.append(t)
 	near.sort_custom(func(a, b): return u.pos.distance_squared_to(Vector2(a) + Vector2(0.5, 0.5)) < u.pos.distance_squared_to(Vector2(b) + Vector2(0.5, 0.5)))
 	for t in near.slice(0, 4): if side(s, u.pos, t).x >= 0: best = t; break
@@ -67,10 +76,10 @@ static func job(s: Sim, u: U) -> Dictionary:
 ## Dry ground to work from, not the hole itself
 static func side(s: Sim, from: Vector2, t: Vector2i) -> Vector2i:
 	if s.shut.get(t, 0.0) > s.time: return Vector2i(-1, -1)
-	var o: Array = []
-	for y in range(-1, 2): for x in range(-1, 2): var q := t + Vector2i(x, y); if q != t and s.open(q) and not s._a.through(q, t): o.append(q)
+	var o: Array = []; var r := 4 if stuck(s) else 1
+	for y in range(-r, r + 1): for x in range(-r, r + 1): var q := t + Vector2i(x, y); if q != t and s.open(q) and (r > 1 or not s._a.through(q, t)): o.append(q)
 	o.sort_custom(func(a, b): return from.distance_squared_to(Vector2(a) + Vector2(0.5, 0.5)) < from.distance_squared_to(Vector2(b) + Vector2(0.5, 0.5)))
-	for q in o.slice(0, 3): if Vector2i(from) == q or s._reach(from, Vector2(q)): return q
+	for q in o.slice(0, 3 if r == 1 else 14): if Vector2i(from) == q or s._reach(from, Vector2(q)): return q
 	s.shut[t] = s.time + 12.0; return Vector2i(-1, -1)
 static func work(s: Sim, u: U, dt: float, slow: float) -> void:
 	var t := u.task; var k: String = s.digs.get(t.t, "")
@@ -90,6 +99,8 @@ static func work(s: Sim, u: U, dt: float, slow: float) -> void:
 	var b := int(u.wait / 0.85); u.wait += dt * slow
 	if int(u.wait / 0.85) != b: s.ev("spade", {"at": c, "k": k})
 	if u.wait < TIME[k]: return
+	var tree := s.res_at(t.t) if k == "dig" else ""; if tree != "": s._cleared(u, t.t, tree)
+	if not stuck(s): s.dig_t = s.time
 	u.wait = 0; done(s, t.t, k); s.say(u, "mine", 0.05)
 	var n := job(s, u); s._task(u, n if n.size() and Vector2(n.t).distance_to(u.pos) < 7.0 else {})
 ## Would people have to go miles round if this were water?

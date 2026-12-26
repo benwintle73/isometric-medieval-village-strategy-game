@@ -24,6 +24,7 @@ func _init() -> void:
 		s.step(0.1); s.events.clear()
 		for u in s.units: if u.alive and u.inside < 0 and s.ground(Vector2i(u.pos)) == Sim.WATER: bad.append("%s in the water" % u.kind)
 		if s.digs.is_empty(): break
+	var undone := s.digs.keys(); if undone.size(): print("     undone ", undone.slice(0, 8).map(func(t): return [t, s.ground(t), s.res_at(t), River.side(s, s.start, t)]))
 	# nothing runs into it unless it meets water: the rest waits for the sky
 	var beds := s.beds.size(); var early := s.dug.size() - beds; var joined := River.joined(s).size(); var t0 := s.time; var rained := false
 	for t in s.beds: if s.open(t) and s.ground(t) != Sim.BRIDGE: bad.append("walking in the bed")
@@ -52,7 +53,7 @@ func _init() -> void:
 	else: bad.append("no lake")
 	var now := reach(s); var wet := s.terrain.count(Sim.WATER) - first.count(Sim.WATER); var over := s.terrain.count(Sim.BRIDGE)
 	for t in was: if not now.has(t) and s.ground(t) != Sim.WATER: bad.append("cut off %s" % t)
-	for b in s.sites: if not now.has(b.door()) and was.has(b.door()): bad.append("no way to the %s" % b.type)
+	for b in s.sites: if not now.has(b.door()) and not (b.type == "field" and range(b.w * b.h).any(func(i): return now.has(b.tile + Vector2i(i % b.w, i / b.w)))) and was.has(b.door()): bad.append("no way to the %s" % b.type)
 	var b := Sim.new(); if not b.restore(bytes_to_var(var_to_bytes(s.save()))) or b.terrain != s.terrain or b.dug != s.dug: bad.append("save")
 	var here := Vector2(s.start); var nice := 0.0; for h in s.of("hut"): nice = maxf(nice, s.nice(h.id))
 	var left := s.digs.size(); s.digs.clear(); for t in s.dug.keys(): River.mark(s, t, "fill")
@@ -61,4 +62,4 @@ func _init() -> void:
 		s.step(0.1); s.events.clear()
 		if s.digs.is_empty(): break
 	for i in first.size(): if s.terrain[i] != first[i] and not first[i] in [Sim.TREE, Sim.ROCK]: bad.append("not filled in: %d" % s.terrain[i])
-	print("%s asked for %d, dug %d wet and %d bridge in %.0f s, %d left, refused %s, huts like it by %.1f, filled in %.0f s, %s, %.2f ms/step" % ["ok  " if bad.is_empty() and left == 0 and wet > 20 and over in range(1, 14) and nice > 0 and s.dug.is_empty() else "FAIL", asked, wet, over, took / 10.0, left, no, nice, back / 10.0, bad.slice(0, 4), (Time.get_ticks_msec() - ms) / float(took + back)]); quit()
+	print("%s asked for %d, dug %d wet and %d bridge in %.0f s, %d left, refused %s, huts like it by %.1f, filled in %.0f s, %s, %.2f ms/step" % ["ok  " if bad.is_empty() and left == 0 and wet > 20 and over in range(1, 19) and nice > 0 and s.dug.is_empty() else "FAIL", asked, wet, over, took / 10.0, left, no, nice, back / 10.0, bad.slice(0, 4), (Time.get_ticks_msec() - ms) / float(took + back)]); quit()

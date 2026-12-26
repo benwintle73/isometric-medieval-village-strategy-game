@@ -6,6 +6,7 @@ enum {GRASS, WATER, ROCK, TREE, SAND, PATH, BRIDGE, DITCH}
 var digs := {}      # tile: dig, fill or bridge
 var beds := {}      # dug and still dry: how full the rain has got it
 var flow_t := 0.0
+var dig_t := -1.0
 var dug := {}       # tile: what it was before it was a river
 const TICK := 0.1
 
@@ -413,7 +414,7 @@ func _next_res(u: U, p: Vector2, kind: String, r := 4) -> Vector2i:
 	for t in o.slice(0, 5): if _stand(u.pos, t).x >= 0: return t
 	return Vector2i(-1, -1)
 func _cleared(u: U, t: Vector2i, kind: String) -> void:
-	terrain[t.y * D.S + t.x] = GRASS; _a.set_point_solid(t, false); marks.erase(t); shut.clear()
+	terrain[t.y * D.S + t.x] = GRASS; _a.set_point_solid(t, false); marks.erase(t); shut.clear(); if not River.stuck(self): dig_t = time
 	var got_: int = D.HAUL[kind]; if Farm.hauls(self, Vector2(t)): got_ += got_ / 2
 	set(kind, get(kind) + got_); count(kind, got_)
 	var c := Vector2(t) + Vector2(0.5, 0.5)

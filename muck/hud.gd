@@ -758,6 +758,12 @@ func title(cont: bool) -> void:
 
 	cloud_mark()
 
+## Said while it looks online for a newer village, or the button seems dead
+func fetching() -> void:
+	if root.has_node("fetching"): return
+	var r := PanelContainer.new(); r.name = "fetching"; r.add_theme_stylebox_override("panel", round_(Color(0.10, 0.08, 0.065, 0.94), 12, 2, Vector2(18, 10))); r.add_child(text("Fetching your village...", 20, INK, bold_font)); root.add_child(r)
+	r.reset_size(); r.position = Vector2((W - r.size.x) * 0.5, H * (0.70 if tall else 0.72) - r.size.y - 14) if tall or not phone else Vector2(W - r.size.x - 18, H - r.size.y - 18)
+	main.cloud.done.connect(func(): if is_instance_valid(r): r.queue_free(), CONNECT_ONE_SHOT)
 ## Who is logged in, top right of the title
 var mark: Button
 func cloud_mark() -> void:

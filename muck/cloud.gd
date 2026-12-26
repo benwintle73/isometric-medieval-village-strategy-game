@@ -59,11 +59,13 @@ func _raw(k: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(_fi
 func _hash(b: PackedByteArray) -> String: return "" if b.is_empty() else _md5(b)
 func _md5(b: PackedByteArray) -> String: var c := HashingContext.new(); c.start(HashingContext.HASH_MD5); c.update(b); return c.finish().hex_encode()
 func playing() -> String: return "" if main.screen != "play" or main.sim == null else ("endless" if main.sim.long else "muck")
-func about(b: PackedByteArray) -> String:
+func about(b: PackedByteArray, live := false) -> String:
 	if b.is_empty(): return ""
+	if live and main.sim: return _say(main.sim)      # it is on the screen. No need to build it all again to count heads
 	var s := Sim.new(); var size := D.S; var d = bytes_to_var(b.slice(4)); var fine: bool = d is Dictionary and s.restore(d); D.S = size      # reading one in sets the size of the map
 	if not fine: return "A village"
-	return (Almanac.when(s.time) if s.long else D.M[s.mission].name) + ", %d people" % s.folk().size()
+	return _say(s)
+static func _say(s: Sim) -> String: return (Almanac.when(s.time) if s.long else D.M[s.mission].name) + ", %d people" % s.folk().size()
 
 func nudge() -> void: if on() and Time.get_ticks_msec() * 0.001 - last > 60.0: sync()
 func sync() -> void:
@@ -95,7 +97,7 @@ func _medals(rev: int) -> void:
 func _put(k: String, b: PackedByteArray) -> void:
 	if b.size() and main.whole(_file(k)).is_empty(): return      # cut short: do not put that over a good one
 	var body := "" if b.is_empty() else Marshalls.raw_to_base64(b.compress(FileAccess.COMPRESSION_GZIP))
-	var r := await ask("muck_put", {"token": token, "slot": k, "body": body, "note": about(b), "base": int(revs.get(k, 0))})
+	var r := await ask("muck_put", {"token": token, "slot": k, "body": body, "note": about(b, playing() == k), "base": int(revs.get(k, 0))})
 	if r.has("rev"): revs[k] = int(r.rev); seen[k] = _hash(b); keep()
 	elif r.get("error", "") == "newer": again = true
 func _fetch(k: String) -> void:

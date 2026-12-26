@@ -89,7 +89,10 @@ func _redo() -> void:
 	match screen:
 		"title": hud.title(_has_save()); _title_cam()
 		"campaign": hud.campaign(unlocked)
-		"play": hud.play_frame(sim); _reopen(); _zoom_fit()
+		"play":
+			var was: String = hud.tab
+			hud.play_frame(sim); _reopen(); _zoom_fit()
+			if hud.tab == "" and was in ["build", "money", "map", "army", "grow", "larder", "gather", "river"]: hud.call("open_" + was)      # turning the phone round should not shut what they were reading
 	if screen == "play" and (speed == 0 or ended): (hud.ending if ended and not sim.free else hud.menu).call()
 
 func _has_save() -> bool: return whole(SAVE).size() > 0 or whole(SAVE + ".old").size() > 0
@@ -382,7 +385,7 @@ func ui(what: String, v = null) -> void:
 		"campaign": save(); screen = "campaign"; reset_ui(); hud.campaign(unlocked)
 		"title": title()
 		"continue":
-			if cloud.busy: await cloud.done; if screen != "title" or hud.modal: return
+			if cloud.busy: hud.fetching(); await cloud.done; if screen != "title" or hud.modal: return
 			var s := _read(SAVE)
 			if s: start(s.mission, s)
 			else: hud.title(false)
@@ -391,7 +394,7 @@ func ui(what: String, v = null) -> void:
 			start(v); hud.letter(v, "begin_now")
 		"begin": start(v); hud.letter(v, "begin_now")
 		"forever":
-			if cloud.busy: await cloud.done; if screen != "title" or hud.modal: return
+			if cloud.busy: hud.fetching(); await cloud.done; if screen != "title" or hud.modal: return
 			var s := _read(SAVE2)
 			if s: start(s.mission, s)
 			else: ui("forever_new")

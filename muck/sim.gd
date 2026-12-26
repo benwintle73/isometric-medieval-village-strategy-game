@@ -1080,7 +1080,11 @@ func _dawn() -> void:
 func _pies() -> void:
 	var n := folk().size(); var to: Site = null
 	for k in ["bakery", "market", "dairy", "coop", "pasture", "fishing"]: if to == null and of(k).size(): to = of(k)[0]
-	if to == null or meals() >= n * 0.4: return
+	if meals() >= n * 0.4: return
+	if to == null:      # nowhere to put a pie, so they are eaten off the back of the cart
+		var bite := mini(n, gold / 2); gold -= bite * 2
+		for u in folk(): u.food = maxf(u.food, 60.0 if bite >= n else 35.0)
+		note("There is no larder at all, so the pie man fed them off the cart. %d gold. Build a hen house." % (bite * 2) if bite else "There is no larder and no money. The King has sent turnip soup in a bath. Build a hen house.", "bad", start); return
 	var got := mini(n, gold / 2)
 	if got >= 4: gold -= got * 2; to.stock += got; note("The larder is empty, so the pie man has been. %d pies, %d gold. Do not ask what is in them." % [got, got * 2], "coin", to.mid())
 	else: got = 2 + n / 3; to.stock += got; note("The larder is empty and so is the purse. The King has sent %d turnips. He wants the sack back." % got, "bad", to.mid())
@@ -1247,7 +1251,7 @@ func _do_folk(u: U, dt: float) -> void:
 			var way: bool = u.food <= 0 and u.task.get("k", "") == "eat" or u.water <= 0 and u.task.get("k", "") == "drink"
 			if way: u.task["brink"] = u.task.get("brink", 0.0) + dt; if u.task.brink < 45.0: spared[u.id] = time + 1.5      # and a moment to turn round between the drink and the dinner
 			if u.task.get("k", "") == "hide" or _near_beast(u.pos, 9.0): spared[u.id] = time + 6.0      # not while something is after them
-			if time >= famine and spared.get(u.id, 0.0) < time: famine = time + 40.0; note("There is %s. Build more, or make it cheaper." % ("not enough food" if u.food <= 0 else "not enough water in reach"), "bad", u.pos); _hurt(u, 3.0, null, "starved" if u.food <= 0 else "died of thirst")
+			if time >= famine and spared.get(u.id, 0.0) < time: famine = time + 40.0; note("%s could not get to the food in time. There is some, but it is too far off." % u.name if u.food <= 0 and meals() > folk().size() / 2 else "There is %s. Build more, or make it cheaper." % ("not enough food" if u.food <= 0 else "not enough water in reach"), "bad", u.pos); _hurt(u, 3.0, null, "starved" if u.food <= 0 else "died of thirst")
 		else: _hurt(u, dt * (0.4 if long else 1.1) if u.hp >= 3.0 else 3.0, null, "starved" if u.food <= 0 else "died of thirst")
 		if not u.alive: return
 	elif u.ill != "": if u.hp > u.top() * 0.45: u.hp -= dt * 0.5
@@ -1772,7 +1776,7 @@ func _die(u: U, how: String) -> void:
 		for c in units: if c.lure == u.id: c.lure = -1
 		graves.append({"pos": Vector2(Vector2i(u.pos)) + Vector2(0.5, 0.5), "name": u.name, "age": int(u.age), "id": died, "t": time, "s": -1, "by": -1})
 		var loose := graves.filter(func(g): return g.get("s", -1) < 0 and g.get("by", -1) < 0)
-		if loose.size() > (8 if long else 24): graves.erase(loose[0])
+		if loose.size() > (24 if not long or of("cemetery").size() else 8): graves.erase(loose[0])
 		note("%s %s, aged %d." % [u.name, how, int(u.age)], "bad", u.pos)
 	elif u.kind in D.STOCK: note("%s the %s has been eaten." % [u.name, u.kind], "bad", u.pos)
 	else:

@@ -271,6 +271,7 @@ func open_who(ids: Array) -> void:
 		live["tip"] = fold(text(("Tap" if main.touch else "Click") + " a place, a cow, a beast or a building to give an order." if u.grown() else "Too small to work. Wait until 14.", 14, SOFT)); v.add_child(live.tip)
 	else:
 		c.add_child(text(u.name if u.name != "" else D.UNIT[u.kind].name, 23, INK, head_font)); live["about"] = fold(text("", 15, SOFT)); c.add_child(live.about); h.add_child(_x())
+		if Maureen.is_her(sim, u) and u.home < 0: _maureen(v)
 		if u.kind in D.PETS: v.add_child(fold(text("Choose somebody, then %s %s. It cheers them up." % ["tap" if main.touch else "click", u.name], 14, SOFT)))
 	_place_sheet()
 
@@ -282,6 +283,33 @@ func _tell(v: Control, us: Array) -> void:
 	if us.all(func(u): return u.job != ""): all += [["War", "tab", "army", "isword", RED], ["Come home", "home", null, "", PAPER]]
 	else: all += [["Chop", "do", "wood", "iaxe", GREEN], ["Dig", "do", "stone", "ipick", GREEN], ["Rest", "do", "rest", "iheart", PAPER]]
 	for q in all: r.add_child(button(q[0], q[4], func(): main.ui(q[1], q[2]), q[3], 16, Vector2(10, 8)))
+
+## Two ways to shift her, and what each will cost
+func _maureen(v: Control) -> void:
+	v.add_child(fold(text("Ropes do not work on Maureen. Eggs do, but she wants one every few steps. So does %s, but not gently." % Maureen.dog(sim).name if sim.star.tries > 0 else "She used to be the King's. Click a villager and send them over, and see what she thinks." if not main.touch else "She used to be the King's. Tap a villager and send them over, and see what she thinks.", 15, INK)))
+	if sim.star.tries == 0: return
+	for q in [["eggs", "Lay a trail of eggs", GREEN, "iegg"], ["dog", "Send %s" % Maureen.dog(sim).name, GOLD, "ifolk"]]:
+		var r := box(false, 10); v.add_child(r); var b := button(q[1], q[2], func(): main.ui("try", q[0]), q[3] if q[0] == "eggs" else "", 17, Vector2(12, 9)); b.custom_minimum_size.x = 190; r.add_child(b); live[q[0]] = b
+		var l := fold(text("", 14, SOFT)); grow(l); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); live[q[0] + "_say"] = l
+func _maureen_live() -> void:
+	if not live.has("eggs"): return
+	var n := Maureen.price(sim); var have := sim.meals(); var e: String = Maureen.cannot(sim, "eggs"); var k: String = Maureen.cannot(sim, "dog")
+	live.eggs.disabled = e != ""; live.dog.disabled = k != ""
+	live.eggs_say.text = e if e != "" else "From here, about %d meals. You have %d%s. She will love you for it." % [n, have, "" if have >= n else ", so wait until she is nearer"]
+	live.dog_say.text = k if k != "" else ("Free and quick. She goes %sand sulks after: no milk for a while." % ("straight through the hen house, " if sim.of("coop").size() else ""))
+func maureen_letter() -> void:
+	var v := _modal(540, [button("Send her back  +90", GOLD, func(): main.ui("answer", "give"), "icoin", 18), button("Keep Maureen", GREEN, func(): main.ui("answer", "keep"), "", 20)])
+	var h := box(false, 12); v.add_child(h); var c := box(true, -2); grow(c); h.add_child(c); c.add_child(text("By royal messenger", 15, SOFT, bold_font)); c.add_child(text("About my cow", 28, INK, head_font)); h.add_child(pic("king", 76))
+	v.add_child(fold(text(Maureen.letter(sim), 17, INK)))
+	v.add_child(fold(text("Keep her and she counts towards your four%s. Send her back and you will need a calf." % (", and gives twice the milk" if sim.star.how == "eggs" else ""), 15, SOFT)))
+## Why there are not more people yet
+func open_grow() -> void:
+	var v := _open(520, "grow"); _head(v, "Who is having a baby?", "Babies come at dawn, to couples with a hut, food and a good mood.")
+	live["dawn"] = text("", 16, INK, bold_font); v.add_child(live.dawn); var all := sim.growth(); var hut := false
+	for q in all.slice(0, 5): v.add_child(fold(text("%s %s." % [q[0], q[1]], 16, Color(0.66, 0.80, 0.45) if q[2] else INK))); hut = hut or "hut" in q[1] and not "children" in q[1]
+	if all.is_empty(): v.add_child(fold(text("There is nobody to pair up. That is a problem.", 16, INK)))
+	if hut and "hut" in sim.m().build: v.add_child(button("Build a hut", GREEN, func(): main.ui("place", "hut"), "ihammer", 18, Vector2(12, 8)))
+	_place_sheet()
 
 func open_army() -> void:
 	var a := sim.army(); var v := _open(520, "army"); var n := {}
@@ -334,6 +362,7 @@ func _live() -> void:
 			for c in live.cards:
 				for q in c[0]: q[0].add_theme_color_override("font_color", INK if sim.get(q[1]) >= q[2] else ALARM)
 				c[2].modulate.a = 1.0 if sim.short(c[1]) == "" else 0.6
+		"grow": live.dawn.text = "Dawn in %d seconds." % ceili(sim.to_dawn() / maxf(main.PACE[main.speed], 0.35))
 		"gather": live.n.text = "%d marked. Tap one again to leave it be." % sim.marks.size() if sim.marks.size() else "Tap trees and rocks to mark them."
 		"money":
 			var f := sim.folk(); var mm: float = f.reduce(func(a, u): return a + u.mood, 0.0) / maxf(1, f.size())
@@ -349,7 +378,8 @@ func _live() -> void:
 				live.about.text = "%s, %d%s" % ["Girl" if u.girl and not u.grown() else ("Boy" if not u.grown() else (u.job.capitalize() if u.job != "" else ("Woman" if u.girl else "Man"))), int(u.age), (", with " + mate.name) if mate else ("" if not u.grown() else ", single")]
 				live.doing.text = u.doing; live.food.value = u.food; live.water.value = u.water; live.hp.value = 100.0 * u.hp / u.top()
 				if live.has("mana"): live.mana.value = u.mana
-			elif u.kind == "cow": live.about.text = "Loose. Send somebody to lead her to a pasture." if u.home < 0 else ("Still a calf." if u.calf > 0 else ("Ready to milk." if u.ready >= 1 else "Making milk. Do not rush her."))
+			elif Maureen.is_her(sim, u) and u.home < 0: live.about.text = u.doing + "."; _maureen_live()
+			elif u.kind == "cow": live.about.text = "Sulking. No milk until she has got over the dog." if Maureen.is_her(sim, u) and sim.star.sulk > 0 else "Loose. Send somebody to lead her to a pasture." if u.home < 0 else ("Still a calf." if u.calf > 0 else ("Ready to milk." if u.ready >= 1 else "Making milk. Do not rush her."))
 			elif u.kind == "undertaker": live.about.text = "Undertaker. %s" % (u.doing if not u.task.is_empty() else D.UNDER[u.look][1])
 			elif u.kind in D.PETS:
 				var o := sim.unit(u.lure)
@@ -444,6 +474,7 @@ func welcome() -> void:
 func _goals() -> void:
 	if sim.long: _jobs(); return
 	var s := ""; var list: Array = sim.m().goal if not sim.free else []
+	if sim.star.is_empty(): list = list.filter(func(g): return g[0] != "maureen")      # a village from before she came
 	for g in list: s += str(sim.goal_text(g))
 	s += str(sim.days_left(), sim.owed)
 	if s == sig: return
@@ -452,6 +483,7 @@ func _goals() -> void:
 	for g in list:
 		var q := sim.goal_text(g); var ok: bool = q[1] >= q[2]
 		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(GREEN if ok else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
+		if g[0] == "people": p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: main.audio.play("click"); main.ui("grow"))
 		p.add_child(text(("%s  %d / %d" % q) if q[2] > 1 else (q[0] + (": done" if ok else "")), 15, Color.WHITE, bold_font)); goals.add_child(p)
 	var more: Array = []
 	if sim.days_left() >= 0: more.append(["Days left  %d" % sim.days_left(), sim.days_left() <= 2])
@@ -483,6 +515,8 @@ static func advice(s: Sim, touch: bool) -> Array:
 	if s.of("pasture", false).is_empty() and can.call("pasture"): return ["Build a pasture for the cows", "place:pasture"]
 	if s.of("pasture").size() and s.pasture_room():
 		var loose := s.cows().filter(func(c): return c.home < 0 and c.lure < 0 and s.seen(Vector2i(c.pos)))
+		loose = loose.filter(func(c): return not Maureen.is_her(s, c))
+		if s.tame() > 0 and Maureen.loose(s) and s.star.state == "loose": return ["Now for Maureen" if s.star.tries == 0 else "Maureen is still out", "maureen"]
 		if loose.size() and s.tame() < 2: return ["Send a villager to fetch a cow", "herd"]
 	if s.empty_hut() == null and s.of("hut").size() == s.of("hut", false).size() and can.call("hut") and s.grown().any(func(u): return u.mate < 0): return ["Build a hut so the single ones can pair up", "place:hut"]
 	if s.of("hut").size() < 2 and can.call("hut"): return ["Build a second hut", "place:hut"]
@@ -498,6 +532,7 @@ static func advice(s: Sim, touch: bool) -> Array:
 	for k in ["tower", "church", "wizard"]:
 		var j: String = D.TRAIN[k][0]
 		if s.of(k).size() and s.gold >= D.TRAIN[k][1] + 20 and not s.folk().any(func(u): return u.job == j or u.task.get("k", "") == "train"): return ["Train a %s" % j, "site:%d" % s.of(k)[0].id]
+	for g in d.goal: if g[0] == "people" and s.folk().size() < g[1]: return ["Who is having a baby?", "grow"]
 	return ["", ""]
 
 func refresh(dt: float) -> void:
@@ -549,7 +584,7 @@ func letter(n: int, go: String) -> void:
 	v.add_child(fold(text(d.letter, 17, INK)))
 	var g := box(true, 4); v.add_child(g); g.add_child(text("To win", 19, INK, head_font))
 	for q in d.goal:
-		var say_: String = {"people": "Have %s people", "cows": "Fence in %s cows", "gold": "Hold %s gold", "item": "Find the %s", "kill": "Destroy the %s", "meals": "Have %s meals put by", "born": "%s babies born"}[q[0]] % str(q[1])
+		var say_: String = {"people": "Have %s people", "cows": "Fence in %s cows", "gold": "Hold %s gold", "item": "Find the %s", "kill": "Destroy the %s", "meals": "Have %s meals put by", "born": "%s babies born", "maureen": "Settle the matter of Maureen%s"}[q[0]] % (str(q[1]) if q[0] != "maureen" else "")
 		if q[0] == "kill" and q[2] > 1: say_ = "Kill %d %s" % [q[2], {"wolf": "wolves", "giant": "giants"}[q[1]]]
 		g.add_child(text("•  " + say_, 17, INK, bold_font))
 	if d.has("by"): g.add_child(text("•  In %d days" % d.by, 17, INK, bold_font))
@@ -579,7 +614,7 @@ func ending() -> void:
 	var win := sim.result == "win"; var last := sim.mission == D.M.size() - 1
 	var foot := [button("Play on", PAPER, func(): main.ui("free"), "", 18), button("Next" if not last else "The end", GREEN, func(): main.ui("next"), "", 21)] if win else [button("Leave", PAPER, func(): main.ui("quit"), "", 18), button("Try again", GREEN, func(): main.ui("begin", sim.mission), "", 21)]
 	var v := _modal(480, foot); var c := pic("king" if win else "grave", 104); v.add_child(c)
-	for q in [text("Well done" if win else "Oh dear", 36, Color(0.90, 0.76, 0.45) if win else ALARM, head_font), fold(text(sim.why, 18, INK))]: q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(q)
+	for q in [text("Well done" if win else "Oh dear", 36, Color(0.90, 0.76, 0.45) if win else ALARM, head_font), fold(text(" ".join([sim.why, Maureen.ending(sim) if win and sim.mission == 0 else ""]), 18, INK))]: q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(q)
 	var l := text("%d people   %d born   %d buried   %d gold" % [sim.folk().size(), sim.born, sim.died, sim.gold], 15, SOFT, bold_font); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 
 func title(cont: bool) -> void:
@@ -847,7 +882,7 @@ class Over extends Control:
 			if p.x < -40 or p.y < -40 or p.x > size.x + 40 or p.y > size.y + 40: continue
 			if (sel or u.hp < u.top() * 0.95) and u.hp > 0:
 				var w := 30.0 if u.kind != "giant" else 70.0; draw_rect(Rect2(p + Vector2(-w * 0.5 - 1.5, -7.5), Vector2(w + 3, 7)), Color(0.05, 0.04, 0.03, 0.85)); draw_rect(Rect2(p + Vector2(-w * 0.5, -6), Vector2(w * clampf(u.hp / u.top(), 0, 1), 4)), Color(0.48, 0.60, 0.24) if u.kind == "folk" or u.kind == "cow" else Color(0.72, 0.18, 0.12))
-			if u.name != "" and u.kind != "folk" and (sel or (u.kind in D.PETS and v.zoom < 27.0)):
+			if u.name != "" and u.kind != "folk" and (sel or u.look >= 100 or (u.kind in D.PETS and v.zoom < 27.0)):
 				var nw := hud.bold_font.get_string_size(u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x; var np := p + Vector2(-nw * 0.5, -10 if u.hp >= u.top() * 0.95 and not sel else -14); draw_string_outline(hud.bold_font, np, u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0.05, 0.04, 0.03, 0.8)); draw_string(hud.bold_font, np, u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.93, 0.76))
 			if u.kind == "folk" and not says.has(u.id) and (u.food < 12 or u.water < 12): draw_texture_rect(Icons.tex("iegg" if u.food < u.water else "idrop"), Rect2(p + Vector2(-13, -36 + sin(u.age * 60.0) * 2.0), Vector2(26, 26)), false)
 			if says.has(u.id):

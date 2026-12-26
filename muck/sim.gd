@@ -180,6 +180,7 @@ func new_game(n: int, sd := -1, is_free := false, forever := false) -> void:
 	for i in 5:
 		var p := _free_near(Vector2(rng.randf_range(5, D.S - 5), rng.randf_range(5, D.S - 5)))
 		if p.distance_to(start) > 12: _item("chest", p)
+	if d.get("maureen", false) and not long: Maureen.arrive(self)
 	raid_t = (d.raid[1] * 1.15 if not long else 280.0) if d.has("raid") else 1e9
 	_explore()
 	_pets()
@@ -781,6 +782,23 @@ func _any_roof(u: U) -> int:
 func crowded() -> bool: return long and folk().size() >= Long.CROWD
 func kids_in(h: int) -> int: return folk().filter(func(u): return u.home == h and u.age < D.ADULT).size()
 
+## What is holding up the next baby, in words: [couple, what about them, whether that is good news]
+func growth() -> Array:
+	var o := []
+	for w in grown().filter(func(u): return u.girl and u.mate >= 0):
+		var dad := unit(w.mate); var both: String = "%s and %s" % [w.name, dad.name] if dad else w.name; var h := site(w.home)
+		if h == null or dad == null or dad.home != w.home: o.append([both, "have no hut of their own", false])
+		elif w.age >= 48: o.append([both, "have done their bit", false])
+		elif w.food < 15: o.append([w.name, "is too hungry", false])
+		elif w.mood <= 30: o.append([w.name, "is too fed up. Try cheaper food", false])
+		elif kids_in(w.home) >= 4 * Long.HOLD[h.style]: o.append([both, "have a hut full of children", false])
+		elif w.baby > 0: o.append([w.name, "is still getting over the last one. Not until the dawn after next" if w.baby > to_dawn() else "will be ready again by dawn", w.baby <= to_dawn()])
+		else: o.append([both, "may have a baby at dawn", true])
+	var men := grown().filter(func(u): return not u.girl and u.mate < 0); var ladies := grown().filter(func(u): return u.girl and u.mate < 0)
+	for a in men: for b in ladies:
+		if suited(a, b): o.append(["%s and %s" % [a.name, b.name], "need a hut" if empty_hut() == null else "are making eyes at each other", empty_hut() != null]); ladies.erase(b); break
+	return o
+func to_dawn() -> float: return D.DAY - fposmod(time, D.DAY)
 func _trying(u: U) -> bool:
 	if not u.girl or u.mate < 0 or u.home < 0 or u.baby > 0 or u.age >= 48 or u.mood <= 30 or u.food < 15 or not u.grown(): return false
 	var dad := unit(u.mate)
@@ -800,14 +818,14 @@ func _dawn() -> void:
 		if u.girl and u.mate >= 0 and u.home >= 0 and u.baby <= 0 and u.age < 48 and u.mood > 30:
 			var dad := unit(u.mate)
 			if dad == null or dad.home != u.home or u.food < 15 or site(u.home) == null or kids_in(u.home) >= 4 * Long.HOLD[site(u.home).style] or crowded(): continue
-			if rng.randf() < (0.98 if bless > 0 else 0.85):
+			if rng.randf() < (0.95 if bless > 0 else 0.66):
 				var h := site(u.home)
 				var b := _folk(rng.randf() < 0.5, Vector2(h.door()) + Vector2(0.5, 0.5))
 				if b.girl:
 					var free_names := D.DAUGHTERS.filter(func(n): return not n in named)
 					if free_names.size(): b.name = free_names[0]; named.append(b.name)
 				b.age = 0.5; b.mum = u.id; b.home = u.home; b.hp = b.top()
-				u.baby = 45.0
+				u.baby = 80.0
 				born += 1
 				note("%s has had a baby %s. They have named %s %s." % [u.name, "girl" if b.girl else "boy", "her" if b.girl else "him", b.name], "good", b.pos)
 				ev("born", {"at": b.pos}); say(dad, "baby")
@@ -868,6 +886,7 @@ func _traps() -> void:
 
 func goal_text(g: Array) -> Array:       # text, have, want
 	match g[0]:
+		"maureen": return ["Settle Maureen", 1 if Maureen.settled(self) else 0, 1]      # a village saved before she came has no such worry
 		"people": return ["People", folk().size(), g[1]]
 		"cows": return ["Cows fenced", tame(), g[1]]
 		"gold": return ["Gold", gold, g[1]]
@@ -909,7 +928,7 @@ func _grow(dt: float) -> void:
 					if b.raw > 65:
 						b.raw = 0
 						var c := _spawn("cow", b.mid() + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) if not full else _free_near(Vector2(b.door()) + Vector2(0.5, 1.5)))
-						c.home = b.id if not full else -1; c.look = h[0].look; c.calf = 60.0
+						c.home = b.id if not full else -1; c.look = h[0].look % 3; c.calf = 60.0
 						note("A calf. All legs and opinions.", "good", b.mid()); ev("moo")
 
 # ------------------------------------------------------------------ walking
@@ -1105,7 +1124,7 @@ func _jobs(u: U) -> Array:
 						if c.ready >= 1 and c.calf <= 0 and _claims("milk", "u", c.id, u) < 1: add.call(-4.0, s, {"k": "milk", "b": s.id, "u": c.id}); break
 				if herd(s).size() + _claims_herd(s) < 5:
 					for c in cows():
-						if c.home < 0 and c.lure < 0 and c.pos.distance_to(s.mid()) < 13 and seen(Vector2i(c.pos)) and _claims("herd", "u", c.id, u) < 1:
+						if c.home < 0 and c.lure < 0 and not Maureen.is_her(self, c) and c.pos.distance_to(s.mid()) < 13 and seen(Vector2i(c.pos)) and _claims("herd", "u", c.id, u) < 1:
 							o.append({"at": c.pos, "p": -1.0, "t": {"k": "herd", "u": c.id}}); break
 	if not kid and marks.size():
 		var near := marks.keys().filter(func(t): return not _chopped_by_other(t, u))
@@ -1189,11 +1208,13 @@ func _work(u: U, dt: float) -> void:
 			if c == null or p == null or c.home >= 0: if c: c.lure = -1
 			if c == null or p == null or c.home >= 0: _task(u, {}); return
 			if c.lure != u.id:
-				if u.pos.distance_to(c.pos) < 1.3:
+				if Maureen.is_her(self, c) and star.state != "eggs" and u.pos.distance_to(c.pos) < 2.4: Maureen.bolt(self)
+				elif u.pos.distance_to(c.pos) < 1.3:
 					c.lure = u.id; say(u, "cow"); ev("moo"); u.goal = Vector2i(-1, -1)
 				else: _walk(u, Vector2i(c.pos), dt, 1.0, 1.2)
 			elif u.pos.distance_to(c.pos) > 3.2: u.anim = "wave"; u.face = (c.pos - u.pos).normalized()
 			elif _walk(u, Vector2i(p.mid()), dt, 0.62) and c.pos.distance_to(p.mid()) < 2.4:
+				if Maureen.is_her(self, c): _task(u, {}); Maureen.fenced(self, c, p); return
 				c.home = p.id; c.lure = -1; c.hold = Vector2(-1, -1); c.goal = Vector2i(-1, -1); c.path = []
 				ev("moo"); ev("fenced", {"at": c.pos})
 				_task(u, {})
@@ -1457,6 +1478,7 @@ func _do_cow(c: U, dt: float) -> void:
 	c.ready = minf(1.0, c.ready + dt / 34.0)
 	c.calf = maxf(0, c.calf - dt)
 	if c.hp < c.top(): c.hp += dt
+	if Maureen.is_her(self, c) and Maureen.live(self, c, dt): return
 	if c.lure >= 0:
 		var l := unit(c.lure)
 		if l == null or not l.alive or l.task.get("k", "") != "herd": c.lure = -1
@@ -1509,6 +1531,11 @@ func _tag_along(p: U, to: Vector2, dt: float, k: float) -> void:      # only loo
 	if p.goal.x < 0 or p.path.is_empty() or Vector2(p.goal).distance_to(to) > 2.0: _walk(p, Vector2i(to), dt, k)
 	else: _walk(p, p.goal, dt, k)
 func _do_pet(p: U, dt: float) -> void:
+	if star.get("state", "") == "dog" and p == Maureen.dog(self):      # told to see to her
+		var her := Maureen.cow(self); p.wait = 0; p.hold = Vector2(-1, -1)
+		if p.pos.distance_to(her.pos) > 1.3: _tag_along(p, her.pos, dt, 1.5)
+		if time - woof > 1.6: woof = time; ev("bark", {"at": p.pos, "id": p.id})
+		return
 	p.calf = maxf(0, p.calf - dt); p.think -= dt
 	if p.kind == "dog":
 		if p.think <= 0:
@@ -1628,7 +1655,8 @@ func _prey(b: U) -> int:
 
 # ------------------------------------------------------------------ keeping it
 
-const KEEP := ["mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+var star := {}      # Maureen. See maureen.gd
+const KEEP := ["star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

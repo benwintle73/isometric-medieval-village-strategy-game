@@ -6,6 +6,8 @@ static func act(s: Sim) -> void:
 	var ppl := s.folk().size()
 	var adults := s.grown().size()
 	var want := func(t: String) -> bool: return t in allow
+	if Maureen.loose(s) and s.star.state == "loose" and s.pasture_room(): Maureen.attempt(s, "eggs" if s.meals() > Maureen.price(s) else "dog")
+	if s.star.get("state", "") == "in" and s.star.answer == "": Maureen.answer(s, "keep")
 	for f in s.of("field"): if s.needs_sowing(f): s.set_sow(f.id)
 	var plan: Array = []
 	var aim := {}

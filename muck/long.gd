@@ -178,7 +178,7 @@ static func tick(s: Sim) -> void:
 	if want > s.era: s.era = want; s.ev("age", {"n": want})
 	s.fix_t -= 0.5
 	if s.fix_t <= 0:
-		s.fix_t = 8.0 / hurry      # one house at a time
+		s.fix_t = 25.0 / hurry      # one house at a time
 		var old := s.sites.filter(func(b): return b.done and b.style < s.era and b.type != "field" and not b.type in D.ALWAYS)
 		if old.size():
 			old.sort_custom(func(a, b): return a.mid().distance_squared_to(s.start) < b.mid().distance_squared_to(s.start))

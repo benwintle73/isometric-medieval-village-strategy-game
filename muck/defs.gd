@@ -170,10 +170,10 @@ const TALK := {
 
 const PART := 6                  # missions on the first map; the rest are on the second
 const M := [
-	{"id": "banished", "name": "Banished", "icon": "hut", "at": Vector2(0.13, 0.76), "seed": 11, "gold": 260, "men": 2, "women": 2, "cows": 3, "tame": 0,
+	{"id": "banished", "name": "Banished", "icon": "hut", "at": Vector2(0.13, 0.76), "seed": 11, "gold": 260, "men": 2, "women": 2, "cows": 3, "tame": 0, "maureen": true,
 		"build": ["hut", "well", "coop", "pasture"], "have": ["hut", "well"], "wild": 0,
-		"goal": [["people", 7], ["cows", 4]],
-		"letter": "To whom it may concern (you),\n\nYou were asked whether the King looked fat in his new armour. You said \"compared to what?\"\n\nYou are therefore banished to Lower Muckle, which has two couples, some loose cows and a smell. Make something of it. Grow the village to seven people and get four cows behind a fence, and His Majesty may forget why he is cross.\n\nKing Osbert the Loud",
+		"goal": [["people", 7], ["cows", 4], ["maureen", 1]],
+		"letter": "To whom it may concern (you),\n\nYou were asked whether the King looked fat in his new armour. You said \"compared to what?\"\n\nYou are therefore banished to Lower Muckle, which has two couples, some loose cows and a smell. One of the cows is mine. She answers to Maureen, or rather she does not. Make something of it. Grow the village to seven people and get four cows behind a fence, and His Majesty may forget why he is cross.\n\nKing Osbert the Loud",
 		"won": "The King has forgotten why he was cross. He is now cross about something else."},
 	{"id": "rent", "name": "The Rent Is Due", "icon": "bakery", "at": Vector2(0.30, 0.55), "seed": 27, "gold": 300, "men": 3, "women": 3, "cows": 4, "tame": 0,
 		"build": ["hut", "well", "coop", "pasture", "field", "bakery", "tower"], "have": ["hut", "well", "coop"], "wild": 1, "raid": ["wolf", 110.0, 1],

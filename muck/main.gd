@@ -285,6 +285,9 @@ func _event(e: Dictionary) -> void:
 			if frisky.size() < 3 and not frisky.any(func(f): return f.b == e.b): frisky.append(e)
 		"buried": audio.play("scythe", 0.6 * near.call(e.at)); view.burst(Vector3(e.at.x, 0.2, e.at.y), Color(0.42, 0.33, 0.24), 12, 1.0, 0.8, "dust")
 		"trained": audio.play("magic", 0.8)
+		"bolt": audio.play("boing", 0.6); ui("maureen")
+		"smash": audio.play("boing", 0.7); view.burst(Vector3(e.at.x, 0.6, e.at.y), Color(1, 0.86, 0.45), 26, 3.0, 1.4)
+		"maureen": if hud.modal == null: _osbert(not e.has("again"))
 		"moo", "fenced": audio.play("moo", 0.7, 0.12, 0.6)
 		"bark": audio.play("bark%d" % (randi() % 2), 0.6 * near.call(e.at), 0.08, 0.7)
 		"splash": audio.play("glug", 0.4 * near.call(e.at), 0.2)
@@ -341,6 +344,14 @@ func ui(what: String, v = null) -> void:
 				"money": hud.open_money()
 				"map": hud.open_map()
 				"army": hud.open_army()
+		"grow": reset_ui(); hud.open_grow()
+		"maureen":
+			var her := Maureen.cow(sim); if her: pick([her.id]); go(her.pos)
+		"try":
+			var e := Maureen.attempt(sim, v)
+			if e != "": hud.say(e, "bad")
+			else: ui("close"); go(Maureen.cow(sim).pos); hud.say("%s, fetch!" % Maureen.dog(sim).name if v == "dog" else "One egg at a time. Do not run out.", "")
+		"answer": Maureen.answer(sim, v); hud.shut(); save()
 		"war": _war(int(v))
 		"scout":
 			var p := sim.unknown()
@@ -517,6 +528,13 @@ func _troops(p: Vector2, id: int) -> void:
 	sim.order(a, p, id)
 	for i in a: if sim.unit(i).task.get("k", "") == "fight": sim.unit(i).task["all"] = true
 	ui("close")
+## Let her be seen going in, then the post comes
+func _osbert(first := true) -> void:
+	var s := sim
+	if not first: hud.maureen_letter(); return
+	view.burst(Vector3(Maureen.cow(s).pos.x, 1.2, Maureen.cow(s).pos.y), Color(1, 0.8, 0.3), 40, 3.6, 2.0); audio.play("win", 0.5); go(Maureen.cow(s).pos)
+	await get_tree().create_timer(3.0).timeout
+	if sim == s and screen == "play" and s.star.answer == "" and s.result == "": ui("close"); hud.maureen_letter()
 func _aim(p: Vector2) -> void:
 	var c := _caster(spell); var e := "Not enough magic yet" if c == null else sim.cast(c.id, spell, view.ground_at(p))
 	if e != "": hud.say(e, "bad")

@@ -34,7 +34,7 @@ var phase := randf() * 7.0
 
 static func signature(u: U) -> String:
 	if u.kind == "undertaker": return "undertaker%d%d" % [u.look, era]
-	if u.kind != "folk": return u.kind + str(u.look % 3 if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
+	if u.kind != "folk": return u.kind + str((u.look % 3 if u.look < 100 else 9) if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
 	return "%s%d%s%d%d" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58)]
 
 var horse: Puppet
@@ -52,8 +52,16 @@ func build(u: U) -> void:
 		if kind == "cow": var h: Array = HIDE[u.look % 3]; body.dye([h[0], h[1], h[1], h[1], h[1], h[1], Color.WHITE, Color.WHITE, h[1]])
 		elif kind in D.PETS: var h: Array = COAT[kind][u.look % COAT[kind].size()] if kind != "dog" or not LAB.has(u.look) else [LAB[u.look], LAB[u.look]]; body.dye([h[0], h[1], h[1], h[1], COLLAR[u.id % 4], h[1], Color.WHITE, Color.WHITE, h[-1]])
 		else: body.dye([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
+		if kind == "cow" and u.look >= 100: _crown()
 		if kind == "wolf": body.mat.set_shader_parameter("glow", 0.5)
 
+## The King's second best
+func _crown() -> void:
+	var top := BoneAttachment3D.new(); top.bone_name = "head"; body.skel.add_child(top); var hat := Node3D.new(); top.add_child(hat); hat.position = Vector3(0, 0.20, 0.02); hat.rotation.x = -0.12
+	var gold := StandardMaterial3D.new(); gold.albedo_color = Color(0.95, 0.70, 0.22); gold.metallic = 0.55; gold.roughness = 0.35; gold.emission_enabled = true; gold.emission = Color(0.30, 0.19, 0.03)
+	var band := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.125; c.bottom_radius = 0.11; c.height = 0.07; c.radial_segments = 14; c.material = gold; band.mesh = c; hat.add_child(band)
+	for i in 7:
+		var p := MeshInstance3D.new(); var s := CylinderMesh.new(); s.top_radius = 0.0; s.bottom_radius = 0.035; s.height = 0.10; s.radial_segments = 6; s.material = gold; p.mesh = s; p.position = Vector3(cos(i * TAU / 7) * 0.108, 0.075, sin(i * TAU / 7) * 0.108); hat.add_child(p)
 func _person(u: U) -> void:
 	var l := u.look; var old := u.age >= 58; var kid := u.age < D.ADULT; var girl := u.girl
 	var skin: Color = SKIN[l % 5]; var hair: Color = HAIR[(l / 5) % 5]; var main: Color = CLOTH[(l / 25) % 8]; var hose: Color = HOSE[(l / 3) % 4]; var trim := Color(0.62, 0.57, 0.47); var hide := Color(0.27, 0.18, 0.12)

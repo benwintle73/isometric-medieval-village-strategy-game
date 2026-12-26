@@ -96,7 +96,7 @@ const CALLED := {
 	"cat": [["Tiddles", false], ["Marmalade", false], ["Soot", true], ["Lady Paws", true], ["Colin", false], ["Mittens", true], ["Kevin", false], ["Pudding", true]],
 	"pig": ["Crackling", "Sir Loin", "Hamlet", "Duchess", "Pork Chop", "Gammon", "Percy", "Big Brenda", "Truffles", "Chipolata", "Lord Trotter", "Rasher", "Snouty", "Kevin"],
 	"sheep": ["Shaun", "Baabara", "Woolly Jumper", "Mint Sauce", "Lambert", "Fluff", "Ewenice", "Cardigan", "Dolores", "Ramsay", "Sheila", "Nimbus", "Doris", "Merlin"],
-	"horse": [["Dobbin", false], ["Clover", true], ["Thunder", false], ["Midnight", true], ["Honey", true], ["Captain", false], ["Bramble", true], ["Trevor", false]],
+	"horse": [["Rebel", false], ["Dobbin", false], ["Clover", true], ["Thunder", false], ["Midnight", true], ["Honey", true], ["Captain", false], ["Bramble", true], ["Trevor", false]],
 	"cow": ["Buttercup", "Daisy", "Gertrude", "Bluebell", "Moolissa", "Bessie", "Doreen", "Clementine", "Petal", "Brenda", "Primrose", "Big Sue", "Peaches", "Maureen", "Truffle", "Marigold", "Barbara", "Dumpling", "Heather", "Nora", "Poppy", "Winnie", "Blossom", "Pam", "Custard", "Hilda", "Tulip", "Sheila", "Muffin", "Ethel"]}
 const BREED := ["Boxer", "Boxer", "Boxer", "Boxer", "Sheepdog", "Labrador", "Terrier", "Sausage dog", "Greyhound", "Labrador", "Labrador"]      # by look; the first four are boxers in four coats
 const SMALL := ["wolf", "wasp", "zombie", "raider"]      # what farmhands will take on

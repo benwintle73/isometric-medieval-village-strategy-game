@@ -1837,7 +1837,7 @@ func _pets() -> void:
 	for k in D.PETS: while pets(k).size() < (4 if k == "dog" else 2): _pet(k, start)
 func _pet(kind: String, p: Vector2) -> U:
 	var used := pets(kind).map(func(c): return c.name); var all: Array = D.CALLED[kind]; var i := 0
-	if kind != "dog": i = dice.randi() % all.size()      # dogs come in order: Summer first, then one of most sorts
+	if kind == "cat" or used.size(): i = dice.randi() % all.size() if kind != "dog" else 0      # dogs come in order: Summer first, then Remi, then one of most sorts. The first horse is always Rebel
 	while all[i % all.size()][0] in used and used.size() < all.size(): i += 1
 	var u := U.new(); u.id = next; next += 1; u.kind = kind; u.name = all[i % all.size()][0]; u.girl = all[i % all.size()][1]; u.hp = u.top(); u.look = i % all.size() if kind != "dog" else all[i % all.size()][2]
 	u.pos = _spot(p, 5.0); u.pos = p + Vector2(0, 2) if u.pos.x < 0 else u.pos + Vector2(0.5, 0.5); units.append(u); _byid[u.id] = u; return u
@@ -2048,5 +2048,8 @@ func restore(d: Dictionary) -> bool:
 	Span.settle(self)
 	if not pets("dog").any(func(u): return u.name == "Remi"):      # one of the sheepdogs is always Remi
 		for u in pets("dog"): if u.look == 4: u.name = "Remi"; break
+	var nags := pets("horse")
+	if nags.size() and not nags.any(func(u): return u.name == "Rebel"):
+		nags.sort_custom(func(p, q): return int(p.girl) * 1000000 + p.id < int(q.girl) * 1000000 + q.id); nags[0].name = "Rebel"
 	_pets()      # a village saved before there were any gets some
 	return true

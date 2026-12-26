@@ -109,6 +109,7 @@ func _ready() -> void:
 		var pl: Dictionary = m.sim.plans[0]; for t in m.sim.marks.keys(): m.sim._cleared(u, t, m.sim.res_at(t))
 		ok("hut goes up by itself", m.sim.plans.is_empty() and m.sim.at(pl.tile) != null); m.sim.gold -= 50; n += 1
 	# animals, gardens and what goes on in the huts
+	ok("Rebel is a horse", m.sim.pets("horse").any(func(u): return u.name == "Rebel"))
 	ok("Remi is a sheepdog", m.sim.pets("dog").any(func(u): return u.name == "Remi" and u.look == 4))
 	ok("Summer is a boxer", m.sim.pets("dog")[0].name == "Summer" and m.sim.pets("dog")[0].look < 4 and m.sim.pets("dog")[0].girl); var beasts: Array = m.sim.units.filter(func(v): return v.kind == "cow" or v.kind in D.PETS)
 	ok("every animal has a name: %d" % beasts.size(), beasts.size() > 7 and beasts.all(func(v): return v.name != "")); ok("no two the same", beasts.all(func(v): return beasts.filter(func(x): return x.name == v.name).size() == 1))

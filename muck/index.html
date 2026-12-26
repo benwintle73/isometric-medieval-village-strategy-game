@@ -95,7 +95,7 @@ const note = document.getElementById('note'), bar = document.getElementById('bar
 const fail = (t) => { note.textContent = t; all.classList.add('bad'); bar.remove(); };
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) fail('This browser cannot run the game. Missing: ' + missing.join(', '));
-else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38875060,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38887880,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
 	onProgress: (now, total) => {
 		note.textContent = (now / 1048576).toFixed(0) + (total ? ' of ' + (total / 1048576).toFixed(0) : '') + ' MB';
 		if (total) { bar.value = now / total; all.classList.toggle('two', now / total > 0.4 && all.querySelector('.two').complete); }
@@ -105,3 +105,4 @@ else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensure
 </script>
 </body>
 </html>
+

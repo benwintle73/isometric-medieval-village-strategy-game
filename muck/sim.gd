@@ -1142,10 +1142,10 @@ func _do_folk(u: U, dt: float) -> void:
 	u.food = maxf(0, u.food - dt * (0.45 if asleep else 1.0) * (100.0 / 105.0) * (1.4 if Bent.has(u, "iron") else 1.0))
 	u.water = maxf(0, u.water - dt * (0.45 if asleep else 1.0) * (100.0 / 95.0))
 	if u.food <= 0 or u.water <= 0:
-		if long and u.hp < 3.0:      # a hungry village shrinks one at a time, with time to do something about it
-			if time < famine: return
-			famine = time + 40.0; note("There is %s. Build more, or make it cheaper." % ("not enough food" if u.food <= 0 else "not enough water in reach"), "bad", u.pos)
-		_hurt(u, dt * (0.4 if long else 1.1) if u.hp >= 3.0 else 3.0, null, "starved" if u.food <= 0 else "died of thirst")
+		if long and u.hp < 3.0:      # at death's door they still go and look, and nobody goes while they are on the way to it. A hungry village shrinks one at a time, with time to do something about it
+			var way: bool = u.task.get("k", "") == ("eat" if u.food <= 0 else "drink"); if way: u.task["brink"] = u.task.get("brink", 0.0) + dt
+			if time >= famine and not (way and u.task.brink < 45.0): famine = time + 40.0; note("There is %s. Build more, or make it cheaper." % ("not enough food" if u.food <= 0 else "not enough water in reach"), "bad", u.pos); _hurt(u, 3.0, null, "starved" if u.food <= 0 else "died of thirst")
+		else: _hurt(u, dt * (0.4 if long else 1.1) if u.hp >= 3.0 else 3.0, null, "starved" if u.food <= 0 else "died of thirst")
 		if not u.alive: return
 	elif u.ill != "": if u.hp > u.top() * 0.45: u.hp -= dt * 0.5
 	elif u.hp < u.top(): u.hp = minf(u.top(), u.hp + dt * (2.0 if asleep else 0.5))

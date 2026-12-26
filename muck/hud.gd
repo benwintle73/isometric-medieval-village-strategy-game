@@ -17,6 +17,7 @@ var main: Node
 var sim: Sim
 var root := Control.new()
 var over: Over
+var ver: Label
 var W := 1280.0
 var H := 720.0
 var phone := false
@@ -60,6 +61,7 @@ func _init(m: Node) -> void:
 	var th := Theme.new(); th.default_font = body_font; th.default_font_size = 17
 	root.theme = th; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	ver = text("v" + Ver.N, 13, Color(1, 1, 1, 0.9)); ver.theme = th; ver.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.06, 0.85)); ver.add_theme_constant_override("outline_size", 5); ver.name = "Version"; add_child(ver); move_child(ver, 0)
 
 # ------------------------------------------------------------------ pieces
 
@@ -113,6 +115,7 @@ func clear() -> void:
 
 func size_up() -> void:
 	W = root.get_viewport_rect().size.x; H = root.get_viewport_rect().size.y; tall = H > W
+	ver.size = Vector2.ZERO; ver.position = Vector2(8, H - 17 - (92 if tall and phone else 0))      # on a phone the corners are round and the buttons are down there
 
 func play_frame(s: Sim) -> void:
 	clear(); size_up(); sim = s

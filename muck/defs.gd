@@ -39,6 +39,7 @@ const B := {
 	"beauty": {"name": "Beauty Studio", "w": 2, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 120, "work": 8.0, "say": "Strangers walk in and pay well for it, and now and then one stays for good. The men notice."},
 	"barber": {"name": "Barber", "w": 2, "h": 2, "cost": 70, "wood": 15, "stone": 10, "hp": 120, "work": 8.0, "say": "Hair, beards and the odd tooth. Barbers hear everything. He will tell you what is coming."},
 	"pub": {"name": "Pub", "w": 3, "h": 2, "cost": 75, "wood": 25, "stone": 10, "hp": 150, "work": 8.0, "say": "They pay for a drink, and then they are no use to anybody for a while. It does cheer them up."},
+	"folly": {"name": "Folly", "w": 3, "h": 3, "cost": 200, "wood": 30, "stone": 40, "hp": 400, "work": 14.0, "say": "It is not for anything. It is enormous. Pay for it a storey at a time, and each one is built in the style of the day."},
 	"cemetery": {"name": "Cemetery", "w": 4, "h": 3, "cost": 40, "wood": 5, "stone": 15, "hp": 160, "work": 8.0, "say": "The undertaker comes with it. He fetches the dead on his cart and gives them a headstone. Behind a wall, they stay down. Mostly."},
 	"hospital": {"name": "Hospital", "w": 3, "h": 2, "cost": 100, "wood": 20, "stone": 15, "hp": 180, "work": 10.0, "say": "The doctor comes with it. Rashes, legs, bellies and things people would rather not discuss."},
 	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "wood": 20, "stone": 15, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
@@ -50,8 +51,8 @@ const CHOP := {"wood": 4.0, "stone": 6.0}
 const PENS := ["pasture", "sty", "fold"]           # fenced, with one gate
 const FLAT := ["field", "pasture", "sty", "fold"]  # you can walk over it
 const STOCK := ["cow", "pig", "sheep"]
-const SAME := ["dairy", "market", "cot", "flowers", "garden", "cemetery", "sty", "fold", "kennel"]      # built the same way whatever the year
-const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "cot", "flowers", "garden", "hospital", "cemetery", "tower", "church", "wizard"]
+const SAME := ["folly", "dairy", "market", "cot", "flowers", "garden", "cemetery", "sty", "fold", "kennel"]      # built the same way whatever the year
+const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "cot", "flowers", "garden", "hospital", "cemetery", "tower", "church", "wizard", "folly"]
 const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never needed, and the same through the ages
 const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
 const VICARS := [["Reverend Pew", "He has lost his trousers. He says it was the wind."], ["Father Goodbody", "He does a wedding in under a minute if he is hungry."], ["Reverend Mumble", "Nobody has ever heard the end of his sermon."], ["Canon Thunder", "He is deaf, so you will hear him coming."]]

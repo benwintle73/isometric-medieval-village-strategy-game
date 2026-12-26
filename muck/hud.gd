@@ -217,7 +217,7 @@ func _head(v: Control, s: String, sub := "") -> void:
 	h.add_child(_x())
 
 func open_build() -> void:
-	var allowed: Array = D.BUILD.filter(func(k): return Dream.is_(sim, Dream.NEED[k]) if Dream.NEED.has(k) else (k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free))
+	var allowed: Array = D.BUILD.filter(func(k): return (sim.long and sim.of("folly", false).is_empty()) if k == "folly" else Dream.is_(sim, Dream.NEED[k]) if Dream.NEED.has(k) else (k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free))
 	var v := _open(minf(W - 16, (allowed.size() + 2) * 118 + 32), "build"); _head(v, "Build")
 	var sc := Swipe.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.custom_minimum_size.y = 124; v.add_child(sc)
 	var row := box(false, 6); sc.add_child(row)
@@ -435,6 +435,9 @@ func open_site(s: Site) -> void:
 	if s.type == "field": live["sow"] = button("Sow the wheat", GREEN, func(): main.ui("sow", s.id)); grow(live.sow); r.add_child(live.sow)
 	if s.type in D.PRETTY and s.done: live["sort"] = button("Plant something else" if s.type == "flowers" else "Change the flowers", GREEN, func(): main.ui("sort", s.id)); grow(live.sort); r.add_child(live.sort)
 	if s.type == "hut" and s.done and sim.long and s.size < 2 and Home.pair(sim, s).size() and not sim.can_upgrade(s): live["chip"] = button("Chip in  %d" % Home.chip(s), GREEN, func(): main.ui("chip", s.id), "icoin", 18, Vector2(12, 9)); grow(live.chip); r.add_child(live.chip)
+	if s.type == "folly" and s.done and not Folly.full(s): live["storey"] = button("Next storey  %d" % Folly.cost(s), GREEN, func(): main.ui("storey", s.id), "icoin", 18, Vector2(12, 9)); grow(live.storey); r.add_child(live.storey)
+	if s.type == "folly" and s.done and Folly.full(s) and not s.sow:
+		for k in Folly.TOPS: if k != s.top: r.add_child(grow(button(Folly.TOPS[k], GREEN, func(): main.ui("crown", [s.id, k]), "", 17, Vector2(8, 9))))
 	if sim.can_upgrade(s): live["up"] = button("Upgrade now  %d" % sim.upgrade_price(s), GREEN, func(): main.ui("upgrade", s.id), "icoin", 18, Vector2(12, 9)); grow(live.up); r.add_child(live.up)
 	r.add_child(button("Sell  %d" % (int(d.cost * 0.5) if s.done else Long.price(s.type, s.style)), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
 	_place_sheet()
@@ -486,6 +489,7 @@ func _live() -> void:
 					"pasture": a = "%d of 5 cows, %d pails of milk." % [sim.herd(s).size(), s.stock]
 					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + "." + Home.about(sim, s)) if ns.size() else "Empty. A couple will move in."
 					"field": a = _field_word(s)
+					"folly": a = Folly.about(s)
 					"sty", "fold", "stable", "kennel": a = Farm.about(sim, s)
 					"fishing": a = "%d fish ready to eat." % s.stock
 					"hospital":
@@ -498,9 +502,10 @@ func _live() -> void:
 						if lie.size() >= D.PLOTS: a += " It is full, so the oldest stone makes way for the next."
 					"flowers", "garden": a = (Flora.NAMES[s.sort] + ". " + Flora.SAYS[s.sort]) if s.type == "flowers" else "%s, %s and two more." % [Flora.NAMES[s.sort], Flora.NAMES[(s.sort + 1) % 7].to_lower()]; a += " Back in spring." if sim.season() == 3 else (" Just planted." if s.raw < 0.5 else " In flower." if sim.season() < 2 else "")
 					_: a = Long.words(s.type, s.style)
-				if s.hp < D.B[s.type].hp * 0.95 and s.type != "field": a += " Damaged."
+				if s.hp < D.B[s.type].hp * 0.95 and not s.type in ["field", "folly"]: a += " Damaged."
 			live.about.text = a
 			if live.has("chip"): live.chip.disabled = sim.gold < Home.chip(s) or Home.chip(s) <= 0; live.chip.visible = s.size < 2
+			if live.has("storey"): live.storey.disabled = Folly.short(sim, s) != ""
 			if live.has("up"): live.up.disabled = sim.gold < sim.upgrade_price(s)
 			if live.has("train"): live.train.disabled = sim.gold < D.TRAIN[s.type][1]
 			if live.has("sow"): live.sow.disabled = not sim.needs_sowing(s)
@@ -651,6 +656,10 @@ static func advice(s: Sim, touch: bool) -> Array:
 		if s.of(k).size() and s.gold >= D.TRAIN[k][1] + 20 and not s.folk().any(func(u): return u.job == j or u.task.get("k", "") == "train"): return ["Train a %s" % j, "site:%d" % s.of(k)[0].id]
 	if Ward.ill(s).size() > 1 and s.of("hospital", false).is_empty() and s.short("hospital") == "": return ["People are ill. Build a hospital", "place:hospital"]
 	for g in d.goal: if g[0] == "people" and s.folk().size() < g[1]: return ["Who is having a baby?", "grow"]
+	if s.long:
+		var f := s.of("folly", false)
+		if f.is_empty() and s.folk().size() > 24 and s.gold > 900 and s.short("folly") == "": return ["Gold to burn? Build a Folly", "place:folly"]
+		for b in f: if b.done and not b.sow and (Folly.full(b) and b.top == "" or Folly.short(s, b) == "" and s.gold > Folly.cost(b) * 1.6): return ["Who goes on top of the Folly?" if Folly.full(b) else "Put another storey on the Folly", "site:%d" % b.id]
 	return ["", ""]
 
 func refresh(dt: float) -> void:

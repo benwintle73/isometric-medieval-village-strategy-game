@@ -570,6 +570,7 @@ func wood_of(type: String) -> int: return 0 if type == gift else D.B[type].wood
 func stone_of(type: String) -> int: return 0 if type == gift else D.B[type].stone
 func can_place(type: String, t: Vector2i, early := false, clearing := false) -> String:
 	var d: Dictionary = D.B[type]
+	if type == "folly" and of(type, false).size(): return "One Folly is plenty"
 	for y in range(-1, d.h + 1): for x in range(-1, d.w + 1):
 		var q := t + Vector2i(x, y)
 		var inner: bool = x >= 0 and y >= 0 and x < d.w and y < d.h
@@ -833,7 +834,7 @@ func step(dt: float) -> void:
 	if _slow <= 0:
 		_slow = 0.5
 		_explore(); _plenty()
-		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5); Hag.tick(self); Town.tick(self); Dream.tick(self)
+		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5); Hag.tick(self); Town.tick(self); Dream.tick(self); Folly.tick(self, 0.5)
 		if units.any(func(u): return not u.alive):
 			units = units.filter(func(u): return u.alive)
 			_byid = {}
@@ -1258,7 +1259,7 @@ func _do_folk(u: U, dt: float) -> void:
 	elif u.hp < u.top(): u.hp = minf(u.top(), u.hp + dt * (2.0 if asleep else 0.5))
 	if u.age > 74 and rng.randf() < dt * (0.005 if long else 0.012): _die(u, "died of old age"); return
 	if u.job in ["wizard", "priest"]: u.mana = minf(100, u.mana + dt * 1.6)
-	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home) + Bent.sulk(self, u) + (0 if not u.coat else (12 if season() == 3 else 4)) - (14 if u.ill != "" else 0)
+	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home) + Folly.pride(self) + Bent.sulk(self, u) + (0 if not u.coat else (12 if season() == 3 else 4)) - (14 if u.ill != "" else 0)
 	u.mood = lerpf(u.mood, clampf(want, 0, 100), dt * 0.03)
 	if u.mood < 9 and not u.order and u.job == "" and u.grown() and rng.randf() < dt * 0.02:
 		note("%s has left to find somewhere cheaper." % u.name, "bad", u.pos)
@@ -1412,7 +1413,7 @@ func _jobs(u: U) -> Array:
 	var glut := 12.0 if long and meals() > keeps() * 0.8 and not jobs.any(func(j): return j.k == "bread") else 1e9      # plenty put by. Only the emptier larders get filled
 	for s in sites:
 		if not s.done or (s.hp < D.B[s.type].hp - 1 and s.type != "field"):
-			if not kid and _claims("build", "b", s.id, u) < 3: add.call(-6.0 if not s.done else 6.0, s, {"k": "build", "b": s.id})
+			if not kid and _claims("build", "b", s.id, u) < 3: add.call(-6.0 if not s.done or s.type == "folly" and s.sow else 6.0, s, {"k": "build", "b": s.id})
 			if not s.done: continue
 		match s.type:
 			"flowers", "garden": if s.raw < 0.95 and season() < 3 and _claims("tend", "b", s.id, u) < 1: add.call(3.0, s, {"k": "tend", "b": s.id})
@@ -1496,8 +1497,10 @@ func _work(u: U, dt: float) -> void:
 					s.work += dt * slow
 					if s.work >= D.B[s.type].work: _finish(s)
 				else:
-					s.hp += dt * 9
-					if s.hp >= D.B[s.type].hp: s.hp = D.B[s.type].hp; _task(u, {})
+					s.hp += dt * (9.0 if not s.sow or s.type != "folly" else Folly.pace(s))
+					if s.hp >= D.B[s.type].hp:
+						s.hp = D.B[s.type].hp; _task(u, {})
+						if s.type == "folly" and s.sow: Folly.built(self, s)
 				if s.done and s.hp >= D.B[s.type].hp: _task(u, {})
 		"eggs":
 			u.doing = "Collecting eggs"

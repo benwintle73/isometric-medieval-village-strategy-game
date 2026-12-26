@@ -19,6 +19,21 @@ static func get_(k: String, i := 0) -> ArrayMesh:
 	if not cache.has(id): cache[id] = _make(k, i)
 	return cache[id]
 
+## Somebody, in gold
+static func statue(k: String) -> ArrayMesh:
+	if cache.has("gold" + k): return cache["gold" + k]
+	var g := StandardMaterial3D.new(); g.albedo_color = Color(1.0, 0.66, 0.18); g.metallic = 0.35; g.roughness = 0.36; g.emission_enabled = true; g.emission = Color(0.20, 0.11, 0.02)
+	var out := ArrayMesh.new(); var parts: Array = [[Body.mesh("creatures", k), Transform3D()]] if k != "king" else [[Body.mesh("people", "robe"), Transform3D()]]
+	if k == "king":
+		var a: Dictionary = Body.pack("people").who.man; var me: Dictionary = Body.pack("people").who.robe
+		var v := func(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2])
+		var big: Vector3 = v.call(me.hr) / v.call(a.hr)
+		for q in ["+crown", "+beard_full", "+hair_long"]: parts.append([Body.mesh("people", q), Transform3D(Basis.from_scale(big), v.call(me.hc) - v.call(a.hc) * big)])
+	for q in parts:
+		var a: Array = q[0].surface_get_arrays(0); var b := []; b.resize(Mesh.ARRAY_MAX); var fit: Transform3D = q[1]
+		b[Mesh.ARRAY_VERTEX] = fit * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array); b[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL]; b[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b); out.surface_set_material(out.get_surface_count() - 1, g)
+	cache["gold" + k] = out; return out
 static func _house(k: Clay, w: float, d: float, h: float, r: float, roof := STRAW, wall := WALL) -> void:
 	k.box(Vector3(0, 0, 0), Vector3(w + 0.12, 0.18, d + 0.12), STONE, 0.05)
 	k.box(Vector3(0, 0.12, 0), Vector3(w, h - 0.1, d), wall, 0.07)

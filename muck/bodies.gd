@@ -54,6 +54,7 @@ func ease(dt: float) -> void:
 				n = side * signf(k)
 			push += n * ((ROOM if moving else 0.02) - gap) * share
 		var old: Vector2 = off.get(u.id, Vector2.ZERO); var to := old
+		if u.anim in ["sleep", "lie", "sit"]: push = Vector2.ZERO; pressed = true      # whoever is on their feet goes round
 		if push != Vector2.ZERO: to = old + push.limit_length(dt * 1.6)
 		elif not pressed: to = old.move_toward(Vector2.ZERO, dt * (0.55 if walk else 0.12))
 		to = to.limit_length(FAR[0] if walk else FAR[1])

@@ -71,12 +71,15 @@ func _wrap() -> void:
 	for i in parents.size():
 		var nm := skel.get_bone_name(i); var up: Basis = fix[parents[i]] if parents[i] >= 0 else Basis(); var h: Basis = hang.get(nm, up); fix.append(h)
 		names.append(nm); lefts.append(up.inverse()); rights.append(h)
+const LOWER := {"hips": true, "body": true, "thigh.L": true, "shin.L": true, "foot.L": true, "thigh.R": true, "shin.R": true, "foot.R": true, "fl1": true, "fl2": true, "fr1": true, "fr2": true, "bl1": true, "bl2": true, "br1": true, "br2": true}
+var firm := 0.0      # how strictly the legs do as they are told. Smoothing them makes the feet slide
 func pose(k := 1.0) -> void:
 	## turn[] is relative to the parent; arms get their hanging-down correction folded in
 	if names.size() != parents.size(): _wrap()
 	for i in names.size():
 		var q: Quaternion = (lefts[i] * (turn[names[i]] as Basis) * rights[i] if turn.has(names[i]) else lefts[i] * rights[i]).get_rotation_quaternion()
-		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i).slerp(q, k) if k < 1.0 else q)
+		var kk := maxf(k, firm) if LOWER.has(names[i]) else k
+		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i).slerp(q, kk) if kk < 1.0 else q)
 	skel.set_bone_pose_position(0, joint(0) + lift)
 func arms_down() -> void:
 	for s in ["L", "R"]:

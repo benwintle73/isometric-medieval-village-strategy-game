@@ -435,6 +435,13 @@ func ui(what: String, v = null) -> void:
 		"chip":
 			var h: Site = sim.site(v)
 			if h: Home.give(sim, h); hud.open_site(h)
+		"storey":
+			var b: Site = sim.site(v)
+			if b: var e := Folly.add(sim, b); if e != "": hud.say(e, "bad")
+			if b: hud.open_site(b)
+		"crown":
+			var b: Site = sim.site(v[0])
+			if b: Folly.crown(sim, b, v[1]); reset_ui(); hud.close(); go(b.mid()); save()
 		"upgrade":
 			var e := sim.upgrade(v)
 			if e != "": hud.say(e, "bad")

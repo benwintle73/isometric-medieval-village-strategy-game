@@ -27,11 +27,17 @@ var pop := 0.0
 var step := randf() * TAU
 var due := 0.0
 var was := Vector3.INF
+var was_ := Vector3.ZERO
 var speed := 0.0
 var tool: MeshInstance3D
 var held := "?"
 var base := 1.0
 var phase := randf() * 7.0
+var way := Vector2(0, 1)      # which way it is going, as it sees it itself. Not always forwards: people step aside
+var mix := 1.0                # 0 as it starts or stops walking, 1 when it is well into it
+var going := false
+var pace := 0.0               # how far one round of the legs takes it
+var drop := 0.0
 
 static func signature(u: U) -> String:
 	if D.CREW.has(u.kind): return "%s%d%d" % [u.kind, u.look, era + ago]
@@ -192,12 +198,19 @@ func animate(u: U, dt: float, gs: float) -> void:
 	var gone := 0.0 if was == Vector3.INF else Vector2(position.x - was.x, position.z - was.z).length(); was = position
 	if dt > 0: speed = lerpf(speed, minf(gone / dt, 8.0), 1.0 - exp(-dt * 10.0))
 	var walk := u.anim == "walk"
+	if not walk and u.anim in ["idle", "graze", "flirt", "talk"]: walk = speed > 0.22 * maxf(gs, 0.2)      # nudged aside. They take a step, they do not slide
+	if gone > 0.0005 and gone < 1.0 and kind != "undertaker":
+		var d := Vector2(position.x - was_.x, position.z - was_.z).normalized().rotated(yaw)
+		way = way.lerp(d, 1.0 - exp(-dt * 14.0)); way = way.normalized() if way.length() > 0.05 else d
+	was_ = position
+	if walk != going: going = walk; mix = 0.0
+	mix = minf(1.0, mix + dt * 4.5 * maxf(gs, 1.0)); body.firm = lerpf(0.25, 1.0, mix)
 	match kind:
-		"cow": _cow(u, walk, gone); return
-		"pig", "sheep": _cow(u, walk, gone, 0.62); return
-		"wolf": _wolf(walk, gone); return
-		"horse": _horse(u, walk, gone); return
-		"dog", "cat": _small(u, walk, gone); return
+		"cow": _cow(u, walk, gone, gs); return
+		"pig", "sheep": _cow(u, walk, gone, gs); return
+		"wolf": _wolf(walk, gone, gs); return
+		"horse": _horse(u, walk, gone, gs); return
+		"dog", "cat": _small(u, walk, gone, gs); return
 		"wasp":
 			body.lift = Vector3(0, 0.80 + sin(t * 4.0) * 0.07, 0); body.rot("body", Vector3(0.15 - strike * 0.8, 0, sin(t * 2.3) * 0.12)); body.rot("tail", Vector3(0.25 + strike * 1.0 + sin(t * 5.0) * 0.08, 0, 0)); body.rot("head", Vector3(sin(t * 3.0) * 0.1, 0, 0))
 			var w := sin(t * 90.0) * 0.55; body.rot("wl", Vector3(0, 0, w + 0.2)); body.rot("wr", Vector3(0, 0, -w - 0.2)); body.pose(); rig.scale = Vector3.ONE * 1.15; return
@@ -207,16 +220,15 @@ func animate(u: U, dt: float, gs: float) -> void:
 	if kind == "giant": sz = 3.1
 	rig.scale = Vector3(1.0 + u.fit * 0.0016, 1.0, 1.0 + u.fit * 0.0012) * sz      # the gym shows
 	var b := body; var gait := clampf(speed / (gs if gs > 0 else 1.0) / sz, 0.0, 3.0); var amp := clampf(0.24 + 0.16 * gait, 0.28, 0.56)
-	if walk: step += gone / (sz * 0.94 * sin(amp) * 2.0) * PI if gone < 1.0 else 0.0
+	if walk: _stride(gone / rig.scale.z, gs, 0.26)
 	var s := sin(step); var c := cos(step); var old := kind == "folk" and u.age >= 58; var stoop := 0.20 if old else 0.0
 	b.lift = Vector3.ZERO; rig.rotation = Vector3.ZERO; rig.position = Vector3.ZERO
 	var tl := {"soldier": "sword", "wizard": "staff", "priest": "crook"}.get(u.job, "club" if kind in ["giant", "raider"] else "") as String
 	if walk:
 		for q in [["L", s, c], ["R", -s, -c]]:
-			var hip: float = -0.04 - amp * q[1]; var kn: float = 0.10 + amp * 1.9 * pow(maxf(0, q[2]), 1.3) + 0.12 * maxf(0, -q[2])
-			b.rot("thigh." + q[0], Vector3(hip, 0, 0.02 if q[0] == "L" else -0.02)); b.rot("shin." + q[0], Vector3(kn, 0, 0)); b.rot("foot." + q[0], Vector3(clampf(-hip - kn, -0.25, 0.35) + 0.45 * maxf(0, -q[1]) * maxf(0, -q[2] + 0.3), 0, 0))
 			b.rot("uarm." + q[0], Vector3(amp * 0.95 * q[1], 0, 0.10 if q[0] == "L" else -0.10)); b.rot("farm." + q[0], Vector3(-0.30 - 0.30 * maxf(0, -q[1]) - (0.8 if gait > 1.9 else 0.0), 0, 0))
-		b.lift.y = -0.022 * amp / 0.4 + 0.016 * absf(c); b.rot("hips", Vector3(0.05 + 0.03 * gait, -0.12 * s, 0.03 * c)); b.rot("spine", Vector3(stoop + 0.03, 0.10 * s, -0.03 * c)); b.rot("chest", Vector3(stoop * 0.6, 0.16 * s, 0)); b.rot("neck", Vector3(-stoop, 0, 0)); b.rot("head", Vector3(-stoop * 0.6 - 0.06, -0.12 * s, 0))
+		b.lift.y = -drop + 0.012 * absf(c); b.rot("hips", Vector3(0.04 + 0.03 * gait, 0, 0.02 * c)); b.rot("spine", Vector3(stoop + 0.03, 0.10 * s, -0.03 * c)); b.rot("chest", Vector3(stoop * 0.6, 0.16 * s, 0)); b.rot("neck", Vector3(-stoop, 0, 0)); b.rot("head", Vector3(-stoop * 0.6 - 0.06, -0.12 * s, 0))
+		_foot("thigh.L", "shin.L", "foot.L", -0.25); _foot("thigh.R", "shin.R", "foot.R", 0.25)
 	else:
 		var w := sin(t * 0.45 + phase); var br := sin(t * 1.9 + phase); b.lift.x = 0.012 * w
 		b.rot("hips", Vector3(0, 0.05 * w, 0.03 * w)); b.rot("spine", Vector3(stoop + 0.012 * br, 0, -0.03 * w)); b.rot("chest", Vector3(stoop * 0.6 - 0.02 * br, 0, 0)); b.rot("neck", Vector3(-stoop, 0, 0)); b.rot("head", Vector3(-stoop * 0.6 + sin(t * 0.7 + phase) * 0.06, sin(t * 0.37 + phase * 2.0) * 0.45, 0))
@@ -297,7 +309,7 @@ func animate(u: U, dt: float, gs: float) -> void:
 		b.rot("uarm.R", Vector3(lerpf(-2.7 * k, -0.75, h) * back - 0.2, 0, -0.25 + 0.4 * h)); b.rot("farm.R", Vector3(lerpf(-1.5 * k, -0.15, h) - 0.25, 0, 0)); b.rot("spine", Vector3((-0.18 * k * (1.0 - h) + 0.34 * h) * back + stoop, 0, 0)); b.rot("chest", Vector3(0.1 * h, lerpf(-0.45 * k, 0.45, h) * back, 0))
 	if kind == "undertaker":
 		dead.visible = u.task.get("got", false) and u.anim != "mine"
-		if horse: var h: U = horse.get_meta("u"); h.anim = "walk" if walk else "graze"; horse._horse(h, walk, gone)
+		if horse: var h: U = horse.get_meta("u"); h.anim = "walk" if walk else "graze"; horse.t = t; horse.speed = speed; horse.body.firm = 1.0; horse._horse(h, walk, gone, gs)
 		var bust := get_parent() is SubViewport; rig.visible = bust or era < 3 or not walk; cart.visible = not bust; if horse: horse.visible = not bust
 		if bust: pass
 		elif walk:      # up on the seat with the reins, or at the wheel
@@ -318,7 +330,7 @@ func _poorly(k: String, walk: bool, s: float) -> void:
 		"itch": b.rot("uarm.R", Vector3(0.45 + 0.10 * j, 0, -0.10)); b.rot("farm.R", Vector3(-0.35, 0, 0.35)); b.rot("hips", Vector3(0.10, 0, 0.06 * j)); b.rot("thigh.L", Vector3(-0.10, 0, 0.14)); b.rot("thigh.R", Vector3(-0.10, 0, -0.14))
 		"flu": b.rot("neck", Vector3(0.18, 0, 0)); b.rot("head", Vector3(0.22 + 0.5 * pow(maxf(0, sin(t * 1.3)), 24.0), 0, 0.10)); b.rot("uarm.R", Vector3(-0.75, 0, 0.1)); b.rot("farm.R", Vector3(-1.75, 0, 0.45))
 		"leg":
-			if walk: b.lift.y -= 0.035 * maxf(0, s); b.rot("hips", Vector3(0.05, 0, 0.16 * s)); b.rot("shin.R", Vector3(0.05, 0, 0)); b.rot("thigh.R", Vector3(-0.10, 0, -0.18))
+			if walk: b.lift.y -= 0.035 * maxf(0, s); b.rot("spine", Vector3(0.10, 0, 0.16 * s))
 			else: b.rot("thigh.R", Vector3(-0.55, 0, -0.10)); b.rot("shin.R", Vector3(0.95, 0, 0))
 
 ## lean from the hips with the knees giving, head still up
@@ -328,43 +340,64 @@ func _bend(k: float, deep := false) -> void:
 		var f: float = k * (1.25 if deep else 0.9); body.rot("thigh." + q[0], Vector3(-k * 0.55 - f, 0.1 * q[1], 0.06 * q[1])); body.rot("shin." + q[0], Vector3(f * 1.7, 0, 0)); body.rot("foot." + q[0], Vector3(-f * 0.7, 0, 0))
 	body.lift = Vector3(0, -0.42 * (1.0 - cos(k * (1.25 if deep else 0.9))), -0.05 * k)
 
-func _legs(s: float, c: float, amp: float, diag: bool) -> void:
-	for q in [["fl", 1.0], ["br", 1.0 if diag else 0.6], ["fr", -1.0], ["bl", -1.0 if diag else -0.6]]:
-		var v: float = q[1]; var a := -amp * s * signf(v) + (0.0 if diag else (0.35 if absf(v) < 1 else 0.0) * amp); var f := maxf(0, c * signf(v)) * amp * 1.5
-		body.rot(q[0] + "1", Vector3(a, 0, 0)); body.rot(q[0] + "2", Vector3(f if q[0][0] == "f" else f * 0.7, 0, 0))
+## Walking. One round of the legs is TAU of step. A foot comes down in front, stays exactly where it is while the body goes over it,
+## then lifts and swings through. So how far a round goes is worked out from the length of the leg, never the other way about
+const WALK := {"bl": 0.0, "fl": 0.25, "br": 0.5, "fr": 0.75}
+const TROT := {"bl": 0.0, "fr": 0.02, "br": 0.5, "fl": 0.52}
+const RUN := {"bl": 0.0, "br": 0.14, "fl": 0.48, "fr": 0.62}
+var reach := 0.0; var down := 0.6; var quick := 0.0
+func _stride(far: float, gs: float, least := 0.28) -> void:
+	var leg: float = body.joint(body.bone["thigh.L" if body.bone.has("thigh.L") else "fl1"]).y; if body.bone.has("foot.L"): leg -= body.joint(body.bone["foot.L"]).y
+	quick = lerpf(quick, clampf(speed / (gs if gs > 0 else 1.0) / rig.scale.z / (leg * 4.6), 0.0, 1.2), 0.25)
+	reach = leg * (least + 0.28 * quick); down = lerpf(0.62, 0.36, quick); pace = 2.0 * reach / down; drop = (leg - sqrt(leg * leg - reach * reach)) * 0.8
+	if far < 1.0: step += far / pace * TAU
+## Where the foot is, and what the hip and the knee have to do about it
+func _foot(up: String, low: String, end: String, at: float) -> void:
+	var h := body.joint(body.bone[up]); var k := body.joint(body.bone[low]); var f := body.joint(body.bone[end]) if end != "" else Vector3(k.x, 0.0, k.z)
+	var p := fposmod(step / TAU + at, 1.0); var along: float; var high := 0.0; var toe := 0.0
+	if p < down: along = lerpf(reach, -reach, p / down); toe = 0.5 * smoothstep(0.75, 1.0, p / down) * quick
+	else: var q := (p - down) / (1.0 - down); along = lerpf(-reach, reach, q - sin(q * TAU) / TAU * 0.8); high = sin(q * PI) * h.y * (0.09 + 0.12 * quick); toe = 0.5 * quick * (1.0 - smoothstep(0.0, 0.5, q)) - 0.22 * smoothstep(0.6, 0.95, q)
+	var lean: float = (body.turn.get("hips", body.turn.get("body", Basis())) as Basis).get_euler().x; var rest := f - h
+	var o := Vector3(rest.x + way.x * along, rest.y - body.lift.y + high, rest.z + way.y * along)      # from the hip to the foot
+	var l1 := Vector2(k.y - h.y, k.z - h.z).length(); var l2 := Vector2(f.y - k.y, f.z - k.z).length()
+	var flat := Vector2(Vector2(o.y, o.x - rest.x).length(), o.z); var d := clampf(flat.length(), absf(l1 - l2) + 0.001, (l1 + l2) * 0.9995)
+	var a := atan2(-flat.y, flat.x); var in1 := acos(clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1, 1)); var in2 := acos(clampf((l2 * l2 + d * d - l1 * l1) / (2.0 * l2 * d), -1, 1))
+	var t1 := a - in1 - atan2(-(k.z - h.z), -(k.y - h.y)); var t2 := a + in2 - atan2(-(f.z - k.z), -(f.y - k.y))
+	body.rot(up, Vector3(t1 - lean, 0, atan2(o.x - rest.x, -o.y))); body.rot(low, Vector3(t2 - t1, 0, 0))
+	if end != "": body.rot(end, Vector3(toe - t2, 0, 0))
+func _legs(walk: bool, gait: Dictionary) -> void:
+	for q in ["fl", "fr", "bl", "br"]:
+		if walk: _foot(q + "1", q + "2", "", gait[q])
+		else: body.rot(q + "1", Vector3.ZERO); body.rot(q + "2", Vector3.ZERO)
 
-func _cow(u: U, walk: bool, gone: float, short := 1.0) -> void:
+func _cow(u: U, walk: bool, gone: float, gs: float) -> void:
 	var sz := (1.0 if u.calf <= 0 else lerpf(1.0, 0.58, u.calf / 60.0)); rig.scale = Vector3.ONE * sz
-	step += gone / (sz * 0.42 * short) * PI if gone < 1.0 else 0.0
-	_legs(sin(step), cos(step), 0.34 if walk else 0.0, true)
+	if walk: _stride(gone / sz, gs)
 	var gr := u.anim == "graze" and sin(t * 0.35 + phase) > -0.3; var g := 1.0 if gr else 0.0
-	body.lift.y = 0.008 * absf(cos(step)) if walk else 0.0; body.rot("body", Vector3(0.05 * g, 0.02 * sin(step), 0.012 * sin(t * 0.8 + phase)))
+	body.lift.y = -drop + 0.008 * absf(cos(step)) if walk else 0.0; body.rot("body", Vector3(0.05 * g, 0.02 * sin(step), 0.012 * sin(t * 0.8 + phase))); _legs(walk, WALK if quick < 0.6 else TROT)
 	body.rot("neck", Vector3(1.10 * g + 0.05 * sin(step * 2.0) * float(walk), 0.12 * sin(t * 0.5 + phase) * (1.0 - g), 0)); body.rot("head", Vector3(0.10 * g + (0.07 * sin(t * 4.5) if gr else 0.05 * sin(t * 2.6)), 0.10 * sin(t * 0.7 + phase), 0)); body.rot("tail", Vector3(0.06, 0, 0.35 * sin(t * 2.1 + phase) * maxf(0, sin(t * 0.6))))
 	body.pose(0.12 if not walk else 0.3)
 
-func _wolf(walk: bool, gone: float) -> void:
-	rig.scale = Vector3.ONE * 1.12; step += gone / 0.62 * PI if gone < 1.0 else 0.0
-	_legs(sin(step), cos(step), 0.62 if walk else 0.0, false)
-	body.lift = Vector3(0, 0.03 * absf(sin(step)) if walk else 0.0, 0.12 * strike); body.rot("body", Vector3(-0.35 * strike + (0.07 * sin(step) if walk else 0.0), 0, 0))
+func _wolf(walk: bool, gone: float, gs: float) -> void:
+	rig.scale = Vector3.ONE * 1.12; if walk: _stride(gone / 1.12, gs, 0.34)
+	body.lift = Vector3(0, -drop + 0.02 * absf(sin(step)) if walk else 0.0, 0.12 * strike); body.rot("body", Vector3(-0.35 * strike + (0.05 * sin(step) if walk else 0.0), 0, 0)); _legs(walk, RUN if quick > 0.85 else TROT)
 	body.rot("neck", Vector3(0.32 if walk else 0.1, 0, 0)); body.rot("head", Vector3(-0.15 + 0.5 * sin(strike * PI), 0.25 * sin(t * 0.8 + phase) * float(not walk), 0)); body.rot("tail", Vector3(0.35 if walk else 0.05, 0, 0.12 * sin(t * 2.0))); body.pose()
 
-func _horse(u: U, walk: bool, gone: float) -> void:
+func _horse(u: U, walk: bool, gone: float, gs: float) -> void:
 	var sz := 1.0 if u.calf <= 0 else lerpf(1.0, 0.55, u.calf / 90.0); rig.scale = Vector3.ONE * sz
-	var run := clampf((speed / sz - 1.9) / 1.2, 0, 1); step += gone / (sz * lerpf(0.50, 0.95, run)) * PI if gone < 1.0 else 0.0
-	_legs(sin(step), cos(step), lerpf(0.36, 0.62, run) if walk else 0.0, run < 0.5)
+	var run := clampf((speed / sz - 1.9) / 1.2, 0, 1); if walk: _stride(gone / sz, gs)
 	var g := 1.0 if u.anim == "graze" and sin(t * 0.35 + phase) > -0.4 else 0.0
+	body.lift = Vector3(0, -drop + 0.02 * absf(sin(step)) * run if walk else 0.0, 0); body.rot("body", Vector3(0.05 * sin(step) * run, 0.02 * sin(step), 0.01 * sin(t * 0.8 + phase))); _legs(walk, WALK if quick < 0.45 else (TROT if run < 0.7 else RUN))
 	if not walk and g == 0: body.rot("bl1", Vector3(-0.16, 0, 0)); body.rot("bl2", Vector3(0.24, 0, 0))      # rests one hind foot
-	body.lift = Vector3(0, 0.03 * absf(sin(step)) * run, 0); body.rot("body", Vector3(0.06 * sin(step) * run, 0.02 * sin(step), 0.01 * sin(t * 0.8 + phase)))
 	body.rot("neck", Vector3(-0.10 + 1.72 * g + 0.30 * run + 0.06 * sin(step * 2.0) * float(walk), 0.16 * sin(t * 0.45 + phase) * (1.0 - g), 0)); body.rot("head", Vector3(-0.35 * g + 0.05 * sin(t * (4.5 if g > 0 else 1.6)), 0.12 * sin(t * 0.7 + phase), 0))
 	body.rot("tail", Vector3(-0.10 + 0.75 * run, 0, 0.22 * sin(t * 1.9 + phase) * (1.0 - run))); body.pose(0.12 if not walk else 0.35)
 
 ## Dogs and cats: trot, sit up, or lie down
-func _small(u: U, walk: bool, gone: float) -> void:
+func _small(u: U, walk: bool, gone: float, gs: float) -> void:
 	var dog := kind == "dog"; var q_: Array = DOGS[u.look % DOGS.size()] if dog else ["cat", 1.75, 0.72, 0.030, 0.073, 0.12]; var big: float = q_[1]; var sz := big * (1.0 if u.calf <= 0 else lerpf(1.0, 0.50, u.calf / 90.0)); rig.scale = Vector3.ONE * sz
-	step += gone / (sz * float(q_[5])) * PI if gone < 1.0 else 0.0
-	_legs(sin(step), cos(step), 0.55 if walk else 0.0, speed < 2.4)
+	if walk: _stride(gone / sz, gs, 0.32)
 	var glad := u.anim in ["sit", "walk", "idle"] and dog; var wag := sin(t * (13.0 if u.hit > 0 or u.lure >= 0 else 7.0)) * (0.55 if glad else 0.0)
-	body.lift = Vector3(0, 0.015 * absf(sin(step)) if walk else 0.0, 0.05 * strike); body.rot("body", Vector3(0.05 * sin(step) if walk else 0.0, 0.10 * wag * float(dog), 0))
+	body.lift = Vector3(0, -drop + 0.01 * absf(sin(step)) if walk else 0.0, 0.05 * strike); body.rot("body", Vector3(0.03 * sin(step) if walk else 0.0, 0.10 * wag * float(dog) * (0.3 if walk else 1.0), 0)); _legs(walk, TROT if quick < 0.9 else RUN)
 	body.rot("neck", Vector3(0.10 if walk else 0.0, 0, 0)); body.rot("head", Vector3(0.05 * sin(t * 1.3 + phase) - 0.5 * sin(strike * PI), 0.28 * sin(t * 0.6 + phase) * float(not walk), 0.22 * maxf(0, sin(t * 0.37 + phase) - 0.6) * 2.0 * float(dog and not walk)))
 	body.rot("tail", Vector3(0, 0, wag) if dog else Vector3(-0.2 + 0.1 * sin(t * 1.1), 0, 0.30 * sin(t * 1.4 + phase)))
 	match u.anim:

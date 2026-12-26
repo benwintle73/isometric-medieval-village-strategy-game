@@ -21,6 +21,8 @@ var sort := 0                # which flowers
 var brood := 0.0             # until the next piglet or lamb
 var size := 0                # a hut: 1 with a room on the side, 2 with another floor. See Home
 var purse := 0.0             # what they have put by for the next
+var tiers: Array = []        # the Folly: which age each storey was built in
+var top := ""                # and who is on it
 var style := 0               # which age it is built in; see Long
 
 static var mine: Array = []      # what there is to save, looked up once

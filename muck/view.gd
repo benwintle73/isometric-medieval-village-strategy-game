@@ -251,7 +251,7 @@ func _sync_sites() -> void:
 	var live := {}
 	for s in sim.sites:
 		live[s.id] = true
-		var state := ("done" if s.done else "site") + str(s.style) + "/" + str(s.size)
+		var state: String = ("done" if s.done else "site") + str(s.style) + "/" + str(s.size) + (str(s.tiers) + s.top if s.type == "folly" else "")
 		if not builds.has(s.id):
 			var n := Node3D.new(); n.position = Vector3(s.mid().x, 0, s.mid().y); add_child(n)
 			builds[s.id] = {"node": n, "state": "", "type": s.type}
@@ -259,7 +259,8 @@ func _sync_sites() -> void:
 		if b.state != state:
 			b.state = state
 			for c in b.node.get_children(): c.queue_free()
-			var m := MeshInstance3D.new(); m.mesh = Models.get_(Home.model(s), s.id); b.node.add_child(m); b["mesh"] = m
+			var m := MeshInstance3D.new(); m.mesh = Models.get_(Home.model(s) if s.type != "folly" else "follybase", s.id); b.node.add_child(m); b["mesh"] = m
+			if s.type == "folly" and s.done: _pile(s, b)
 			if s.type == "hut" or s.type == "bakery" or not s.done: pass
 			if not s.done:
 				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(s.w * 0.5, 1.0 if s.type != "field" else 0.25, s.h * 0.5); b.node.add_child(f)
@@ -273,6 +274,7 @@ func _sync_sites() -> void:
 		if not s.done: b.mesh.scale.y = maxf(0.03, s.work / maxf(0.1, D.B[s.type].work))
 		elif b.has("pop") and b.pop > 0: pass
 		else: b.mesh.scale = Vector3.ONE
+		if b.has("last"): b.last.scale.y = b.wide * (1.0 if not s.sow else clampf(s.hp / D.B.folly.hp, 0.06, 1.0))
 		if b.has("flora"):
 			var lv: int = Flora.level(s.raw, sim.season()) + 10 * s.sort
 			if b.lv != lv: b.lv = lv; b.flora.mesh = Flora.mesh(s.type, s.sort, lv % 10)
@@ -283,6 +285,15 @@ func _sync_sites() -> void:
 			builds[id].node.queue_free(); builds.erase(id)
 			for h in hens.duplicate(): if h.s == id: h.node.queue_free(); hens.erase(h)
 
+## The Folly, one storey on another
+func _pile(s: Site, b: Dictionary) -> void:
+	var at := Vector3(0, 0, 0)
+	for i in s.tiers.size():
+		var m := MeshInstance3D.new(); m.mesh = Models.get_(Folly.MESH[int(s.tiers[i])]); b.wide = Folly.scale(i); m.scale = Vector3.ONE * b.wide; at += Folly.lean(s.id, i)
+		m.position = at + Vector3(0, Folly.high(i), 0); m.rotation.y = Folly.twist(s.id, i); b.node.add_child(m); b["last"] = m
+	if s.top == "": return
+	var g := MeshInstance3D.new(); g.mesh = Models.statue(s.top); g.position = at + Vector3(0, Folly.high(s.tiers.size()), 0); g.rotation.y = 0.5
+	g.scale = Vector3.ONE * {"cow": 1.15, "king": 1.35, "hen": 4.2}[s.top]; b.node.add_child(g)
 ## A building goes up in the new style, in a cloud of dust
 ## A new age: a wall of light going out over the land
 var wall: MeshInstance3D
@@ -467,7 +478,7 @@ func refresh(dt: float, gs: float) -> void:
 		if prey and h.wait <= 0: h.to = Vector2(prey.door()) + Vector2(randf_range(-0.9, 1.9), randf_range(0.1, 1.1)); h.wait = randf_range(1.0, 2.5)
 		if h.wait <= 0: h.to = h.home + Vector2(randf_range(-1.8, 1.8), randf_range(1.1, 2.1)); h.wait = randf_range(1.5, 5)
 		if p2.distance_to(h.to) > 0.06:
-			var d2: Vector2 = (h.to - p2).normalized(); p2 += d2 * minf(dt * gs * (0.9 if h.get("on", -1) < 0 and p2.distance_to(h.home) < 4.0 else 3.4), p2.distance_to(h.to)); h.yaw = lerp_angle(h.yaw, atan2(d2.x, d2.y), 0.2); h.node.rotation = Vector3(0, h.yaw, 0); h.node.position = Vector3(p2.x, absf(sin(clock * 16.0)) * 0.04, p2.y)
+			var d2: Vector2 = (h.to - p2).normalized(); p2 += d2 * minf(dt * gs * (0.9 if h.get("on", -1) < 0 and p2.distance_to(h.home) < 4.0 else 3.4), p2.distance_to(h.to)); h.yaw = lerp_angle(h.yaw, atan2(d2.x, d2.y), 0.2); h.node.rotation = Vector3(0.10 * sin(clock * 32.0), h.yaw, 0.17 * sin(clock * 16.0)); h.node.position = Vector3(p2.x, absf(sin(clock * 16.0)) * 0.04, p2.y)
 		else: h.node.rotation.x = maxf(0, sin(clock * 6.0 + h.home.x + h.yaw)) * 0.7
 	for b in builds.values():
 		if b.get("rock", 0.0) > 0:      # if this hut is rocking

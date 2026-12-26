@@ -16,7 +16,7 @@ static func ready_() -> void:
 		var a := Texture2DArray.new(); a.create_from_images(l); arrays.append(a)
 	mat = make(preload("res://shaders/scan.gdshader")); leaf = make(preload("res://shaders/leaf.gdshader"))
 	leaf.set_shader_parameter("leaves", load("res://assets/tex/leaves.webp") if ResourceLoader.exists("res://assets/tex/leaves.webp") else null)
-	for f in ["buildings", "ages", "trees", "tools", "garden", "town", "more", "homes", "party", "dream"]:
+	for f in ["buildings", "ages", "trees", "tools", "garden", "town", "more", "homes", "party", "dream", "folly"]:
 		if not ResourceLoader.exists("res://assets/mesh/%s.glb" % f): continue
 		var s: Node = load("res://assets/mesh/%s.glb" % f).instantiate()
 		for c in s.find_children("*", "MeshInstance3D", true, false):

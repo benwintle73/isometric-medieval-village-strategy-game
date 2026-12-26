@@ -14,6 +14,12 @@ func _ready() -> void:
 		var all := s.folk().filter(func(u): return Pub.may(u) and u.job == ""); all.sort_custom(func(a, b): return a.pos.distance_to(c) < b.pos.distance_to(c))
 		for i in mini(9, all.size()): var u: U = all[i]; u.food = 95; u.water = 95; u.pos = s._free_near(c + Vector2(0, 2)); u.path = []; s._task(u, {"k": "outing", "b": s.at(Vector2i(c) + Vector2i(0, -1)).id if i < 5 else -1} if i < 5 else {"k": "merry", "n": 0.0}); u.merry = 50.0 if i >= 5 else 0.0
 		into = 8.0
+	elif k == "folly":
+		s.time = ceilf(s.time / D.YEAR) * D.YEAR + 125.0; s.gold = 99999; s.wood = 999; s.stone = 999
+		for i in 4000:
+			var t := Vector2i(s.start + Vector2.from_angle(i * 2.4) * 0.5 * sqrt(i))
+			if s.can_place("folly", t) != "": continue
+			var b := s._put("folly", t, true); b.tiers = str_to_var(OS.get_environment("PILE")); b.sow = OS.has_environment("HALF"); b.top = OS.get_environment("TOP"); b.hp = 150.0 if b.sow else 400.0; c = b.mid() + Vector2(-2, -2); break
 	elif k == "wed":
 		s.time = ceilf(s.time / D.YEAR) * D.YEAR + 122.0; var ch: Site = s.of("church")[0]; c = Vector2(ch.door()); s.wed = {}
 		var men := s.grown().filter(func(u): return not u.girl and u.mate < 0 and u.job == ""); var n := 0
@@ -37,7 +43,7 @@ func _ready() -> void:
 		if k == "dead":
 			for i in 3: s.graves.append({"pos": s.start + Vector2(2 + i, 3), "name": ["Bartholomew", "Winifred", "Old Percy"][i], "age": 70, "id": 900 + i, "t": 0.0, "s": -1, "by": -1})
 			Dead.up(s)
-	if not k in ["pub", "wed", "raid", "camp", "dead", "homes"]: s.time = ceilf(s.time / D.YEAR) * D.YEAR + Feast.when(Feast.of(k)) - 1.0
+	if not k in ["pub", "folly", "wed", "raid", "camp", "dead", "homes"]: s.time = ceilf(s.time / D.YEAR) * D.YEAR + Feast.when(Feast.of(k)) - 1.0
 	for i in 12: s.step(0.1)
 	if s.feast.size() and not k in ["raid", "camp", "dead", "homes"]: c = s.feast.at if s.feast.size() and s.feast.at.x >= 0 else s.start; print(k, " at ", c)
 	m.go(c); m.view.want_zoom = 24.0 if k == "newyear" else float(OS.get_environment("ZOOM")) if OS.has_environment("ZOOM") else 14.0; m.speed = 1; m.view.focus = c

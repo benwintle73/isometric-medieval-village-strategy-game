@@ -437,7 +437,7 @@ func _put(type: String, t: Vector2i, done := false) -> Site:
 	var d: Dictionary = D.B[type]
 	s.id = next; next += 1
 	s.type = type; s.tile = t; s.w = d.w; s.h = d.h; s.hp = d.hp
-	s.done = done or d.work == 0; s.style = era
+	s.done = done or d.work == 0; s.style = era; s.begun = s.done
 	if type == "field":
 		for i in 16: s.crop.append(-1.0)
 		s.sow = season() < 2
@@ -649,13 +649,31 @@ func place(type: String, t: Vector2i) -> String:
 	var s := _put(type, t); River.clear_under(self, Rect2i(s.tile, Vector2i(s.w, s.h)))
 	s.paid = price_of(type); gold -= s.paid; wood -= wood_of(type); stone -= stone_of(type)
 	if type == gift: gift = ""; s.gift = true
-	for u in units:
-		if Rect2i(s.tile, Vector2i(s.w, s.h)).has_point(Vector2i(u.pos)) and not type in D.FLAT:
-			u.pos = Vector2(s.door()) + Vector2(0.5, 0.5) if open(s.door()) else _free_near(s.mid())
-			u.path = []; u.goal = Vector2i(-1, -1)
+	for u in units:      # whoever is standing there stays there, until somebody comes and moves them on
+		if Rect2i(s.tile, Vector2i(s.w, s.h)).has_point(Vector2i(u.pos)) and not type in D.FLAT: u.path = []; u.goal = Vector2i(-1, -1)
 		elif _crosses(u, s): u.goal = Vector2i(-1, -1)
 	ev("placed", {"id": s.id})
 	return ""
+
+## Who is standing where it is going to be
+func squatters(s: Site) -> Array:
+	var r := Rect2(Vector2(s.tile), Vector2(s.w, s.h)); var wide := r.grow(0.7); return units.filter(func(u): return u.alive and u.inside < 0 and u.kind != "wasp" and (r if not u.kind in ["cow", "horse"] else wide).has_point(u.pos) and not (u.task.get("k", "") == "build" and u.task.get("b", -1) == s.id) and not (s.type in D.FLAT and u.path.size() and not leaving.has(u.id)))      # the builders do not count, nor anybody crossing where a fence will be
+## Off the plot by the shortest way, on their own feet. A place is solid from the moment it is pegged out, so there is no path to follow
+var leaving := {}
+func _get_off(u: U, s: Site) -> void:
+	var best := Vector2(-1, -1); var least := 1e9; var big := u.kind in ["cow", "horse"]      # there is a good deal of a horse behind the horse
+	for y in range(-2, s.h + 2): for x in range(-2, s.w + 2):
+		if x >= 0 and y >= 0 and x < s.w and y < s.h: continue
+		var t := s.tile + Vector2i(x, y); var d := u.pos.distance_squared_to(Vector2(t) + Vector2(0.5, 0.5))
+		if big and x >= -1 and y >= -1 and x <= s.w and y <= s.h: d += 30.0
+		if d < least and open(t) and at(t) == null: least = d; best = Vector2(t) + Vector2(0.5, 0.5)
+	leaving[u.id] = best if best.x >= 0 else _free_near(u.pos); u.path = []; u.goal = Vector2i(-1, -1); u.hold = Vector2(-1, -1) if u.kind in ["cow", "horse", "dog", "cat"] else u.hold
+func _going(u: U, dt: float) -> bool:
+	if not leaving.has(u.id): return false
+	var to: Vector2 = leaving[u.id]; var d := u.pos.distance_to(to); var far_: float = float(D.UNIT[u.type()].speed) * 0.9 * dt
+	if u.inside >= 0 or d > 9.0 or d <= far_: if u.inside < 0 and d <= 9.0: u.pos = to
+	if u.inside >= 0 or d > 9.0 or d <= far_: leaving.erase(u.id); u.anim = "idle"; return false
+	u.face = (to - u.pos) / d; u.pos += u.face * far_; u.anim = "walk"; return true
 
 ## Only those about to walk through it have to think again. Everybody at once is 150 searches of the map in one tick
 func _crosses(u: U, s: Site) -> bool:
@@ -708,7 +726,7 @@ func meaning(u: U, p: Vector2, target: int, sid: int, item: int) -> Dictionary:
 	var v := unit(target)
 	if v and v.alive and v != u:
 		if v.kind in D.BEASTS: return {"k": "fight", "u": v.id, "say": "Attack"} if u.grown() else {}
-		if v.kind == "cow" and v.home < 0: return {"k": "herd", "u": v.id, "say": "Fetch the cow"} if pasture_room() else {"err": "Build a pasture with room in it first"}
+		if v.kind == "cow" and v.home < 0: return {"k": "herd", "u": v.id, "say": "Fetch the cow"} if pasture_room() or Maureen.unmet(self, v) else {"err": "Build a pasture with room in it first"}
 		if v.kind == "cow": return {"k": "milk", "u": v.id, "b": v.home, "say": "Milk her"}
 		if Farm.KIND.values().has(v.kind) and site(v.home): return Farm.means(self, u, site(v.home))
 		if v.kind in D.PETS: return {"k": "stroke", "u": v.id, "say": "Stroke %s" % v.name}
@@ -817,6 +835,7 @@ func step(dt: float) -> void:
 	for u in units:
 		if not u.alive: continue
 		u.merry = maxf(0, u.merry - dt); u.hit = maxf(0, u.hit - dt); u.cool = maxf(0, u.cool - dt)
+		if leaving.size() and _going(u, dt): continue
 		match u.kind:
 			"folk": _do_folk(u, dt)
 			"cow": _do_cow(u, dt)
@@ -1200,7 +1219,13 @@ func _walk(u: U, to: Vector2i, dt: float, k := 1.0, close := 0.2) -> bool:
 	if u.goal != to:
 		u.goal = to
 		var from := Vector2i(u.pos)
-		if _a.is_point_solid(from): u.pos = _free_near(u.pos); from = Vector2i(u.pos)
+		if _a.is_point_solid(from):
+			var plot := at(from)
+			if plot and not plot.begun:
+				u.goal = Vector2i(-1, -1); u.anim = "idle"
+				if u.kind in D.PETS + ["cow", "pig", "sheep"] and not night() and u.foe < 0 and (u.kind != "cow" or u.lure < 0): return false      # comfortable where it is. Somebody will have to come and shift it
+				_get_off(u, plot); u.anim = "walk"; return false      # it was pegged out round them
+			u.pos = _free_near(u.pos); from = Vector2i(u.pos)
 		var id := _a.get_id_path(from, to, true)
 		if _a.fenced and u.kind in D.PETS:      # they stop at a fence, unless they were shut in by it
 			for i in range(1, id.size()): if _a.through(id[i - 1], id[i]): if _by_foot(from): id = id.slice(0, i); break
@@ -1493,7 +1518,14 @@ func _work(u: U, dt: float) -> void:
 			u.doing = "Building" if not s.done else "Mending"
 			if _beside(u, s, dt):
 				u.face = (s.mid() - u.pos).normalized(); u.anim = "hammer"
-				if not s.done:
+				if not s.begun:      # first everybody has to get off it
+					var who := squatters(s); u.anim = "wave"; u.doing = "Moving everybody on" if who.size() else "Building"
+					if s.shoo == 0.0 and who.size(): ev("float", {"at": u.pos, "text": "Shoo!"}); if who[0].kind == "cow": ev("moo")
+					s.shoo += dt
+					if s.shoo > 0.9: for v in who: if not leaving.has(v.id): _get_off(v, s)
+					if s.shoo > 15.0 and not s.type in D.FLAT: for v in who: if Rect2(Vector2(s.tile), Vector2(s.w, s.h)).has_point(v.pos): v.pos = _free_near(v.pos)      # and there is always one
+					if who.is_empty() or s.shoo > 15.0: s.begun = true; ev("begun", {"id": s.id, "at": s.mid()})
+				elif not s.done:
 					s.work += dt * slow
 					if s.work >= D.B[s.type].work: _finish(s)
 				else:
@@ -1532,8 +1564,9 @@ func _work(u: U, dt: float) -> void:
 			u.doing = "Fetching a cow"
 			var c := unit(t.u)
 			var p := pasture_room()
-			if c == null or p == null or c.home >= 0: if c: c.lure = -1
-			if c == null or p == null or c.home >= 0: _task(u, {}); return
+			var new_: bool = p == null and Maureen.unmet(self, c)      # nobody needs a fence to be snubbed
+			if c == null or p == null and not new_ or c.home >= 0: if c: c.lure = -1
+			if c == null or p == null and not new_ or c.home >= 0: _task(u, {}); return
 			t["n"] = t.get("n", 0.0) + dt
 			if t.n > 60.0 and not Maureen.is_her(self, c): c.lure = -1; shut[c.id] = time + 240.0; _task(u, {}); return      # she is across the water, or stuck
 			if c.lure != u.id:
@@ -1712,7 +1745,8 @@ func _pay(n: int, p: Vector2) -> void:
 	ev("pay", {"at": p, "n": n})
 
 func _finish(s: Site) -> void:
-	s.done = true
+	if not s.begun and not s.type in D.FLAT: for v in squatters(s): if Rect2(Vector2(s.tile), Vector2(s.w, s.h)).has_point(v.pos): v.pos = _free_near(v.pos)
+	s.done = true; s.begun = true
 	note("%s finished." % Long.title(s.type, s.style), "good", s.mid())
 	ev("built", {"id": s.id, "at": s.mid()}); Farm.open_(self, s)
 	if s.type == "hut":

@@ -251,7 +251,7 @@ func _sync_sites() -> void:
 	var live := {}
 	for s in sim.sites:
 		live[s.id] = true
-		var state: String = ("done" if s.done else "site") + str(s.style) + "/" + str(s.size) + (str(s.tiers) + s.top if s.type == "folly" else "")
+		var state: String = ("done" if s.done else "site" if s.begun else "pegs") + str(s.style) + "/" + str(s.size) + (str(s.tiers) + s.top if s.type == "folly" else "")
 		if not builds.has(s.id):
 			var n := Node3D.new(); n.position = Vector3(s.mid().x, 0, s.mid().y); add_child(n)
 			builds[s.id] = {"node": n, "state": "", "type": s.type}
@@ -262,7 +262,8 @@ func _sync_sites() -> void:
 			var m := MeshInstance3D.new(); m.mesh = Models.get_(Home.model(s) if s.type != "folly" else "follybase", s.id); b.node.add_child(m); b["mesh"] = m
 			if s.type == "folly" and s.done: _pile(s, b)
 			if s.type == "hut" or s.type == "bakery" or not s.done: pass
-			if not s.done:
+			if not s.begun: m.visible = false; b.node.add_child(_pegs(s))
+			elif not s.done:
 				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(s.w * 0.5, 1.0 if s.type != "field" else 0.25, s.h * 0.5); b.node.add_child(f)
 			elif s.type in ["hut", "bakery"]:
 				var fl: Vector3 = {"hut": [Vector3(-0.44, 2.30, -0.32), Vector3(-0.62, 2.55, 0), Vector3(-0.70, 3.05, 0), Vector3.ZERO], "bakery": [Vector3(0.78, 2.52, 0.52), Vector3(0.78, 2.70, -0.10), Vector3(1.06, 3.15, -0.10), Vector3(0.86, 1.5, -0.5)]}[s.type][s.style] if s.style >= 0 else Vector3.ZERO
@@ -285,6 +286,16 @@ func _sync_sites() -> void:
 			builds[id].node.queue_free(); builds.erase(id)
 			for h in hens.duplicate(): if h.s == id: h.node.queue_free(); hens.erase(h)
 
+## Pegs and string: where something is going to be
+var string_: StandardMaterial3D
+func _pegs(s: Site) -> Node3D:
+	if string_ == null: string_ = StandardMaterial3D.new(); string_.albedo_color = Color(0.95, 0.88, 0.70); string_.emission_enabled = true; string_.emission = Color(0.30, 0.26, 0.18)
+	var n := Node3D.new(); var x := s.w * 0.5 - 0.12; var z := s.h * 0.5 - 0.12
+	for q in [Vector2(-x, -z), Vector2(x, -z), Vector2(x, z), Vector2(-x, z)]:
+		var p := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.045; c.bottom_radius = 0.03; c.height = 0.55; c.radial_segments = 7; p.mesh = c; p.position = Vector3(q.x, 0.27, q.y); var w := StandardMaterial3D.new(); w.albedo_color = Color(0.42, 0.28, 0.16); p.material_override = w; n.add_child(p)
+	for q in [[Vector3(0, 0.42, -z), Vector3(x * 2, 0.03, 0.03)], [Vector3(0, 0.42, z), Vector3(x * 2, 0.03, 0.03)], [Vector3(-x, 0.42, 0), Vector3(0.03, 0.03, z * 2)], [Vector3(x, 0.42, 0), Vector3(0.03, 0.03, z * 2)]]:
+		var p := MeshInstance3D.new(); var c := BoxMesh.new(); c.size = q[1]; p.mesh = c; p.position = q[0]; p.material_override = string_; n.add_child(p)
+	return n
 ## The Folly, one storey on another
 func _pile(s: Site, b: Dictionary) -> void:
 	var at := Vector3(0, 0, 0)

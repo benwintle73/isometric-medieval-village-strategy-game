@@ -18,7 +18,7 @@ func _init() -> void:
 			var d: String = a[1]; since = 100.0
 			if d.begins_with("place:"): var e := s.place(d.substr(6), spot(s, d.substr(6))); say.call("  did it %s" % e)
 			elif d.begins_with("gather:"): s.mark_near(s.start, d.substr(7), 5); say.call("  marked 5")
-			elif d == "maureen":
+			elif d in ["maureen", "first"]:
 				if s.star.tries == 0: var w: U = s.grown().filter(func(q): return not q.order)[0]; s.order([w.id], Maureen.cow(s).pos, s.star.id); say.call("  sent %s for Maureen" % w.name)
 				else: say.call("  tried %s (about %d meals, have %d): %s" % [OS.get_environment("HOW"), Maureen.price(s), s.meals(), Maureen.attempt(s, OS.get_environment("HOW"))])
 				since = 0.0

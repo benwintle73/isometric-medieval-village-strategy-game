@@ -11,6 +11,7 @@ static func arrive(s: Sim) -> void:
 	s.star = {"id": c.id, "state": "loose", "tries": 0, "i": 0, "eat": 0.0, "sulk": 0.0, "how": "", "answer": "", "ate": 0}
 static func cow(s: Sim) -> U: return s.unit(s.star.id) if s.star.has("id") else null
 static func is_her(s: Sim, c: U) -> bool: return c != null and s.star.get("id", -1) == c.id
+static func unmet(s: Sim, c: U) -> bool: return is_her(s, c) and s.star.tries == 0 and s.star.state == "loose" and c.home < 0
 static func loose(s: Sim) -> bool: var c := cow(s); return c != null and c.alive and c.home < 0
 static func settled(s: Sim) -> bool: var c := cow(s); return s.star.is_empty() or s.star.answer != "" or c == null or not c.alive
 static func dog(s: Sim) -> U: var d := s.pets("dog"); return d[0] if d.size() else null
@@ -79,7 +80,7 @@ static func bolt(s: Sim, why := "") -> void:
 	st["run"] = true; st.tries += 1
 	for u in s.folk(): if u.task.get("k", "") == "herd" and u.task.u == c.id: s._task(u, {}); by = u
 	s.note(why if why != "" else ["Maureen has seen the rope. Maureen has gone.", "No. She did not like that any better the second time.", "%s is now holding a rope with no cow on it." % (by.name if by else "Somebody")][mini(st.tries - 1, 2)], "", c.pos)
-	s.ev("moo"); s.ev("bolt", {"at": c.pos})
+	s.ev("moo"); s.ev("bolt", {"at": c.pos}); say(s, ["No.", "Still no.", "Did you not hear me?"][mini(st.tries - 1, 2)])
 
 static func cannot(s: Sim, how: String) -> String:
 	if not loose(s): return "She is in already"
@@ -117,5 +118,10 @@ static func answer(s: Sim, a: String) -> void:
 	var c := cow(s); s.star.answer = a; s.star.state = "done"
 	if a == "keep": s.note("Maureen stays. %s" % ("She gives twice the milk of anybody else." if s.star.how == "eggs" else "She will give milk when she has got over it."), "good", c.pos if c else null)
 	elif c: s.gold += 90; s.earned += 90; s.ev("pay", {"at": c.pos, "n": 90}); s.note("Two knights came for Maureen. She sat on one of them.", "coin", c.pos); s.units.erase(c); s._byid.erase(c.id)
+## What was decided in Lower Muckle goes with whoever decided it, to every village after
+static func after(s: Sim, was: String) -> void:
+	if s.long or s.mission == 0 or s.star.size(): return
+	if was == "give": s.gold += 60; s.note("A purse from the King. Sixty gold, for sending Maureen back. She has left him again.", "coin")
+	elif was == "keep": arrive(s); s.star.answer = "keep"; s.star.tries = 1; s.note("Maureen has followed you here. She would like it known that it is a coincidence.", "good", cow(s).pos)
 static func ending(s: Sim) -> String:
 	return {"keep": "Maureen has kept the crown. The King says it was his second best.", "give": "Maureen is back at court. She has already left him twice."}.get(s.star.get("answer", ""), "")

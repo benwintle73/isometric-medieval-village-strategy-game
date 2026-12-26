@@ -41,6 +41,7 @@ var unfolded := false          # the list of goals, folded away until it is pres
 var inset := 0.0               # an iPhone blurs the top of a home screen game, so nothing goes there
 var tab := ""
 var hint_do := ""
+var aim: U = null             # who the arrow is over
 var head_font: Font = null
 var logo_font: FontVariation
 var body_font: FontVariation
@@ -245,8 +246,13 @@ func open_place(type: String) -> void:
 	var d: Dictionary = D.B[type]
 	var v := _open(520, "place"); var h := box(false, 10); v.add_child(h); h.add_child(pic(Long.model(type, sim.era), 60)); var c := box(true, -2); grow(c); h.add_child(c)
 	c.add_child(text(Long.title(type, sim.era), 21, INK, head_font)); c.add_child(fold(text(Long.words(type, sim.era), 15, SOFT)))
-	live["err"] = text("", 16, ALARM, bold_font); v.add_child(live.err)
-	var r := box(false, 8); v.add_child(r); r.add_child(grow(button("Cancel", PAPER, func(): main.ui("cancel")))); live["ok"] = button("Build  %d" % sim.price_of(type) if type != sim.gift else "Build it, free", GREEN, func(): main.ui("confirm"), "icoin", 20); grow(live.ok); r.add_child(live.ok)
+	var bill := box(false, 5); v.add_child(bill); bill.add_child(text("Costs", 15, SOFT)); live["bill"] = []
+	for q in [["icoin", sim.price_of(type), "gold"], ["iwood", sim.wood_of(type), "wood"], ["istone", sim.stone_of(type), "stone"]]:
+		if q[1] <= 0: continue
+		bill.add_child(pic(q[0], 20)); var l := text(str(q[1]), 17, INK, head_font); bill.add_child(l); var o := text("of %d  " % sim.get(q[2]), 14, SOFT); bill.add_child(o); live.bill.append([l, o, q[1], q[2]])
+	if live.bill.is_empty(): bill.add_child(text("nothing", 17, INK, head_font))
+	live["err"] = fold(text("", 16, ALARM, bold_font)); v.add_child(live.err)
+	var r := box(false, 8); v.add_child(r); r.add_child(grow(button("Cancel", PAPER, func(): main.ui("cancel")))); live["ok"] = button("Build here" if type != sim.gift else "Build it, free", GREEN, func(): main.ui("confirm"), "ihammer", 20); grow(live.ok); r.add_child(live.ok)
 	_place_sheet()
 
 func open_gather() -> void:
@@ -349,6 +355,7 @@ func _hag(v: Control, u: U) -> void:
 func _maureen(v: Control) -> void:
 	v.add_child(fold(text("Ropes do not work on Maureen. Eggs do, but she wants one every few steps. So does %s, but not gently." % Maureen.dog(sim).name if sim.star.tries > 0 else "She used to be the King's. Click a villager and send them over, and see what she thinks." if not main.touch else "She used to be the King's. Tap a villager and send them over, and see what she thinks.", 15, INK)))
 	if sim.star.tries == 0: return
+	if sim.of("pasture", false).is_empty() and "pasture" in sim.m().build: v.add_child(fold(text("Either way, she needs a fence to be put behind.", 15, SOFT))); v.add_child(button("Build a pasture", GREEN, func(): main.ui("place", "pasture"), "ihammer", 19)); return
 	for q in [["eggs", "Lay a trail of eggs", GREEN, "iegg"], ["dog", "Send %s" % Maureen.dog(sim).name, GOLD, "ifolk"]]:
 		var r := box(false, 10); v.add_child(r); var b := button(q[1], q[2], func(): main.ui("try", q[0]), q[3] if q[0] == "eggs" else "", 17, Vector2(12, 9)); b.custom_minimum_size.x = 190; r.add_child(b); live[q[0]] = b
 		var l := fold(text("", 14, SOFT)); grow(l); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); live[q[0] + "_say"] = l
@@ -362,7 +369,8 @@ func maureen_letter() -> void:
 	var v := _modal(540, [button("Send her back  +90", GOLD, func(): main.ui("answer", "give"), "icoin", 18), button("Keep Maureen", GREEN, func(): main.ui("answer", "keep"), "", 20)])
 	var h := box(false, 12); v.add_child(h); var c := box(true, -2); grow(c); h.add_child(c); c.add_child(text("By royal messenger", 15, SOFT, bold_font)); c.add_child(text("About my cow", 28, INK, head_font)); h.add_child(pic("king", 76))
 	v.add_child(fold(text(Maureen.letter(sim), 17, INK)))
-	v.add_child(fold(text("Keep her and she counts towards your four%s. Send her back and you will need a calf." % (", and gives twice the milk" if sim.star.how == "eggs" else ""), 15, SOFT)))
+	for q in [["Keep her", "One of your four cows%s. She will follow you to every village after this." % (", with twice the milk" if sim.star.how == "eggs" else ""), Color(0.66, 0.80, 0.45)], ["Send her back", "90 gold now, and 60 at the start of every village after this. You will need another cow.", Color(0.90, 0.76, 0.45)]]:
+		var r := box(false, 8); v.add_child(r); var l := text(q[0], 15, q[2], bold_font); l.custom_minimum_size.x = 112; l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(l); r.add_child(grow(fold(text(q[1], 15, INK))))
 ## Why there are not more people yet
 func open_grow() -> void:
 	var v := _open(520, "grow"); _head(v, "Who is having a baby?", "Babies come at dawn, to couples with a hut, food and a good mood.")
@@ -444,6 +452,8 @@ func open_site(s: Site) -> void:
 
 func _live() -> void:
 	match tab:
+		"place":
+			for q in live.get("bill", []): var have: int = sim.get(q[3]); q[0].add_theme_color_override("font_color", INK if have >= q[2] else ALARM); q[1].text = "of %d  " % have
 		"build": 
 			for c in live.cards:
 				for q in c[0]: q[0].add_theme_color_override("font_color", INK if sim.get(q[1]) >= q[2] else ALARM)
@@ -481,10 +491,11 @@ func _live() -> void:
 			var s: Site = main.site_open()
 			if s == null: return
 			var a := ""
-			if not s.done: a = "Being built. %d%% done." % int(100 * s.work / D.B[s.type].work)
+			if not s.begun: a = "Moving everybody on first." if s.shoo > 0.0 else "Pegged out. Somebody is on the way to build it." if sim.folk().any(func(u): return u.task.get("k", "") == "build" and u.task.get("b", -1) == s.id) else "Pegged out. It will start when somebody is free to come."
+			elif not s.done: a = "Being built. %d%% done." % int(100 * s.work / D.B[s.type].work)
 			else:
 				match s.type:
-					"coop": a = "%d eggs ready, %d still in the straw." % [s.stock, int(s.raw)]
+					"coop": a = "%d eggs ready, %d still in the straw." % [s.stock, int(s.raw)] if s.stock + int(s.raw) > 0 else "First egg in about %d seconds." % maxi(1, ceili((1.0 - s.raw) / 0.105 / maxf(main.PACE[main.speed], 0.1)))
 					"bakery": a = "%d loaves ready, %d wheat to bake." % [s.stock, int(s.raw)]
 					"pasture": a = "%d of 5 cows, %d pails of milk." % [sim.herd(s).size(), s.stock]
 					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + "." + Home.about(sim, s)) if ns.size() else "Empty. A couple will move in."
@@ -597,7 +608,7 @@ func _goals() -> void:
 	for c in goals.get_children(): goals.remove_child(c); c.queue_free()
 	if list.size() or sim.days_left() >= 0:
 		var met := list.filter(func(g): var q := sim.goal_text(g); return q[1] >= q[2]).size()
-		goals.add_child(_folded("Goals  %d / %d" % [met, list.size()] + ("   %d days" % sim.days_left() if sim.days_left() >= 0 else ""), RED if sim.owed > 0 or sim.days_left() in [0, 1, 2] else CREAM, func(): unfolded = not unfolded; _goals()))
+		goals.add_child(_folded(_near(list, met) + ("   %d days" % sim.days_left() if sim.days_left() >= 0 else ""), RED if sim.owed > 0 or sim.days_left() in [0, 1, 2] else CREAM, func(): unfolded = not unfolded; _goals()))
 	if not unfolded: _place_sheet(); return
 	for g in list:
 		var q := sim.goal_text(g); var ok: bool = q[1] >= q[2]
@@ -612,10 +623,18 @@ func _goals() -> void:
 		p.add_child(text(q[0], 15, Color.WHITE, bold_font)); goals.add_child(p)
 	_place_sheet()
 
+## The goals in a few words, for when they are folded away: how far along the ones with numbers are
+func _near(list: Array, met: int) -> String:
+	var left := list.map(func(g): return sim.goal_text(g)).filter(func(q): return q[1] < q[2] and q[2] > 1)
+	if left.is_empty() or sim.days_left() >= 0: return "Goals  %d / %d" % [met, list.size()]
+	return "   ".join(left.slice(0, 2).map(func(q): return "%s %d/%d" % [q[0].split(" ")[0], q[1], q[2]]))
 ## The one most useful thing to do next, in the early missions.
 func _hint() -> void:
-	var r := advice(sim, main.touch) if sheet and not sheet.visible and modal == null else ["", ""]
+	var r := advice(sim, main.touch) if sheet and modal == null else ["", ""]
+	if sheet and sheet.visible and not (r[1] == "first" and tab == "who"): r = ["", ""]
 	hint_do = r[1]
+	aim = main.first() if r[1] == "first" else null
+	if aim: var f := aim; r[0] = ("Now tap %s" if f.kind == "cow" else "Tap %s") % f.name if main.touch else ("Now click %s" if f.kind == "cow" else "Click %s") % f.name
 	if hint.text != r[0]: hint.text = r[0]
 	hint.visible = r[0] != ""
 
@@ -624,6 +643,9 @@ static func advice(s: Sim, touch: bool) -> Array:
 	if s.long and s.larder.size() and s.meals() < s.need() * 0.5 and s.larder[0] < s.need(): return ["Not enough food. See what to build", "larder"]
 	if s.wed.size() and not s.wed.has("kiss"): return ["See the wedding", "wedding"]
 	if s.free: return ["", ""]
+	var bride := Maureen.cow(s) if s.mission == 0 and not s.long and s.star.size() else null      # Maureen comes first. She would say so herself
+	if bride and s.star.answer == "" and Maureen.unmet(s, bride) and s.time < 90.0:
+		return ["", ""] if s.folk().any(func(u): return u.task.get("k", "") == "herd" and u.task.u == bride.id) else ["Send somebody to Maureen", "first"]
 	var tap := "Tap" if touch else "Click"
 	var can := func(k: String) -> bool: return k in s.m().build and s.short(k) == "" and s.of(k, false).size() == s.of(k).size()
 	for f in s.of("field"): if s.needs_sowing(f): return ["Sow the wheat field", "site:%d" % f.id]
@@ -633,12 +655,13 @@ static func advice(s: Sim, touch: bool) -> Array:
 	if s.marks.is_empty() and not s.folk().any(func(u): return u.task.get("k", "") == "chop"):
 		if s.wood < 15: return ["Chop some trees for wood", "gather:wood"]
 		if s.stone < 15 and s.m().build.any(func(k): return D.B[k].stone > 8 and s.of(k, false).is_empty()): return ["Break some rocks for stone", "gather:stone"]
+	if bride and s.star.tries > 0 and s.star.answer == "" and s.of("pasture", false).is_empty() and can.call("pasture"): return ["Build a pasture to keep her in", "place:pasture"]
 	if s.meals() < 4 and can.call("coop") and s.of("coop").size() * 6 < s.folk().size() + 3: return ["Build a hen house for eggs", "place:coop"]
 	if s.of("pasture", false).is_empty() and can.call("pasture"): return ["Build a pasture for the cows", "place:pasture"]
 	if s.of("pasture").size() and s.pasture_room():
 		var loose := s.cows().filter(func(c): return c.home < 0 and c.lure < 0 and s.seen(Vector2i(c.pos)))
 		loose = loose.filter(func(c): return not Maureen.is_her(s, c))
-		if s.tame() > 0 and Maureen.loose(s) and s.star.state == "loose": return ["Now for Maureen" if s.star.tries == 0 else "Maureen is still out", "maureen"]
+		if s.tame() > 0 and Maureen.loose(s) and s.star.state == "loose": return ["Now for Maureen" if s.star.tries == 0 else "Maureen is still out" if s.meals() >= Maureen.price(s) else "Eggs for Maureen: %d of %d" % [s.meals(), Maureen.price(s)], "maureen"]
 		if loose.size() and s.tame() < 2: return ["Send a villager to fetch a cow", "herd"]
 	if s.empty_hut() == null and s.of("hut").size() == s.of("hut", false).size() and can.call("hut") and s.grown().any(func(u): return u.mate < 0): return ["Build a hut so the single ones can pair up", "place:hut"]
 	if s.of("hut").size() < 2 and can.call("hut"): return ["Build a second hut", "place:hut"]
@@ -1095,6 +1118,13 @@ class Over extends Control:
 	func _draw() -> void:
 		var v: View = hud.main.view; var s := hud.sim; if s == null or v.sim != s: return
 		var fo := hud.head_font; var taken: Array = _covered(); var own := taken.size(); _speech(v, s, taken)
+		if hud.aim and hud.aim.alive and v.puppets.has(hud.aim.id) and hud.modal == null:      # this one, next
+			var p := v.on_screen(v.puppets[hud.aim.id].position + Vector3(0, 1.25, 0)) + Vector2(0, -30.0 - 7.0 * absf(sin(Time.get_ticks_msec() * 0.004)))
+			var room := Rect2(26, 110, size.x - 52, maxf(60, (hud.sheet.position.y if hud.sheet.visible else hud.dock.position.y) - 190)); var turn := 0.0
+			if not room.grow(20).has_point(p): turn = (p - room.get_center()).angle() - PI / 2; p = Vector2(clampf(p.x, room.position.x, room.end.x), clampf(p.y, room.position.y, room.end.y))      # off that way
+			for q in [[1.32, Color(0.10, 0.07, 0.05, 0.9)], [1.0, Color(1.0, 0.80, 0.32)]]:
+				var ar := PackedVector2Array(); for c in [Vector2(-6, -22), Vector2(6, -22), Vector2(6, -6), Vector2(14, -6), Vector2(0, 12), Vector2(-14, -6), Vector2(-6, -6)]: ar.append(p + ((c + Vector2(0, 5)) * q[0] + Vector2(0, -5)).rotated(turn))
+				draw_colored_polygon(ar, q[1])
 		for q in s.plans:
 			var d: Dictionary = D.B[q.type]; var ps := PackedVector2Array()
 			for c in [Vector2(0, 0), Vector2(d.w, 0), Vector2(d.w, d.h), Vector2(0, d.h), Vector2(0, 0)]: ps.append(v.on_screen(Vector3(q.tile.x + c.x, 0.05, q.tile.y + c.y)))

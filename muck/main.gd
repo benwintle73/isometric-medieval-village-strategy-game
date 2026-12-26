@@ -21,6 +21,7 @@ var ghost := Vector2i.ZERO
 var ghost_float := Vector2.ZERO
 var spell := ""
 var screen := "title"
+var her := ""                     # what was done about Maureen: "keep" or "give"
 var unlocked := 0
 var touch := false
 var acc := 0.0
@@ -65,7 +66,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	touch = DisplayServer.is_touchscreen_available() or OS.has_environment("MUCK_PHONE")
 	var c := ConfigFile.new()
-	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); pace = clampi(c.get_value("me", "pace2", [3, 1, 3, 3, 4, 5][clampi(c.get_value("me", "pace", 3), 0, 5)]), 1, 5); last_speed = pace      # what was slow is now normal
+	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); her = c.get_value("me", "maureen", ""); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); pace = clampi(c.get_value("me", "pace2", [3, 1, 3, 3, 4, 5][clampi(c.get_value("me", "pace", 3), 0, 5)]), 1, 5); last_speed = pace      # what was slow is now normal
 	if unlocked == D.PART - 1 and not c.has_section_key("me", "parts"): unlocked = D.PART      # there was no telling who had finished the first part, so let them on
 	if OS.has_environment("MUCK_ALL"): unlocked = int(OS.get_environment("MUCK_ALL")) if OS.get_environment("MUCK_ALL") != "1" else D.M.size() - 1
 	add_child(icons); add_child(view); add_child(audio)
@@ -101,7 +102,7 @@ static func whole(p: String) -> PackedByteArray:
 	var b := FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else PackedByteArray()
 	return b if b.size() >= 8 and b.decode_u32(0) > 0 and b.decode_u32(0) <= b.size() - 4 else PackedByteArray()
 func prefs() -> void:
-	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "pace2", pace); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
+	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "maureen", her); c.set_value("me", "pace2", pace); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
 func save() -> void:
 	if screen != "play" or sim == null or (sim.result != "" and not sim.free): return
 	var k := SAVE if not sim.long else SAVE2; var f := FileAccess.open(k + ".new", FileAccess.WRITE)
@@ -147,7 +148,7 @@ func start(n: int, s: Sim = null, forever := false) -> void:
 	reset_ui(); screen = "play"; ended = false
 	if sim: sim.bodies.s = null      # the two hold on to each other, and neither would ever go
 	if s: sim = s
-	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever)
+	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever); Maureen.after(sim, her)
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = pace; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)
 func reset_ui() -> void: gathering = false; river = ""; bridge = Vector2i(-1, -1); moving = false; _let_go(); stroke = Vector2(-1, -1); picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
@@ -427,7 +428,7 @@ func ui(what: String, v = null) -> void:
 		"grow": reset_ui(); hud.open_grow()
 		"larder": reset_ui(); hud.open_larder()
 		"maureen":
-			var her := Maureen.cow(sim); if her: pick([her.id]); go(her.pos)
+			var cow := Maureen.cow(sim); if cow: pick([cow.id]); go(cow.pos)
 		"try":
 			var e := Maureen.attempt(sim, v)
 			if e != "": hud.say(e, "bad")
@@ -452,7 +453,7 @@ func ui(what: String, v = null) -> void:
 		"caller":
 			var plumb: bool = sim.caller.get("k", "") == "plumb"; Dream.answer(sim, v); hud.shut(); hud.sig = "-"; save()
 			if plumb: ui("place", v)
-		"answer": Maureen.answer(sim, v); hud.shut(); save()
+		"answer": Maureen.answer(sim, v); her = v; prefs(); hud.shut(); save()
 		"war": _war(int(v))
 		"scout":
 			var p := sim.unknown()
@@ -513,6 +514,8 @@ func ui(what: String, v = null) -> void:
 				return
 			if v.begins_with("gather:"): ui("gather"); return
 			if v == "wedding": ui("wedding"); return
+			if v == "first": var f := first(); if f: go(f.pos)
+			if v == "first": return
 			if v == "larder": ui("larder"); return
 			if v == "herd":
 				var loose := sim.cows().filter(func(c): return c.home < 0 and c.lure < 0 and sim.seen(Vector2i(c.pos)))
@@ -537,6 +540,12 @@ func _reopen() -> void:
 	elif site_id >= 0 and site_open(): hud.open_site(site_open())
 	elif placing != "": hud.open_place(placing)
 	else: hud.close()
+## The very first thing anybody does here: somebody goes to see about Maureen. Whoever should be tapped next
+func first() -> U:
+	if sim == null or Hud.advice(sim, touch)[1] != "first": return null
+	if picked.any(func(i): var u := sim.unit(i); return u != null and u.kind == "folk" and u.grown()): return Maureen.cow(sim)
+	for u in sim.grown(): if u.inside < 0 and u.job == "": return u
+	return null
 func pick(ids: Array) -> void: reset_ui(); picked = ids; view.picked = ids; _reopen()
 func pick_site(s: Site) -> void: reset_ui(); site_id = s.id; hud.open_site(s)
 
@@ -555,7 +564,7 @@ func _ghost(clicked := false) -> void:
 	if not clicked and not touch and not hud.phone and _mouse_free(): ghost_float = view.ground_at(get_viewport().get_mouse_position())
 	ghost = Vector2i((ghost_float - Vector2(d.w, d.h) * 0.5).round())
 	var e := sim.can_place(placing, ghost); var clear := e != "" and sim.in_way(placing, ghost).size() > 0; view.show_ghost(placing, ghost, e == "" or clear)
-	if hud.live.has("err"): hud.live.err.text = e + ". They will clear it first." if clear else e if e != "" else ("Tap or drag to move it." if touch else "Click to build. Esc to stop."); hud.live.err.add_theme_color_override("font_color", Hud.ALARM if e != "" and not clear else Hud.SOFT); hud.live.ok.disabled = e != "" and not clear
+	if hud.live.has("err"): hud.live.err.text = e + ". They will clear it first." if clear else e if e != "" else ("Tap or drag to move it, then press Build." if touch else "Click the ground to build it there. Esc to stop."); hud.live.err.add_theme_color_override("font_color", Hud.ALARM if e != "" and not clear else Hud.SOFT); hud.live.ok.disabled = e != "" and not clear
 func _mouse_free() -> bool: return get_viewport().gui_get_hovered_control() == null
 
 # ------------------------------------------------------------------ mouse and touch

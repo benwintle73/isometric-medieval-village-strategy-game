@@ -14,7 +14,7 @@ static func act(s: Sim) -> void:
 	for g in d.goal: aim[g[0]] = g[1]
 	if s.of("coop", false).size() * (5 if not aim.has("meals") else 2) < ppl + 1: plan.append("coop")
 	if s.empty_hut() == null and s.of("hut", false).size() == s.of("hut").size(): plan.append("hut")
-	if s.of("pasture", false).size() * 5 < maxi(1, aim.get("cows", 1)) and (s.of("pasture", false).is_empty() or s.pasture_room() == null): plan.append("pasture")
+	if s.of("pasture", false).size() * 5 < maxi(1, aim.get("cows", 1)) and (s.of("pasture", false).is_empty() or s.pasture_room() == null): plan.insert(maxi(0, plan.size() - 1), "pasture")
 	if want.call("tower") and s.of("tower", false).is_empty(): plan.append("tower")
 	if want.call("church") and s.of("church", false).is_empty(): plan.append("church")
 	if want.call("wizard") and s.of("wizard", false).is_empty(): plan.append("wizard")

@@ -202,6 +202,7 @@ func noise(k: String, u: U) -> void:
 ## Who gets to speak unasked. One at a time with a breath between, somebody you can see, and not the same
 ## person, voice or subject again so soon. The rest keep it to themselves. Anyone you chose always answers.
 const LOUD := ["flirt", "coy", "salon", "glow", "trim", "flex", "baby", "love", "fight", "scared", "soldier", "wizard", "priest"]      # news: worth a shorter wait
+var scene_t := 0.0      # the last line of a proposal or a wedding is still being said
 var hold_ := 4.0
 var talkers: Array = []
 var topics: Array = []
@@ -211,8 +212,9 @@ func _spoke(u: U, e: Dictionary, long: float) -> void:
 	if talkers.size() > 4: talkers.pop_front()
 	if topics.size() > 2: topics.pop_front()
 func _turn(u: U, e: Dictionary) -> bool:
-	if audio.mouth.playing or busy > 2.0 or (hold_ > (5.5 if e.key in LOUD else 0.0) and not (e.key == "coy" and topics.size() and topics.back() == "flirt")) or (u.inside >= 0 and not e.key in ["salon", "barber"]): return false
+	if audio.mouth.playing or busy > 2.0 or (hold_ > (5.5 if e.key in LOUD else 0.0) and not (e.key == "coy" and topics.size() and topics.back() == "flirt")) or (u.inside >= 0 and not e.key in ["salon", "barber", "ward"]): return false
 	if not get_viewport().get_visible_rect().grow(-20).has_point(view.on_screen(Vector3(u.pos.x, 1.0, u.pos.y))): return false
+	if e.key in LOUD and e.key in topics and topics.back() == e.key: return false
 	if e.key in topics or talkers.any(func(t): return t[0] == u.id): return false
 	return talkers.is_empty() or talkers.back()[1] != audio.who(u.id, e.girl, e.kid)
 ## One hut at a time, so each is heard. The bed starts, one of them calls out, the other answers, and then you find out how it went.
@@ -222,7 +224,7 @@ var busy := 0.0
 var went := -1
 var used: Array = []      # lines heard lately
 func _nookie(dt: float) -> void:
-	busy -= dt; hold_ -= dt
+	busy -= dt; hold_ -= dt; scene_t -= dt
 	if busy > 0 or frisky.is_empty(): return
 	var e: Dictionary = frisky.pop_front(); var how: int = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4].filter(func(x): return x != went).pick_random(); went = how
 	_play_out(e, how)
@@ -261,9 +263,11 @@ func _event(e: Dictionary) -> void:
 	match e.e:
 		"say":
 			var u := sim.unit(e.id); var mine: bool = e.id in picked
-			if u and (mine or _turn(u, e)):
-				var long: float = audio.voice(u.id, e.girl, e.kid, e.text, 1.0 if mine else 0.85 * maxf(0.5, near.call(u.pos)), mine)
-				hud.over.say(e.id, e.text, long); sim.heard(e.text); _spoke(u, e, long)
+			var must: bool = e.get("must", false) and u != null and get_viewport().get_visible_rect().has_point(view.on_screen(Vector3(u.pos.x, 1.0, u.pos.y)))      # a proposal, a wedding or the doctor, if you are looking
+			if must and not mine and (busy > 2.0 or audio.mouth.playing and scene_t > 0): hud.over.say(e.id, e.text); sim.heard(e.text)      # somebody else's big moment: read this one
+			elif u and (mine or must or _turn(u, e)):
+				var long: float = audio.voice(u.id, e.girl, e.kid, e.text, 1.0 if mine else (0.95 if must else 0.85) * maxf(0.5, near.call(u.pos)), mine or must)
+				hud.over.say(e.id, e.text, long); sim.heard(e.text); _spoke(u, e, long); if must: scene_t = long
 		"note": hud.say(e.text, e.kind, e.at); if e.kind == "bad": audio.play("bad", 0.6, 0.02, 1.0)
 		"pay": audio.play("coin", 0.4 * near.call(e.at), 0.1, 0.12); hud.over.rise(Vector3(e.at.x, 1.3, e.at.y), "+%d" % e.n)
 		"float": hud.over.rise(Vector3(e.at.x, 1.4, e.at.y), e.text)
@@ -291,6 +295,9 @@ func _event(e: Dictionary) -> void:
 		"moo", "fenced": audio.play("moo", 0.7, 0.12, 0.6)
 		"bark": audio.play("bark%d" % (randi() % 2), 0.6 * near.call(e.at), 0.08, 0.7)
 		"splash": audio.play("glug", 0.4 * near.call(e.at), 0.2)
+		"bells": audio.play("bells", 0.75 * maxf(0.25, near.call(e.at)), 0.0, 3.0)
+		"rice": audio.play("cheer", 0.7 * near.call(e.at), 0.04, 1.0)
+		"kneel": audio.play("love", 0.5 * near.call(e.at))
 		"glam": audio.play("magic", 0.35 * near.call(e.at), 0.05, 0.0, 1.5); view.burst(Vector3(e.at.x, 1.0, e.at.y), Color(1.0, 0.86, 0.55), 18, 1.0, 1.0)
 		"petted": audio.play({"dog": "bark1", "cat": "purr", "horse": "snort"}[e.k], 0.6 * near.call(e.at))
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)
@@ -351,6 +358,11 @@ func ui(what: String, v = null) -> void:
 			var e := Maureen.attempt(sim, v)
 			if e != "": hud.say(e, "bad")
 			else: ui("close"); go(Maureen.cow(sim).pos); hud.say("%s, fetch!" % Maureen.dog(sim).name if v == "dog" else "One egg at a time. Do not run out.", "")
+		"upgrade":
+			var e := sim.upgrade(v)
+			if e != "": hud.say(e, "bad")
+			elif site_open(): hud.open_site(site_open())
+		"wedding": if sim.wed.size(): go(sim.wed.at + Vector2(0, 2))
 		"answer": Maureen.answer(sim, v); hud.shut(); save()
 		"war": _war(int(v))
 		"scout":
@@ -408,6 +420,7 @@ func ui(what: String, v = null) -> void:
 				if b: go(b.pos); _chase(b)
 				return
 			if v.begins_with("gather:"): ui("gather"); return
+			if v == "wedding": ui("wedding"); return
 			if v == "herd":
 				var loose := sim.cows().filter(func(c): return c.home < 0 and c.lure < 0 and sim.seen(Vector2i(c.pos)))
 				loose.sort_custom(func(a, b): return a.pos.distance_to(sim.start) < b.pos.distance_to(sim.start))
@@ -482,7 +495,7 @@ func _tap(p: Vector2) -> void:
 	else:
 		var h := under(p)
 		if picked.size() and picked_units().all(func(u): return u.kind == "folk"):      # somebody is chosen, so this is where they go
-			if h.has("u") and h.u.kind == "folk": _choose(h.u); return
+			if h.has("u") and h.u.kind == "folk" and not (picked.size() == 1 and sim.courts(sim.unit(picked[0]), h.u)): _choose(h.u); return
 			_order(p); return
 		if h.has("u") and h.u.kind in D.BEASTS: _chase(h.u)
 		elif h.has("u"): _choose(h.u)
@@ -507,6 +520,7 @@ func _choose(u: U) -> void:
 		if randf() < 0.35: last_noise.erase("fart"); noise("fart", u)
 	elif u.kind == "folk": sim.say(u, "select" if u.job == "" and u.grown() else (u.job if u.job != "" else "kid"))
 	elif u.kind == "cow": audio.play("moo", 0.6, 0.12)
+	elif u.kind == "vicar" or u.kind == "doctor": sim.say(u, "guest" if u.kind == "vicar" else "doc_flu")
 	elif u.kind == "undertaker": audio.play("huh", 0.5, 0.05)
 	elif u.kind in D.PETS: audio.play({"dog": "bark0", "cat": "meow0", "horse": "snort"}[u.kind], 0.6, 0.08)
 func _hold(p: Vector2) -> void:
@@ -573,7 +587,7 @@ func _tip(dt: float) -> void:
 	var us := picked_units().filter(func(u): return u.kind == "folk")
 	if us.is_empty() or gathering: return
 	var h := under(p, true)
-	if h.has("u") and h.u.kind == "folk" and not Sim.suited(us[0], h.u): hud.over.tip = "Choose %s" % h.u.name; return
+	if h.has("u") and h.u.kind == "folk" and not (us.size() == 1 and sim.courts(us[0], h.u)): hud.over.tip = "Choose %s" % h.u.name; return
 	var g := view.ground_at(p) if not h.has("t") else Vector2(h.t) + Vector2(0.5, 0.5)
 	var c := sim.meaning(us[0], g, h.u.id if h.has("u") else -1, h.s.id if h.has("s") else -1, h.i.id if h.has("i") else -1)
 	hud.over.tip = str(c.get("err", c.get("say", "")))

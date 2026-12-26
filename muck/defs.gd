@@ -32,16 +32,20 @@ const B := {
 	"beauty": {"name": "Beauty Studio", "w": 2, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 120, "work": 8.0, "say": "The women come out glowing and full of gossip. The men notice."},
 	"barber": {"name": "Barber", "w": 2, "h": 2, "cost": 70, "wood": 15, "stone": 10, "hp": 120, "work": 8.0, "say": "Hair, beards and the odd tooth. The men come out smelling of soap. The women notice."},
 	"cemetery": {"name": "Cemetery", "w": 4, "h": 3, "cost": 40, "wood": 5, "stone": 15, "hp": 160, "work": 8.0, "say": "The undertaker comes with it. He fetches the dead on his cart and gives them a headstone. Behind a wall, they stay down."},
+	"hospital": {"name": "Hospital", "w": 3, "h": 2, "cost": 100, "wood": 20, "stone": 15, "hp": 180, "work": 10.0, "say": "The doctor comes with it. Rashes, legs, bellies and things people would rather not discuss."},
 	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "wood": 20, "stone": 15, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
 	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "wood": 25, "stone": 30, "hp": 240, "work": 13.0, "say": "Trains priests. The dead stay where you put them."},
 	"wizard": {"name": "Wizard's House", "w": 2, "h": 2, "cost": 140, "wood": 20, "stone": 20, "hp": 160, "work": 13.0, "say": "Trains wizards. Fire, foresight and, in an emergency, a cow."},
 }
 const HAUL := {"wood": 6, "stone": 6}      # from one tree, from one rock
 const CHOP := {"wood": 4.0, "stone": 6.0}
-const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "fishing", "gym", "beauty", "barber", "flowers", "garden", "cemetery", "tower", "church", "wizard"]
+const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "fishing", "gym", "beauty", "barber", "flowers", "garden", "hospital", "cemetery", "tower", "church", "wizard"]
 const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never needed, and the same through the ages
 const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
-const EXTRA := ["fishing", "gym", "beauty", "barber"]      # always allowed, and they change with the ages
+const VICARS := [["Reverend Pew", "He has lost his trousers. He says it was the wind."], ["Father Goodbody", "He does a wedding in under a minute if he is hungry."], ["Reverend Mumble", "Nobody has ever heard the end of his sermon."], ["Canon Thunder", "He is deaf, so you will hear him coming."]]
+const DOCS := [["Dr Leech", "He washed his hands last year."], ["Dr Quill", "She has read half of a book about it.", true], ["Dr Bonesaw", "It is a family name. He hopes."], ["Dr Pox", "She has had most of it herself.", true]]
+const CREW := {"undertaker": ["cemetery", UNDER], "vicar": ["church", VICARS], "doctor": ["hospital", DOCS]}      # who comes with which building. A third entry means a woman
+const EXTRA := ["fishing", "gym", "beauty", "barber", "hospital"]      # always allowed, and they change with the ages
 const OUTING := {"gym": 9.0, "beauty": 9.0, "barber": 7.0}      # how long each takes
 const PLOTS := 13      # one cemetery holds this many
 const PRETTY := ["flowers", "garden"]
@@ -54,6 +58,8 @@ const UNIT := {
 	"wizard": {"hp": 75, "dmg": 11, "rate": 1.3, "speed": 2.2},
 	"cow": {"name": "Cow", "hp": 90, "dmg": 0, "rate": 1.0, "speed": 1.5},
 	"undertaker": {"name": "Undertaker", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.35},
+	"vicar": {"name": "Vicar", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.0},
+	"doctor": {"name": "Doctor", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},
 	"horse": {"name": "Horse", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.7},
 	"dog": {"name": "Dog", "hp": 100, "dmg": 4, "rate": 0.9, "speed": 2.6},
 	"cat": {"name": "Cat", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.7},

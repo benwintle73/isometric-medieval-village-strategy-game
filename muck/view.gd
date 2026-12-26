@@ -467,6 +467,7 @@ func event(e: Dictionary) -> void:
 		"rock": if builds.has(e.b): builds[e.b]["rock"] = 7.0
 		"built": burst(v3.call(e.at, 0.5), Color(0.95, 0.88, 0.7), 16, 2.0, 1.0, "dust"); if builds.has(e.id): builds[e.id]["pop"] = 1.0
 		"flirt": burst(v3.call(e.at, 1.25), Color(0.90, 0.36, 0.42), 7 if e.keen else 3, 0.6, 1.0, "dot", 0.0)
+		"rice": for i in 4: burst(v3.call(e.at + Vector2(randf_range(-0.8, 0.8), randf_range(-0.4, 0.8)), 1.6), [Color(1, 0.97, 0.88), Color(0.96, 0.55, 0.62), Color(1, 0.90, 0.60), Color(1, 1, 1)][i], 26, 2.6, 0.8, "dot")
 		"hearts": burst(v3.call(e.at, 1.0), Color(0.85, 0.30, 0.25), 9, 0.9, 1.0, "dot", 0.0)
 		"born": burst(v3.call(e.at, 0.8), Color(1, 0.78, 0.5), 12, 1.2, 1.0, "dot", 0.0)
 		"trained", "fenced": burst(v3.call(e.at, 0.8), Color(1, 0.88, 0.35), 16, 2.6)

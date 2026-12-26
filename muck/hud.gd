@@ -353,6 +353,7 @@ func open_site(s: Site) -> void:
 	if D.TRAIN.has(s.type) and s.done: live["train"] = button("Train a %s  %d" % D.TRAIN[s.type], GREEN, func(): main.ui("train", s.id), "icoin", 18, Vector2(12, 9)); grow(live.train); r.add_child(live.train)
 	if s.type == "field": live["sow"] = button("Sow the wheat", GREEN, func(): main.ui("sow", s.id)); grow(live.sow); r.add_child(live.sow)
 	if s.type in D.PRETTY and s.done: live["sort"] = button("Plant something else" if s.type == "flowers" else "Change the flowers", GREEN, func(): main.ui("sort", s.id)); grow(live.sort); r.add_child(live.sort)
+	if sim.can_upgrade(s): live["up"] = button("Upgrade now  %d" % sim.upgrade_price(s), GREEN, func(): main.ui("upgrade", s.id), "icoin", 18, Vector2(12, 9)); grow(live.up); r.add_child(live.up)
 	r.add_child(button("Sell  %d" % (int(d.cost * 0.5) if s.done else Long.price(s.type, s.style)), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
 	_place_sheet()
 
@@ -375,12 +376,13 @@ func _live() -> void:
 			if u == null: return
 			if u.kind == "folk":
 				var mate: U = sim.unit(u.mate)
-				live.about.text = "%s, %d%s" % ["Girl" if u.girl and not u.grown() else ("Boy" if not u.grown() else (u.job.capitalize() if u.job != "" else ("Woman" if u.girl else "Man"))), int(u.age), (", with " + mate.name) if mate else ("" if not u.grown() else ", single")]
+				live.about.text = "%s, %d%s" % ["Girl" if u.girl and not u.grown() else ("Boy" if not u.grown() else (u.job.capitalize() if u.job != "" else ("Woman" if u.girl else "Man"))), int(u.age), (", with " + mate.name) if mate else ("" if not u.grown() else (", engaged to " + sim.unit(u.vow).name if sim.unit(u.vow) else ", single"))] + (". Has " + Ward.NAME[u.ill] if u.ill != "" else "")
 				live.doing.text = u.doing; live.food.value = u.food; live.water.value = u.water; live.hp.value = 100.0 * u.hp / u.top()
 				if live.has("mana"): live.mana.value = u.mana
 			elif Maureen.is_her(sim, u) and u.home < 0: live.about.text = u.doing + "."; _maureen_live()
 			elif u.kind == "cow": live.about.text = "Sulking. No milk until she has got over the dog." if Maureen.is_her(sim, u) and sim.star.sulk > 0 else "Loose. Send somebody to lead her to a pasture." if u.home < 0 else ("Still a calf." if u.calf > 0 else ("Ready to milk." if u.ready >= 1 else "Making milk. Do not rush her."))
 			elif u.kind == "undertaker": live.about.text = "Undertaker. %s" % (u.doing if not u.task.is_empty() else D.UNDER[u.look][1])
+			elif D.CREW.has(u.kind): live.about.text = "%s. %s" % [u.doing if u.doing != "" else D.UNIT[u.kind].name, D.CREW[u.kind][1][u.look][1]]
 			elif u.kind in D.PETS:
 				var o := sim.unit(u.lure)
 				live.about.text = {"dog": D.BREED[u.look % D.BREED.size()] + ("" if u.calf <= 0 else " puppy"), "cat": "Cat" if u.calf <= 0 else "Kitten", "horse": "Horse" if u.calf <= 0 else "Foal"}[u.kind] + ". " + ({"dog": "%s goes where %s goes, and bites wolves." % ["She" if u.girl else "He", o.name if o else "the food"], "cat": "%s does as %s likes." % (["She", "she"] if u.girl else ["He", "he"]), "horse": "%s eats grass and thinks about running." % ("She" if u.girl else "He")}[u.kind])
@@ -398,6 +400,9 @@ func _live() -> void:
 					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + ".") if ns.size() else "Empty. A couple will move in."
 					"field": a = _field_word(s)
 					"fishing": a = "%d fish ready to eat." % s.stock
+					"hospital":
+						var q := Ward.queue(sim, s.id); var doc := Ward.doctor(sim, s.id); var bed: Array = q.filter(func(v): return v.inside == s.id).map(func(v): return v.name)
+						a = "%s is in. " % doc.name if doc else ""; a += "Nobody is ill. Give it time." if q.is_empty() and Ward.ill(sim).is_empty() else ("%d ill in the village. " % Ward.ill(sim).size() + ("%s in bed. " % " and ".join(bed) if bed.size() else "") + ("%d waiting." % (q.size() - bed.size()) if q.size() > bed.size() else ""))
 					"gym", "beauty", "barber": var here := sim.folk().filter(func(v): return v.task.get("k", "") == "outing" and v.task.b == s.id).map(func(v): return v.name); a = ("%s in there now." % " and ".join(here)) if here.size() else "Nobody in just now."
 					"cemetery":
 						var lie: Array = sim.graves.filter(func(g): return g.get("s", -1) == s.id); lie.reverse()
@@ -407,6 +412,7 @@ func _live() -> void:
 					_: a = Long.words(s.type, s.style)
 				if s.hp < D.B[s.type].hp * 0.95 and s.type != "field": a += " Damaged."
 			live.about.text = a
+			if live.has("up"): live.up.disabled = sim.gold < sim.upgrade_price(s)
 			if live.has("train"): live.train.disabled = sim.gold < D.TRAIN[s.type][1]
 			if live.has("sow"): live.sow.disabled = not sim.needs_sowing(s)
 		"place": pass
@@ -501,7 +507,9 @@ func _hint() -> void:
 	hint.visible = r[0] != ""
 
 static func advice(s: Sim, touch: bool) -> Array:
-	if s.result != "" or s.free: return ["", ""]
+	if s.result != "": return ["", ""]
+	if s.wed.size() and not s.wed.has("kiss"): return ["See the wedding", "wedding"]
+	if s.free: return ["", ""]
 	var tap := "Tap" if touch else "Click"
 	var can := func(k: String) -> bool: return k in s.m().build and s.short(k) == "" and s.of(k, false).size() == s.of(k).size()
 	for f in s.of("field"): if s.needs_sowing(f): return ["Sow the wheat field", "site:%d" % f.id]
@@ -532,6 +540,7 @@ static func advice(s: Sim, touch: bool) -> Array:
 	for k in ["tower", "church", "wizard"]:
 		var j: String = D.TRAIN[k][0]
 		if s.of(k).size() and s.gold >= D.TRAIN[k][1] + 20 and not s.folk().any(func(u): return u.job == j or u.task.get("k", "") == "train"): return ["Train a %s" % j, "site:%d" % s.of(k)[0].id]
+	if Ward.ill(s).size() > 1 and s.of("hospital", false).is_empty() and s.short("hospital") == "": return ["People are ill. Build a hospital", "place:hospital"]
 	for g in d.goal: if g[0] == "people" and s.folk().size() < g[1]: return ["Who is having a baby?", "grow"]
 	return ["", ""]
 
@@ -755,7 +764,7 @@ class Mini extends Control:
 				var g := at(u.pos)
 				if u.kind in D.BEASTS: var big: bool = not u.kind in D.SMALL; top.draw_circle(g, (7.0 if not big else 11.0) + 4.0 * fposmod(t, 1.0), Color(1, 0.2, 0.1, 0.55 * (1.0 - fposmod(t, 1.0))), false, 2.0, true); _dot(g, 3.6 if not big else 6.0, BEAST)
 				elif u.kind == "folk": _dot(g, 3.2 if u.job != "" else (2.7 if u.grown() else 2.0), ARMY if u.job != "" else MAN)
-				else: _dot(g, {"cow": 2.7, "horse": 3.0, "dog": 2.5, "cat": 2.0, "undertaker": 3.0}[u.kind], Color(0.12, 0.11, 0.13) if u.kind == "undertaker" else COW if u.kind == "cow" else PET)
+				else: _dot(g, {"cow": 2.7, "horse": 3.0, "dog": 2.5, "cat": 2.0, "undertaker": 3.0, "vicar": 3.0, "doctor": 3.0, "pig": 2.4, "sheep": 2.4}[u.kind], Color(0.12, 0.11, 0.13) if D.CREW.has(u.kind) else COW if u.kind in ["cow", "pig", "sheep"] else PET)
 		for id in hud.main.picked: var u := s.unit(id); if u: top.draw_circle(at(u.pos), 7.5, Color(1, 0.95, 0.6), false, 2.0, true)
 		var v: View = hud.main.view; var o := PackedVector2Array(); var sc := v.get_viewport().get_visible_rect().size
 		for c in [Vector2.ZERO, Vector2(sc.x, 0), sc, Vector2(0, sc.y), Vector2.ZERO]: o.append(at(v.ground_at(c)))

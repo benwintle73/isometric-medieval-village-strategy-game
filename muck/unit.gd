@@ -25,6 +25,13 @@ var out := 0.0               # no more outings until then
 var chat := 0.0              # stopping to talk until then, and to whom
 var chum := -1
 var flirty := 0.0            # not again until then
+var vow := -1                # engaged to; see Wed
+var asked := 0.0             # will not propose again until then, and how often it was no
+var noes := 0
+var fine := false            # in their wedding clothes
+var ill := ""                # see Ward
+var ill_t := 0.0
+var well := 0.0              # will not catch anything until then
 # folk only
 var name := ""
 var girl := false

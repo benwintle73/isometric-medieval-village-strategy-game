@@ -122,7 +122,7 @@ func _ready() -> void:
 	for i in 700: if cem == null: cem = m.sim._put("cemetery", Vector2i(m.sim.start + Vector2.from_angle(i * 2.4) * 0.4 * sqrt(i)), true)
 	n += 1; var poor: U = m.sim._folk(false, m.sim._free_near(m.sim.start + Vector2(2, 3))); poor.age = 71.0; m.sim._die(poor, "tripped over a hen"); var lies: Dictionary = m.sim.graves[-1]; ok("left where he fell", m.sim.lying(lies))
 	var arms := false
-	for i in 1500: m.sim.time = D.DAY * 0.3 + fmod(i * 0.1, D.DAY * 0.3); m.sim._undertake(); var um: U = m.sim.units.filter(func(v): return v.kind == "undertaker")[0]; m.sim._do_undertaker(um, 0.1); arms = arms or lies.by == um.id; if lies.s >= 0: break
+	for i in 1500: m.sim.time = D.DAY * 0.3 + fmod(i * 0.1, D.DAY * 0.3); m.sim._crew(); m.sim._undertake(); var um: U = m.sim.units.filter(func(v): return v.kind == "undertaker")[0]; m.sim._do_undertaker(um, 0.1); arms = arms or lies.by == um.id; if lies.s >= 0: break
 	await get_tree().create_timer(1.5).timeout; ok("the undertaker fetched and buried him", arms and lies.s == cem.id and Rect2(cem.tile, Vector2(4, 3)).has_point(lies.pos) and m.view.graves_n[lies.id][1].begins_with("tomb"))
 	m.pick_site(cem); await get_tree().create_timer(1.5).timeout; ok("the cemetery says who: %s" % m.hud.live.about.text, poor.name in m.hud.live.about.text)
 	m.ui("close"); m.ui("speed"); await rest(); await press("Slow"); ok("slower: %.1f" % m.PACE[m.speed], m.pace == 2 and m.speed == 2 and m.hud.modal == null); m.ui("menu"); await rest(); await press("Speed: slow"); await press("Normal"); ok("normal again", m.speed == 3); m.speed = 0

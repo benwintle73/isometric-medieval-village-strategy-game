@@ -15,7 +15,7 @@ func _init() -> void:
 			for u in s.units:
 				if not u.alive: continue
 				var a: Vector2i = was.get(u.id, Vector2i(u.pos)); var b := Vector2i(u.pos)
-				if a != b and pens == s.of("pasture", false).size() and (b - a).length_squared() <= 2 and u.inside < 0 and s._a.through(a, b):
+				if a != b and pens == s.of("pasture", false).size() and (b - a).length_squared() <= 2 and u.inside < 0 and s._a.through(a, b) and s._by_foot(a):      # the fence has only just shut them in or out? Then they may climb it
 					broke += 1
 					if broke < 5: print("     %s %s->%s goal %s task %s pos %s path %s home %d" % [u.kind, a, b, u.goal, u.task, u.pos, u.path.slice(0, 2), u.home], s.of("pasture").map(func(q): return [q.id, q.tile]))
 				if u.kind == "cow" and u.home >= 0 and u.lure < 0 and u.hold.x >= 0 and s.site(u.home) and Rect2i(s.site(u.home).tile, Vector2i(5, 4)).has_point(a) and not Rect2i(s.site(u.home).tile, Vector2i(5, 4)).has_point(b): out += 1

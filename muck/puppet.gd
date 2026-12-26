@@ -33,7 +33,8 @@ var base := 1.0
 var phase := randf() * 7.0
 
 static func signature(u: U) -> String:
-	if u.kind == "undertaker": return "undertaker%d%d" % [u.look, era]
+	if D.CREW.has(u.kind): return "%s%d%d" % [u.kind, u.look, era]
+	if u.fine: return "fine%d%d%d" % [u.look, int(u.girl), era]
 	if u.kind != "folk": return u.kind + str((u.look % 3 if u.look < 100 else 9) if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
 	return "%s%d%s%d%d" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58)]
 
@@ -46,7 +47,7 @@ func build(u: U) -> void:
 	sig = signature(u); kind = u.kind
 	for c in get_children(): c.queue_free()
 	prop = null; rig = Node3D.new(); add_child(rig); body = Body.new(); rig.add_child(body); tool = null; held = "?"
-	if kind in ["folk", "zombie", "giant", "undertaker"]: _person(u)
+	if kind in ["folk", "zombie", "giant"] or D.CREW.has(kind): _person(u)
 	else:
 		body.build("creatures", kind if kind != "dog" else DOGS[u.look % DOGS.size()][0])
 		if kind == "cow": var h: Array = HIDE[u.look % 3]; body.dye([h[0], h[1], h[1], h[1], h[1], h[1], Color.WHITE, Color.WHITE, h[1]])
@@ -74,6 +75,10 @@ func _person(u: U) -> void:
 	if kind == "zombie": who = "zombie"; skin = Color(0.46, 0.50, 0.40); hair = Color(0.20, 0.18, 0.15); main = Color(0.27, 0.25, 0.22); on = [["hair_bald", "hair_long", ""][l % 3]]
 	elif kind == "giant": who = "giant"; skin = Color(0.72, 0.50, 0.38); hair = Color(0.34, 0.16, 0.08); on = ["hair_long", "beard_full"]
 	elif kind == "undertaker": who = "man"; main = Color(0.055, 0.055, 0.065); hose = Color(0.085, 0.085, 0.095); trim = Color(0.30, 0.29, 0.30); hair = Color(0.34, 0.33, 0.32); skin = Color(0.80, 0.70, 0.62); on = ["hair_long", ["", "beard_full", "beard_long", "beard_short"][l % 4]]
+	elif kind == "vicar": who = "robe"; main = Color(0.075, 0.07, 0.08); hose = Color(0.06, 0.06, 0.07); trim = Color(0.86, 0.84, 0.78); hair = Color(0.62, 0.60, 0.57); on = ["tonsure", ["", "beard_short", "", "beard_full"][l % 4]]
+	elif kind == "doctor": main = [Color(0.66, 0.62, 0.53), Color(0.74, 0.72, 0.66), Color(0.80, 0.79, 0.75), Color(0.84, 0.86, 0.86)][era]; hose = Color(0.16, 0.15, 0.16) if era < 3 else Color(0.20, 0.36, 0.42); trim = Color(0.42, 0.10, 0.09); who = ("matron" if u.girl else "stout"); on = ["fem_bun"] if u.girl else ["hair_bald", "beard_full"]
+	elif u.fine:
+		who = "woman" if girl else "man"; main = Color(0.90, 0.87, 0.80) if girl else [Color(0.16, 0.15, 0.22), Color(0.12, 0.13, 0.20), Color(0.07, 0.07, 0.08), Color(0.10, 0.11, 0.15)][era]; hose = Color(0.84, 0.81, 0.75) if girl else Color(0.10, 0.10, 0.11); trim = Color(0.95, 0.90, 0.78); on = ["fem_bun"] if girl else ["hair_short", beard]
 	elif u.job == "soldier": who = "soldier"; main = [Color(0.42, 0.12, 0.10), Color(0.66, 0.10, 0.08), Color(0.10, 0.13, 0.26), Color(0.09, 0.12, 0.20)][era]; on = ["helmet", "" if girl else beard]
 	elif u.job == "wizard": who = "robe"; main = Color(0.21, 0.20, 0.33); hose = Color(0.17, 0.16, 0.26); trim = Color(0.45, 0.35, 0.18); hair = Color(0.66, 0.65, 0.62); on = ["hat_wizard", "hair_long", "" if girl else "beard_long"]
 	elif u.job == "priest": who = "robe"; main = Color(0.30, 0.22, 0.16); hose = Color(0.25, 0.18, 0.13); trim = Color(0.70, 0.64, 0.50); on = ["veil" if girl else "tonsure"]
@@ -92,6 +97,10 @@ func _person(u: U) -> void:
 	if kind == "zombie": body.mat.set_shader_parameter("glow", 0.8)
 	base = 1.0 + ((l * 7) % 9 - 4) * 0.012
 	var hand := BoneAttachment3D.new(); hand.bone_name = "hand.R"; body.skel.add_child(hand); tool = MeshInstance3D.new(); hand.add_child(tool); _grip()
+	if u.fine and girl:
+		var top := BoneAttachment3D.new(); top.bone_name = "head"; body.skel.add_child(top); var ve := MeshInstance3D.new(); ve.mesh = Models.get_("veil"); top.add_child(ve)
+		var hc: Array = body.info.hc; var hr: Array = body.info.hr; var j: Vector3 = body.joint(body.skel.find_bone("head"))
+		ve.transform = Transform3D(body.skel.get_bone_global_rest(body.skel.find_bone("head")).basis.inverse()) * Transform3D(Basis().scaled(Vector3.ONE * hr[0] / 0.098), Vector3(hc[0], hc[1] + hr[1] * 0.62, hc[2] - 0.012) - j)
 	if kind == "undertaker":
 		var top := BoneAttachment3D.new(); top.bone_name = "head"; body.skel.add_child(top); var h := MeshInstance3D.new(); h.mesh = Models.get_("tallhat"); top.add_child(h)
 		var hc: Array = body.info.hc; var hr: Array = body.info.hr; var j: Vector3 = body.joint(body.skel.find_bone("head"))
@@ -189,10 +198,29 @@ func animate(u: U, dt: float, gs: float) -> void:
 			else: b.rot("uarm.R", Vector3(-1.0 - 0.15 * k, 0, -0.15)); b.rot("farm.R", Vector3(-0.8, 0, 0.2)); b.rot("chest", Vector3(-0.10, 0, 0)); b.rot("uarm.L", Vector3(0.25, 0, 0.75)); b.rot("farm.L", Vector3(-0.3, 0, -1.35))
 		"fish":
 			var k := sin(t * 0.8); b.rot("uarm.R", Vector3(-0.50 + 0.03 * k, 0, -0.05)); b.rot("farm.R", Vector3(-0.95, 0, 0.2)); b.rot("uarm.L", Vector3(-0.60 + 0.03 * k, 0, 0)); b.rot("farm.L", Vector3(-0.85, 0, -0.3)); _prop("rod", Vector3(0.02, 0.66 + 0.012 * k, 0.24), 0.05 * k)
+		"kneel":      # one knee down, the other foot forward, flowers held out
+			var k := 0.5 + 0.5 * sin(t * 2.2); b.lift = Vector3(0, -0.245, 0); b.rot("hips", Vector3(0.02, 0, 0)); b.rot("spine", Vector3(0.05, 0, 0)); b.rot("chest", Vector3(-0.04, 0, 0)); b.rot("neck", Vector3(-0.12, 0, 0)); b.rot("head", Vector3(-0.28 - 0.05 * k, 0, 0.08 * sin(t * 1.4)))
+			b.rot("thigh.L", Vector3(-1.52, 0.05, 0.05)); b.rot("shin.L", Vector3(1.50, 0, 0)); b.rot("foot.L", Vector3(0.0, 0, 0)); b.rot("thigh.R", Vector3(-0.02, 0, -0.04)); b.rot("shin.R", Vector3(1.55, 0, 0)); b.rot("foot.R", Vector3(0.75, 0, 0))
+			b.rot("uarm.R", Vector3(-1.25 - 0.08 * k, 0, 0.12)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-0.55, 0, -0.25)); b.rot("farm.L", Vector3(-1.75, 0, -0.5)); _prop("posy", Vector3(-0.07, 0.56, 0.46), 0.5)
+		"cheer":
+			var k := absf(sin(t * 6.0)); b.lift.y = 0.10 * k
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-2.75 + 0.25 * sin(t * 9.0 + o), 0, o * 0.35)); b.rot("farm." + q, Vector3(-0.25 - 0.2 * k, 0, 0)); b.rot("shin." + q, Vector3(0.35 * (1.0 - k), 0, 0)); b.rot("thigh." + q, Vector3(-0.18 * (1.0 - k), 0, 0.06 * o))
+			b.rot("head", Vector3(-0.22, 0.2 * sin(t * 3.0), 0))
+		"droop": b.rot("spine", Vector3(0.22 + stoop, 0, 0)); b.rot("chest", Vector3(0.22, 0, 0)); b.rot("neck", Vector3(0.25, 0, 0)); b.rot("head", Vector3(0.38, 0.12 * sin(t * 1.1), 0)); b.rot("uarm.L", Vector3(-0.05, 0, 0.03)); b.rot("uarm.R", Vector3(-0.05, 0, -0.03)); b.rot("farm.L", Vector3(-0.05, 0, 0)); b.rot("farm.R", Vector3(-0.05, 0, 0))
+		"nope": var k := sin(t * 6.5); b.rot("head", Vector3(0, 0.42 * k, 0)); b.rot("chest", Vector3(-0.05, 0.10 * k, 0)); b.rot("uarm.R", Vector3(-0.85, 0, -0.15)); b.rot("farm.R", Vector3(-1.45, 0, -0.35 * k)); b.rot("uarm.L", Vector3(0.25, 0, 0.75)); b.rot("farm.L", Vector3(-0.3, 0, -1.35))
+		"hold": for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-0.75, 0, -0.10 * o)); b.rot("farm." + q, Vector3(-0.55 + 0.04 * sin(t * 1.7), 0, 0))
+		"kiss":
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-1.05, 0, 0.10 * o)); b.rot("farm." + q, Vector3(-0.75, 0, -0.45 * o))
+			b.rot("hips", Vector3(0.10, 0, 0)); b.rot("spine", Vector3(0.10, 0, 0)); b.rot("head", Vector3(0.02, 0, 0.30 if u.girl else -0.10)); b.lift.z = 0.09
+		"read": var k := sin(t * 0.9); b.rot("uarm.L", Vector3(-0.65, 0, -0.15)); b.rot("farm.L", Vector3(-1.25, 0, -0.35)); b.rot("uarm.R", Vector3(-0.65 - 0.10 * maxf(0, k), 0, 0.15)); b.rot("farm.R", Vector3(-1.25, 0, 0.35)); b.rot("head", Vector3(0.24 - 0.30 * maxf(0, k), 0.15 * k, 0))
+		"bless": for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-1.75, 0, 0.55 * o)); b.rot("farm." + q, Vector3(-0.45 + 0.05 * sin(t * 2.0), 0, 0))
+		"examine": var k := sin(t * 2.6); _bend(0.16); b.rot("uarm.R", Vector3(-1.10 + 0.12 * k, 0, -0.02)); b.rot("farm.R", Vector3(-0.50 - 0.2 * k, 0, 0)); b.rot("uarm.L", Vector3(-0.35, 0, 0.05)); b.rot("farm.L", Vector3(-1.55, 0, -0.4)); b.rot("head", Vector3(0.12, 0.10 * k, 0.16 * k))
+		"tut": var k := sin(t * 5.0); b.rot("uarm.R", Vector3(-1.0, 0, -0.1)); b.rot("farm.R", Vector3(-1.2 + 0.25 * k, 0, 0)); b.rot("uarm.L", Vector3(0.25, 0, 0.75)); b.rot("farm.L", Vector3(-0.3, 0, -1.35)); b.rot("head", Vector3(0.05, 0.12 * k, 0))
 		"eat": b.rot("uarm.R", Vector3(-0.75, 0, -0.10)); b.rot("farm.R", Vector3(-1.75 - 0.25 * sin(t * 5.0), 0, 0.35)); b.rot("head", Vector3(0.12, 0, 0)); tl = "food"
 		"wave": b.rot("uarm.R", Vector3(0, 0, -2.6)); b.rot("farm.R", Vector3(0, 0, 0.45 + sin(t * 9.0) * 0.4))
 		"cast": b.rot("uarm.R", Vector3(-2.3, 0, -0.3)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-2.3, 0, 0.3)); b.rot("farm.L", Vector3(-0.35, 0, 0)); b.rot("spine", Vector3(-0.15, 0, 0)); b.rot("head", Vector3(-0.35, 0, 0))
 		"sleep": rig.rotation.x = -PI / 2; rig.position.y = 0.10 * sz; b.rot("head", Vector3.ZERO); b.rot("neck", Vector3.ZERO)
+	if kind == "folk" and u.ill != "" and u.anim in ["idle", "walk"]: _poorly(u.ill, walk, s)
 	if kind == "zombie":
 		b.rot("uarm.R", Vector3(-1.15 + sin(t * 1.7) * 0.14, 0, -0.12)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-0.85 - sin(t * 2.1) * 0.16, 0, 0.18)); b.rot("farm.L", Vector3(-0.55, 0, 0)); b.rot("head", Vector3(0.22, 0.1, 0.42 + sin(t * 1.3) * 0.1)); b.rot("spine", Vector3(0.28, 0, 0.10 * s))
 	if strike > 0:
@@ -211,6 +239,18 @@ func animate(u: U, dt: float, gs: float) -> void:
 	elif u.carry > 0: tl = "wheat"; b.rot("uarm.R", Vector3(-0.55, 0, -0.05)); b.rot("farm.R", Vector3(-1.05, 0, 0.45)); b.rot("uarm.L", Vector3(-0.55, 0, 0.05)); b.rot("farm.L", Vector3(-1.05, 0, -0.45))
 	b.pose(1.0 - exp(-dt * 16.0 * maxf(gs, 1.0)) if dt > 0 else 1.0)
 	_tool(tl)
+
+## You can see what is wrong with them
+func _poorly(k: String, walk: bool, s: float) -> void:
+	var b := body; var j := sin(t * 9.0)
+	match k:
+		"belly": b.rot("spine", Vector3(0.38, 0, 0)); b.rot("chest", Vector3(0.18, 0, 0)); b.rot("uarm.R", Vector3(-0.55, 0, 0.10)); b.rot("farm.R", Vector3(-1.25, 0, 0.75)); b.rot("uarm.L", Vector3(-0.55, 0, -0.10)); b.rot("farm.L", Vector3(-1.25, 0, -0.75))
+		"rash": b.rot("uarm.L", Vector3(-0.85, 0, 0)); b.rot("farm.L", Vector3(-1.0, 0, -0.5)); b.rot("uarm.R", Vector3(-0.85 + 0.12 * j, 0, 0.05)); b.rot("farm.R", Vector3(-1.05, 0, 0.8))
+		"itch": b.rot("uarm.R", Vector3(0.45 + 0.10 * j, 0, -0.10)); b.rot("farm.R", Vector3(-0.35, 0, 0.35)); b.rot("hips", Vector3(0.10, 0, 0.06 * j)); b.rot("thigh.L", Vector3(-0.10, 0, 0.14)); b.rot("thigh.R", Vector3(-0.10, 0, -0.14))
+		"flu": b.rot("neck", Vector3(0.18, 0, 0)); b.rot("head", Vector3(0.22 + 0.5 * pow(maxf(0, sin(t * 1.3)), 24.0), 0, 0.10)); b.rot("uarm.R", Vector3(-0.75, 0, 0.1)); b.rot("farm.R", Vector3(-1.75, 0, 0.45))
+		"leg":
+			if walk: b.lift.y -= 0.035 * maxf(0, s); b.rot("hips", Vector3(0.05, 0, 0.16 * s)); b.rot("shin.R", Vector3(0.05, 0, 0)); b.rot("thigh.R", Vector3(-0.10, 0, -0.18))
+			else: b.rot("thigh.R", Vector3(-0.55, 0, -0.10)); b.rot("shin.R", Vector3(0.95, 0, 0))
 
 ## lean from the hips with the knees giving, head still up
 func _bend(k: float, deep := false) -> void:

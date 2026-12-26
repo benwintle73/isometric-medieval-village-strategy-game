@@ -8,8 +8,11 @@ var view := View.new()
 var audio := Audio.new()
 var icons := Icons.new()
 var hud: Hud
-var speed := 1
-var last_speed := 1
+var speed := 3               # 0 stopped, then a place in PACE
+var last_speed := 3
+var pace := 3                # the one they chose, kept for next time
+const PACE := [0.0, 0.35, 0.6, 1.0, 2.0, 3.0]
+const PACES := ["Stopped", "Slowest", "Slow", "Normal", "Fast", "Fastest"]
 var picked: Array = []
 var site_id := -1
 var placing := ""
@@ -46,7 +49,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	touch = DisplayServer.is_touchscreen_available() or OS.has_environment("MUCK_PHONE")
 	var c := ConfigFile.new()
-	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8)
+	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); pace = clampi(c.get_value("me", "pace", 3), 1, 5); last_speed = pace
 	if unlocked == D.PART - 1 and not c.has_section_key("me", "parts"): unlocked = D.PART      # there was no telling who had finished the first part, so let them on
 	if OS.has_environment("MUCK_ALL"): unlocked = int(OS.get_environment("MUCK_ALL")) if OS.get_environment("MUCK_ALL") != "1" else D.M.size() - 1
 	add_child(icons); add_child(view); add_child(audio)
@@ -71,7 +74,7 @@ func _redo() -> void:
 
 func _has_save() -> bool: return FileAccess.file_exists(SAVE)
 func prefs() -> void:
-	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
+	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "pace", pace); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
 func save() -> void:
 	if screen != "play" or sim == null or (sim.result != "" and not sim.free): return
 	var f := FileAccess.open(SAVE if not sim.long else SAVE2, FileAccess.WRITE)
@@ -96,7 +99,7 @@ func title() -> void:
 	for q in [["wizard", "wizard"], ["soldier", "tower"]]: s.grown().filter(func(u): return u.job == "")[0].job = q[0]
 	for u in s.folk(): u.mood = 90; u.food = 100; u.water = 100
 	s.time = 12.0; s._reveal(s.start, 26)
-	sim = s; view.show_sim(s); hud.title(_has_save()); _title_cam(); speed = 1
+	sim = s; view.show_sim(s); hud.title(_has_save()); _title_cam(); speed = 3
 func _title_cam() -> void:
 	view.shift = Vector2(0, -0.02) if hud.tall or not hud.phone else Vector2(-0.26, 0); view.want_zoom = 40.0 if hud.tall else 30.0; view.zoom = view.want_zoom
 
@@ -105,7 +108,7 @@ func start(n: int, s: Sim = null, forever := false) -> void:
 	reset_ui(); screen = "play"; ended = false
 	if s: sim = s
 	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever)
-	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = 1; save_t = 30
+	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = pace; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)
 func reset_ui() -> void: gathering = false; picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
 
@@ -123,7 +126,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	if sim == null: return
 	var stop: bool = screen == "play" and (speed == 0 or hud.modal != null)
-	var gs := 0.0 if stop else float(speed)
+	var gs: float = 0.0 if stop else PACE[speed]
 	if screen == "campaign": gs = 0.0
 	acc += dt * gs
 	var n := 0
@@ -191,7 +194,7 @@ func noise(k: String, u: U) -> void:
 		if k == "fart" and not kid and u.inside < 0 and randf() < 0.6: get_tree().create_timer(0.9).timeout.connect(func(): if screen == "play" and u.alive: sim.say(u, "pardon"))
 ## Who gets to speak unasked. One at a time with a breath between, somebody you can see, and not the same
 ## person, voice or subject again so soon. The rest keep it to themselves. Anyone you chose always answers.
-const LOUD := ["baby", "love", "fight", "scared", "soldier", "wizard", "priest"]      # news: worth a shorter wait
+const LOUD := ["flirt", "coy", "salon", "glow", "trim", "flex", "baby", "love", "fight", "scared", "soldier", "wizard", "priest"]      # news: worth a shorter wait
 var hold_ := 4.0
 var talkers: Array = []
 var topics: Array = []
@@ -201,7 +204,7 @@ func _spoke(u: U, e: Dictionary, long: float) -> void:
 	if talkers.size() > 4: talkers.pop_front()
 	if topics.size() > 2: topics.pop_front()
 func _turn(u: U, e: Dictionary) -> bool:
-	if audio.mouth.playing or busy > 2.0 or hold_ > (5.5 if e.key in LOUD else 0.0) or u.inside >= 0: return false
+	if audio.mouth.playing or busy > 2.0 or (hold_ > (5.5 if e.key in LOUD else 0.0) and not (e.key == "coy" and topics.size() and topics.back() == "flirt")) or (u.inside >= 0 and not e.key in ["salon", "barber"]): return false
 	if not get_viewport().get_visible_rect().grow(-20).has_point(view.on_screen(Vector3(u.pos.x, 1.0, u.pos.y))): return false
 	if e.key in topics or talkers.any(func(t): return t[0] == u.id): return false
 	return talkers.is_empty() or talkers.back()[1] != audio.who(u.id, e.girl, e.kid)
@@ -277,6 +280,8 @@ func _event(e: Dictionary) -> void:
 		"trained": audio.play("magic", 0.8)
 		"moo", "fenced": audio.play("moo", 0.7, 0.12, 0.6)
 		"bark": audio.play("bark%d" % (randi() % 2), 0.6 * near.call(e.at), 0.08, 0.7)
+		"splash": audio.play("glug", 0.4 * near.call(e.at), 0.2)
+		"glam": audio.play("magic", 0.35 * near.call(e.at), 0.05, 0.0, 1.5); view.burst(Vector3(e.at.x, 1.0, e.at.y), Color(1.0, 0.86, 0.55), 18, 1.0, 1.0)
 		"petted": audio.play({"dog": "bark1", "cat": "purr", "horse": "snort"}[e.k], 0.6 * near.call(e.at))
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)
 		"howl": audio.play("howl", 0.7, 0.08, 4.0)
@@ -307,14 +312,15 @@ func ui(what: String, v = null) -> void:
 		"forever_new": start(3, null, true); hud.welcome()
 		"jobs": if screen == "play": hud.jobs()
 		"drop": Long.drop(sim, v); hud.sig = "-"; hud.jobs()
-		"begin_now": hud.shut(); speed = 1
+		"begin_now": hud.shut(); speed = pace
 		"resume": hud.shut(); if speed == 0: speed = last_speed
 		"menu": hud.menu()
 		"leave": save(); title()
 		"quit": ui("campaign")
 		"free": sim.free = true; ended = false; hud.shut(); hud.sig = "-"
 		"next": ui("campaign")
-		"speed": speed = (speed + 1) % 4
+		"speed": hud.speeds()
+		"pace": pace = v; speed = v; last_speed = v; prefs(); hud.shut()
 		"music": audio.music = 0.0 if audio.music > 0 else 0.5; prefs()
 		"sound": audio.sound = 0.0 if audio.sound > 0 else 0.8; prefs()
 		"close": reset_ui(); hud.close()
@@ -385,6 +391,7 @@ func pick_site(s: Site) -> void: reset_ui(); site_id = s.id; hud.open_site(s)
 ## A free patch near the middle of the screen, or near the village
 func _spot_for(k: String) -> Vector2:
 	var c := view.want_focus
+	if k == "fishing": return sim.by_water(c)
 	for i in 500:
 		var q := c + Vector2.from_angle(i * 2.4) * 0.45 * sqrt(i); var t := Vector2i((q - Vector2(D.B[k].w, D.B[k].h) * 0.5).round())
 		var e := sim.can_place(k, t)
@@ -551,7 +558,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_SPACE:
 				if speed > 0: last_speed = speed; speed = 0
 				else: speed = last_speed
-			KEY_1, KEY_2, KEY_3: speed = e.keycode - KEY_0
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: pace = e.keycode - KEY_0; speed = pace; last_speed = pace; prefs()
 			KEY_ESCAPE:
 				if placing != "" or spell != "" or gathering or picked.size() or site_id >= 0 or hud.tab != "": ui("close"); view.show_ghost("", Vector2i.ZERO, true)
 				else: ui("menu")

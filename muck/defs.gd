@@ -27,6 +27,10 @@ const B := {
 	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
 	"flowers": {"name": "Flower Bed", "w": 1, "h": 1, "cost": 10, "wood": 0, "stone": 2, "hp": 40, "work": 2.0, "say": "Cheers up the huts nearby. Pick the flowers once it is dug."},
 	"garden": {"name": "Garden", "w": 3, "h": 3, "cost": 45, "wood": 10, "stone": 10, "hp": 120, "work": 8.0, "say": "Hedges, a seat and a bath for birds. Everybody nearby cheers up, and they come to sit in it."},
+	"fishing": {"name": "Fishing Hut", "w": 2, "h": 2, "cost": 55, "wood": 15, "stone": 0, "hp": 90, "work": 7.0, "say": "Goes near water. They stand there all day, and now and then there is a fish."},
+	"gym": {"name": "Gym", "w": 3, "h": 2, "cost": 90, "wood": 20, "stone": 15, "hp": 160, "work": 9.0, "say": "They pay you to lift your own rocks. Makes them tougher and harder hitting, and they will want you to look."},
+	"beauty": {"name": "Beauty Studio", "w": 2, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 120, "work": 8.0, "say": "The women come out glowing and full of gossip. The men notice."},
+	"barber": {"name": "Barber", "w": 2, "h": 2, "cost": 70, "wood": 15, "stone": 10, "hp": 120, "work": 8.0, "say": "Hair, beards and the odd tooth. The men come out smelling of soap. The women notice."},
 	"cemetery": {"name": "Cemetery", "w": 4, "h": 3, "cost": 40, "wood": 5, "stone": 15, "hp": 160, "work": 8.0, "say": "The undertaker comes with it. He fetches the dead on his cart and gives them a headstone. Behind a wall, they stay down."},
 	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "wood": 20, "stone": 15, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
 	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "wood": 25, "stone": 30, "hp": 240, "work": 13.0, "say": "Trains priests. The dead stay where you put them."},
@@ -34,9 +38,11 @@ const B := {
 }
 const HAUL := {"wood": 6, "stone": 6}      # from one tree, from one rock
 const CHOP := {"wood": 4.0, "stone": 6.0}
-const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "flowers", "garden", "cemetery", "tower", "church", "wizard"]
+const BUILD := ["hut", "well", "coop", "pasture", "field", "bakery", "fishing", "gym", "beauty", "barber", "flowers", "garden", "cemetery", "tower", "church", "wizard"]
 const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never needed, and the same through the ages
 const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
+const EXTRA := ["fishing", "gym", "beauty", "barber"]      # always allowed, and they change with the ages
+const OUTING := {"gym": 9.0, "beauty": 9.0, "barber": 7.0}      # how long each takes
 const PLOTS := 13      # one cemetery holds this many
 const PRETTY := ["flowers", "garden"]
 const TRAIN := {"tower": ["soldier", 30], "church": ["priest", 50], "wizard": ["wizard", 60]}
@@ -84,7 +90,7 @@ const GIRLS := ["Wilhelmina", "Persephone", "Anastasia", "Guinevere", "Gwendolyn
 const COUPLES := [["Ben", "Sonia"], ["Nathan", "Hayley"]]      # found every village. They are for each other and nobody else, ever
 const DAUGHTERS := ["Ruby", "Ella", "Tahlia", "Jazmin"]          # the first girls born. Grown up, they may settle down with anyone not spoken for. The rude jokes leave them out
 
-const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4"]     # not in front of the children
+const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4", "gym", "flex", "salon", "glow", "barber", "trim", "flirt", "coy"]     # not in front of the children
 const TALK := {
 	"nookie": ["Hey heyyy!", "Wahey!", "Oi oi!", "Ooh, you devil!", "Mind the candle!", "Not with the cow watching!"],
 	# how it went, from "is that it?" to the whole valley knowing. His and hers
@@ -122,6 +128,18 @@ const TALK := {
 	"pester": ["Stop poking me!", "Do that again and I'll bite.", "You're worse than my mother.", "Buy me a drink first.", "Ooh! Do that again.", "Have you got nothing better to do?", "That's my bum, that is."],
 	"idle_m": ["My wife ran off with a scarecrow.", "He's a better listener, she says.", "I've a mighty scythe. Ask anybody.", "I lost my trousers. Then I lost the bet.", "It's the cold weather. It's normally bigger."],
 	"idle_f": ["My husband's like bread. Thick and slow to rise.", "He said he'd fix the roof. That was three kings ago.", "All men are the same. Some have a cow.", "I've seen bigger marrows on a sparrow.", "I asked for a ring. He gave me ringworm."],
+	"gym": ["One more. One more. No, that was it.", "Is it meant to make that noise? Am I?", "I've been here an hour. I've lifted my dinner.", "Lift with your knees, they said. My knees said no."],
+	"flex_m": ["Feel that. Go on, feel it.", "I can't put my arms down. Look. They won't go down.", "Do you like them? I've given them both names.", "Stand back. I might burst out of this shirt."],
+	"flex_f": ["Go on, feel that arm. I could carry you home.", "Look out, boys. I can open my own jars.", "I could pick up that cow. I won't. But I could."],
+	"salon_f": ["No! She never! With him?", "Don't tell a soul. I've only told nine people.", "And I said to her, is that your nose, or can you smell something?", "Ooh, do mine like hers. But better than hers.", "He said he was chopping wood. There was no wood, Sandra!", "Ha ha ha! Stop it, my face has to set!", "Ooh, that tickles! Do it again."],
+	"glow_f": ["Don't touch the hair. You may look.", "Ooh, I feel ten years younger. Tell everyone.", "Is everybody looking? Good."],
+	"barber_m": ["Just a trim. No, a trim. A trim!", "A little off the top. Not the ear!", "Something for the weekend? It's only Tuesday."],
+	"trim_m": ["Smell that. That's proper soap, that is.", "My head's cold, but I look magnificent.", "My mother wouldn't know me. Nor would the dog."],
+	"flirt_m": ["Well, hello. Have you done something to your hair?", "Did it hurt? When you fell off that cow?", "I've got my own turnips, you know.", "You smell lovely. Is that soap?", "Cor! Hello, gorgeous."],
+	"flirt_f": ["Hello, handsome. Is that a new bucket?", "Ooh, look at the arms on you!", "You scrub up well. You should do it more often.", "Are you married, or just tired?", "If you're not busy later, neither am I."],
+	"coy_m": ["Who, me? Steady on.", "I've gone all hot. Is it hot?", "I'll, er, I'll carry something. Anything."],
+	"coy_f": ["Ooh, get away with you!", "I bet you say that to all the cows.", "Keep talking. I'm not busy."],
+	"fish": ["It was this big. No, bigger. Your arms are too short.", "Something bit me. I've decided it counts.", "Shh! You'll wake the fish.", "I've caught a boot. It's my boot."],
 }
 
 # ------------------------------------------------------------------ the campaign

@@ -60,17 +60,6 @@ k=Kit(34); mound(k); k.beam((0,0,0),(0,.46,0),.055); k.beam((-.14,.32,.01),(.14,
 k=Kit(35); T_=(.80,.75,.66); pts=[(-.52,.10,0),(-.46,.12,0),(-.36,.125,0),(-.28,.12,0),(-.05,.13,0),(.22,.12,0),(.44,.10,0),(.55,.09,0)]; k.tube(pts,[.03,.085,.095,.080,.135,.115,.070,.035],CLOTH,T_,12,True,.05)
 for i,q in((3,.088),(4,.140),(5,.122)): k.tube([(pts[i][0]-.012,pts[i][1],0),(pts[i][0]+.012,pts[i][1],0)],[q,q],CLOTH,(.42,.34,.22),12)
 O.append(k.finish('shroud'))
-# --- the undertaker's things: a tall hat with a band, and a handcart he pushes ahead of him, handles at the back
+# --- the undertaker's things: a tall hat with a band, 
 k=Kit(41); B_=(.10,.10,.11); k.tube([(0,0,0),(0,.012,0)],[.185,.18],CLOTH,B_,18); k.tube([(0,.012,0),(0,.10,0),(0,.235,0),(0,.245,0)],[.112,.106,.120,.114],CLOTH,B_,18); k.tube([(0,.014,0),(0,.05,0)],[.1155,.1135],CLOTH,(.34,.32,.33),18,False); O.append(k.finish('tallhat'))
-def wheel(k,x,z,r=.21):
-    k.tube([(x,r+math.cos(i*math.tau/16)*r,z+math.sin(i*math.tau/16)*r) for i in range(17)],[.022]*17,TIMBER,(.55,.50,.46),5,False)
-    for i in range(6): a=i*math.tau/6; k.beam((x,r,z),(x,r+math.cos(a)*r,z+math.sin(a)*r),.022,jit=.001)
-    k.tube([(x-.04,r,z),(x+.04,r,z)],[.036,.036],TIMBER,(.5,.48,.45),7)
-k=Kit(42)
-for x in(-.31,.31): wheel(k,x,.0)
-k.beam((-.31,.21,0),(.31,.21,0),.035)
-for x in(-.20,.20): k.beam((x,.33,.62),(x,.35,-.42),.035,seg=2); k.beam((x,.35,-.40),(x*.95,.47,-.74),.033); k.beam((x,.33,-.50),(x,.03,-.46),.032)
-for i in range(5): q=r.uniform(.42,.60); k.box((-.18+i*.09,.355,.06),(.085,.025,1.08),BOARDS,(q,q*.92,q*.85),n=2,jit=.004)
-for x in(-.235,.235): k.box((x,.36,.06),(.022,.10,1.08),BOARDS,(.42,.37,.34),n=3,jit=.004)
-k.box((0,.36,.61),(.48,.10,.022),BOARDS,(.42,.37,.34),n=2,jit=.004)
-O.append(k.finish('handcart')); export(O,'assets/mesh/garden.glb')
+export(O,'assets/mesh/garden.glb')

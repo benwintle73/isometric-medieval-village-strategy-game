@@ -19,6 +19,12 @@ var home := -1               # hut, pasture, tower or lair
 var lure := -1               # whoever is leading this cow
 var ready := 0.0             # milk
 var calf := 0.0
+var fit := 0.0               # 0 to 100, from the gym. Wears off
+var glam := -99.0            # fresh from the beauty studio or the barber until then
+var out := 0.0               # no more outings until then
+var chat := 0.0              # stopping to talk until then, and to whom
+var chum := -1
+var flirty := 0.0            # not again until then
 # folk only
 var name := ""
 var girl := false
@@ -55,4 +61,4 @@ static func unpack(o: Object, d: Dictionary) -> Object:
 	return o
 func grown() -> bool: return kind == "folk" and age >= D.ADULT
 func type() -> String: return job if kind == "folk" and job != "" else kind
-func top() -> float: return D.UNIT[type()].hp * (0.6 if kind == "folk" and age < D.ADULT else 1.0)
+func top() -> float: return D.UNIT[type()].hp * (0.6 if kind == "folk" and age < D.ADULT else 1.0) * (1.0 + fit * 0.004)

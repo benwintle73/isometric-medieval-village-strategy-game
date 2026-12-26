@@ -11,18 +11,26 @@ WHO={
 'girl0':"A warm, wry English woman in her thirties, medium-pitched voice, rural West Country accent.",
 'girl1':"A lively young English woman of about twenty-three, bright voice, London accent.",
 'girl2':"A formidable English woman in her fifties, rich low voice, Northern English accent.",
+'man3':"A big booming Scotsman in his fifties, deep rolling voice, strong Glasgow accent.",
+'man4':"A posh, silly English gentleman in his thirties, nasal upper-class voice, clipped aristocratic accent.",
+'man5':"A soft-spoken charming Irishman in his thirties, warm lilting voice, strong Irish accent.",
+'girl3':"A sharp, quick Scottish woman in her forties, strong Edinburgh accent, bright and bossy.",
+'girl4':"A posh, breathy English lady in her late twenties, upper-class accent, dramatic.",
+'girl5':"A chuckling Welsh grandmother in her late sixties, slightly croaky, sing-song Welsh accent.",
 'kid0':"A cheerful English boy of about eight, clear high child's voice.",'kid1':"A bright English girl of about seven, clear high child's voice."}
 HOW={'nookie':"Bursting with naughty excitement and delight, whooping, laughing, calling out loudly.",'love':"Smitten and hopeful, a little breathless, comic.",'baby':"Astonished, overjoyed and slightly horrified new father, comic.",'fight':"Shouting a battle cry, brave and a bit ridiculous.",
 'scared':"Panicking, yelling while running away, comic terror.",'hungry':"Hungry and sorry for themselves, moaning, comic.",'thirsty':"Parched and pleading, comic.",'cold':"Shivering, teeth chattering, miserable.",'homeless':"Put out and dignified about it.",'pester':"Exasperated, fed up at being poked, comic irritation.",
 'pardon':"Embarrassed but pleased with themselves, trying not to laugh.",'kid':"Excited and playful.",'dear':"Outraged at the price, muttering.",'cow':"Coaxing a stubborn cow, patient and friendly.",'milk':"Startled and amused.",'soldier':"Puffed up and over-confident.",'wizard':"Mysterious and theatrical, slightly unhinged.",'priest':"Solemn and pompous, then mischievous.",
 'chop':"Working hard, a little out of breath, satisfied.",'mine':"Working hard, straining, grumbling.",'select':"Answering when called, relaxed and natural.",'order':"Agreeing to a job, natural, off-hand."}
 for s in 'mf': HOW.update({f'n{i}_'+s:h for i,h in enumerate(["Flat, let down and unimpressed, comic deadpan, a little sigh first.","Mildly pleased, contented hum, lazy and warm, comic.","Pleasantly surprised, cheeky giggle, voice rising with excitement.","Very excited and out of breath, whooping and laughing, getting louder and higher.","Wildly over the top, hysterically happy, whooping and shouting at the top of their voice, laughing, ridiculous comic triumph."])})
+HOW.update({'gym':"Straining with a heavy weight, out of breath, comic.",'flex_m':"Showing off, enormously proud, swaggering, comic.",'flex_f':"Proud, strong and cheeky, laughing.",'salon_f':"Gossiping with friends, scandalised, giggling, fast and lively.",'glow_f':"Preening, delighted, playful and vain.",'barber_m':"A nervous customer in a barber's chair, comic.",'trim_m':"Very pleased with himself, smug, comic.",
+'flirt_m':"Flirting, cheeky, trying to be charming, a smile in the voice.",'flirt_f':"Flirting, playful and teasing, a smile in the voice.",'coy_m':"Flustered and flattered, stammering a little, comic.",'coy_f':"Flattered, giggling, playful.",'fish':"Quiet, boastful, patient fisherman, comic."})
 OTHER="Chatting to a neighbour, natural, dry humour, relaxed timing."
 ONLY=open(a[2]+'/only.txt').read().split() if os.path.exists(a[2]+'/only.txt') else []      # retakes
 def key(l): return next(k for k,ls in V.TALK.items() if l in ls)
 if __name__=='__main__':
     d,o=a[1:3]; seed=int(a[3]) if len(a)>3 else 1; dt=getattr(torch,a[4]) if len(a)>4 else torch.bfloat16; most=int(a[5]) if len(a)>5 else 10**6; os.makedirs(o,exist_ok=True); torch.set_num_threads(4)
-    todo=sorted([(v,l) for v,l in V.jobs() if not os.path.exists(f'{o}/{V.name(v,l)}.wav') and (not ONLY or V.name(v,l) in ONLY)],key=lambda j:len(j[1]))[:most]; print(len(todo),'to do',flush=True)
+    todo=sorted([(v,l) for v,l in V.jobs() if not os.path.exists(f'{o}/{V.name(v,l)}.wav') and (not ONLY or V.name(v,l) in ONLY) and v in os.environ.get('WHO',v).split(',')],key=lambda j:len(j[1]))[:most]; print(len(todo),'to do',flush=True)
     m=Qwen3TTSModel.from_pretrained(d,device_map='cpu',dtype=dt); B=16
     for i in range(0,len(todo),B):
         js=todo[i:i+B]; torch.manual_seed(seed*1000+i); t=time.time(); n=max(len(l) for _,l in js)

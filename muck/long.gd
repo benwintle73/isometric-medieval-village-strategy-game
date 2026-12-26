@@ -14,6 +14,7 @@ const AGES := [
 const NAMES := {
 	"hut": ["Hut", "Brick House", "Terraced House", "Modern Home"], "well": ["Well", "Village Pump", "Water Tank", "Water Tower"], "coop": ["Hen House", "Poultry House", "Egg Shed", "Egg Farm"],
 	"pasture": ["Pasture", "Paddock", "Dairy Yard", "Dairy Farm"], "field": ["Wheat Field", "Wheat Field", "Wheat Field", "Wheat Field"], "bakery": ["Bakery", "Bakehouse", "Bread Factory", "Supermarket"],
+	"fishing": ["Fishing Hut", "Fishmonger", "Fish Dock", "Seafood Bar"], "gym": ["Gym", "Boxing Club", "Iron Works Gym", "Fitness Club"], "beauty": ["Beauty Studio", "Hair Salon", "Beauty Parlour", "Beauty Bar"], "barber": ["Barber", "Gentlemen's Barber", "Barber Shop", "Barber Lounge"],
 	"tower": ["Guard Tower", "Watch House", "Police Station", "Police HQ"], "church": ["Church", "Spired Church", "Brick Church", "Modern Church"], "wizard": ["Wizard's House", "Observatory", "Laboratory", "Science Centre"]}
 const SAYS := {
 	"hut": ["", "Straight walls. One couple, four children and a door that shuts.", "Two couples, side by side, listening.", "Three couples. The car does not start."],
@@ -21,6 +22,10 @@ const SAYS := {
 	"coop": ["", "The hens have windows now. More eggs.", "Tin roof, more hens, more eggs.", "A great many hens. A very great many eggs."],
 	"pasture": ["", "Five cows and a painted fence.", "Five cows and an iron fence they cannot chew.", "Five cows and a solar panel."],
 	"bakery": ["", "A shop window, so you can see what you cannot afford.", "Three loaves from a sheaf, and a chimney you can see from the next county.", "Four loaves from a sheaf. All of them square."],
+	"fishing": ["", "The fish come with paper round them now. More fish.", "Bigger nets, more fish, and a smell you can lean on.", "Tiny fish on enormous plates. A great many of them."],
+	"gym": ["", "They hit each other and then shake hands. They come out tougher.", "Iron, sweat and one small window. They come out tougher.", "Open day and night. They come out tougher, and tell you about it."],
+	"beauty": ["", "The women come out with bigger hair. The men notice.", "Steam, curlers and scandal. The men notice.", "It takes three hours to look like that. The men notice."],
+	"barber": ["", "Hot towels and cold razors. The women notice.", "A shave, a trim and an opinion. The women notice.", "Two hours on one beard. The women notice."],
 	"tower": ["", "Trains soldiers. Has a nice little hat on.", "Trains soldiers. There is a clock, so you know how late they are.", "Trains soldiers. There is a car. Nobody has the keys."],
 	"church": ["", "Trains priests. The dead stay where you put them.", "Trains priests. The dead stay down out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace."],
 	"wizard": ["", "Trains wizards. He says the telescope is for the stars.", "Trains wizards. Mind the green bit.", "Trains wizards. They call themselves scientists now. Same hats."]}
@@ -125,6 +130,7 @@ static func ask(s: Sim) -> Dictionary:
 			if s.of("well").size() * 12 < pop: c += ["well", "well"]
 			if s.of("field").size() * 14 < pop: c.append("field")
 			if s.of("bakery").size() * 26 < pop: c.append("bakery")
+			for q in [["fishing", 26], ["gym", 45], ["beauty", 45], ["barber", 45]]: if pop >= 14 and s.of(q[0]).size() * q[1] < pop and (q[0] != "fishing" or s.near_water()): c.append(q[0])
 			if s.of("tower").size() * 40 < pop: c.append("tower")
 			if s.of("church").size() * 60 < pop: c.append("church")
 			if s.of("pasture").size() * 14 < pop: c.append("pasture")

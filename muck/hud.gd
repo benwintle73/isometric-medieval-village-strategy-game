@@ -190,7 +190,7 @@ func _head(v: Control, s: String, sub := "") -> void:
 	h.add_child(_x())
 
 func open_build() -> void:
-	var allowed: Array = D.BUILD.filter(func(k): return k in sim.m().build or k in D.ALWAYS or sim.free)
+	var allowed: Array = D.BUILD.filter(func(k): return k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free)
 	var v := _open(minf(W - 16, (allowed.size() + 1) * 118 + 32), "build"); _head(v, "Build")
 	var sc := Swipe.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.custom_minimum_size.y = 124; v.add_child(sc)
 	var row := box(false, 6); sc.add_child(row)
@@ -335,6 +335,8 @@ func _live() -> void:
 					"pasture": a = "%d of 5 cows, %d pails of milk." % [sim.herd(s).size(), s.stock]
 					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + ".") if ns.size() else "Empty. A couple will move in."
 					"field": a = _field_word(s)
+					"fishing": a = "%d fish ready to eat." % s.stock
+					"gym", "beauty", "barber": var here := sim.folk().filter(func(v): return v.task.get("k", "") == "outing" and v.task.b == s.id).map(func(v): return v.name); a = ("%s in there now." % " and ".join(here)) if here.size() else "Nobody in just now."
 					"cemetery":
 						var lie: Array = sim.graves.filter(func(g): return g.get("s", -1) == s.id); lie.reverse()
 						a = "Nobody yet. Give it time." if lie.is_empty() else "Here %s %s%s." % ["lies" if lie.size() == 1 else "lie", ", ".join(lie.slice(0, 5).map(func(g): return "%s, %d" % [g.name, g.age] if g.has("age") else g.name)), " and %d more" % (lie.size() - 5) if lie.size() > 5 else ""]
@@ -525,9 +527,13 @@ func menu() -> void:
 	v.add_child(button("Read the letter again", PAPER, func(): letter(sim.mission, "resume")))
 	for q in [["Music", "music"], ["Sound", "sound"]]:
 		var on: bool = main.audio.get(q[1]) > 0; v.add_child(button("%s: %s" % [q[0], "on" if on else "off"], PAPER, func(): main.ui(q[1]); menu()))
+	v.add_child(button("Speed: %s" % main.PACES[main.pace].to_lower(), PAPER, func(): speeds()))
 	v.add_child(button("How to play", PAPER, func(): help()))
 	if sim.long: v.add_child(button("Jobs", PAPER, func(): jobs()))
 	v.add_child(button("Start this mission again" if not sim.long else "Start a new village", PAPER, func(): main.ui("begin", sim.mission) if not sim.long else sure())); v.add_child(button("Save and leave", PAPER, func(): main.ui("leave")))
+func speeds() -> void:
+	var v := _modal(300, [button("Back", GREEN, func(): main.ui("resume"), "", 20)]); v.add_child(text("How fast?", 28, INK, head_font))
+	for i in range(1, 6): v.add_child(button(main.PACES[i], GOLD if i == main.pace else PAPER, func(): main.ui("pace", i), "", 20))
 func sure() -> void:
 	var v := _modal(440, [button("Keep it", GREEN, func(): menu(), "", 20), button("Start again", RED, func(): main.ui("forever_new"), "", 20)])
 	v.add_child(text("Start a new village?", 25, INK, head_font)); v.add_child(fold(text("This one, all %d people and %d years of it, will be gone for good." % [sim.folk().size(), sim.year()], 17, INK)))
@@ -579,7 +585,9 @@ class Glyph extends Button:
 			"speed":
 				var s: int = hud.main.speed
 				if s == 0: for x in [-6, 3]: draw_rect(Rect2(c + Vector2(x, -9), Vector2(5, 18)), Hud.ALARM)
-				else: for i in s: var x := (i - s * 0.5) * 11.0; draw_colored_polygon(PackedVector2Array([c + Vector2(x, -8), c + Vector2(x + 11, 0), c + Vector2(x, 8)]), Hud.INK)
+				var n: int = [0, 1, 1, 1, 2, 3][s]; var held: int = [0, 2, 1, 0, 0, 0][s]      # bars in front of the arrow for slow
+				for i in held: draw_rect(Rect2(c + Vector2(-13.0 + i * 5.0 + (2 - held) * 4.0, -8), Vector2(3, 16)), Hud.INK)
+				if s > 0: for i in n: var x := (i - n * 0.5) * 11.0 + held * 3.0; draw_colored_polygon(PackedVector2Array([c + Vector2(x, -8), c + Vector2(x + 11, 0), c + Vector2(x, 8)]), Hud.INK)
 
 class Dial extends Control:
 	## The year, going round: green, gold, orange, white, with the sun or the moon in the middle

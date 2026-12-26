@@ -14,7 +14,7 @@ Sixteen missions, in two parts. Chop trees, dig stone, sow in spring, lure cows 
 | Choose | Left click, or drag a box | Tap. Hold a second person to add them |
 | Give an order | Right click | Tap the place, cow, beast or building |
 | Look around | Right drag or WASD, wheel | Drag, pinch |
-| Pause, speed | Space, 1 2 3 | The arrow, top right |
+| Pause, speed | Space, 1 to 5 | The arrow, top right: Slowest to Fastest |
 
 ## From source
 
@@ -31,6 +31,9 @@ Open this folder in Godot 4.8. Rules: `defs.gd sim.gd unit.gd site.gd`. Picture:
 
 All CC0: surface scans and plant models from Poly Haven (polyhaven.com); human base mesh, shapes and weights from MakeHuman (makehumancommunity.org).
 Voices: every spoken line acted by Qwen3-TTS VoiceDesign (Apache 2.0) from a description of the character, nobody's real voice, `tools/art/act.py` then `voices.py`. `voices/` has them twice: full for computers and tablets, small for phones. After a web export copy both next to index.html.
-Pets: two horses, four dogs (the first is always Summer the boxer), two cats, all named, as are the cows. Nothing hurts them. Dogs follow somebody, bark at wolves and bite them. Flower beds and gardens (`flora.gd`, `tools/art/garden.py`) cheer up the huts nearby. Every cemetery brings an undertaker, who fetches the dead on his handcart and buries them.
+Pets: two horses, four dogs (the first is always Summer the boxer), two cats, all named, as are the cows. Nothing hurts them. Dogs follow somebody, bark at wolves and bite them. Flower beds and gardens (`flora.gd`, `tools/art/garden.py`) cheer up the huts nearby.
+Every cemetery brings an undertaker, who fetches the dead and buries them: farm cart, glass carriage, motor hearse, modern hearse, one for each age.
+The gym makes people stronger and the beauty studio and the barber make them irresistible, so they flirt in passing. A fishing hut by the water brings in food all year. Buildings, hearses and barbells come from `tools/art/town.py`; `tools/shops.sh` tries them all in all four ages.
+The icon (`assets/icon.png`) was painted with a Dreamshaper LCM model from a description, nobody's real face, then finished by hand.
 Baby, rooster, cow, hen, dog, cat, snores, sneezes, laughs, birds and crickets: real CC0 recordings, by way of ESC-50, `tools/art/field.py`.
 Fonts: Alegreya and Grenze Gotisch, SIL Open Font Licence, text in `assets/fonts/OFL.txt`.

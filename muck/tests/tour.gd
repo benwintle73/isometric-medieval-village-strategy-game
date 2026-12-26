@@ -45,6 +45,24 @@ func _ready() -> void:
 				m.view.show_sim(q); m.view.want_zoom = 14 if s != "petsfar" else 28; m.view.zoom = m.view.want_zoom; m.view.focus = g; m.view.want_focus = g
 				for i in 24: await get_tree().process_frame
 				await shot(s)
+			"shops0", "shops1", "shops2", "shops3":      # the high street and the undertaker, in each age
+				var e := int(s.right(1)); m.ui("begin", 4); m.ui("begin_now"); var q: Sim = m.sim; q._reveal(q.start, 22); m.speed = 0; q.era = e; Puppet.era = e
+				var put: Array = []
+				for k in ["gym", "beauty", "barber", "cemetery"]:
+					for i in 900: var t := Vector2i(q.start + Vector2(0, 6) + Vector2.from_angle(i * 2.4) * 0.35 * sqrt(i)); if q.can_place(k, t, true) == "": var b := q._put(k, t, true); b.style = e; put.append(b); break
+				for b in q.sites: if b.type != "field": b.style = e
+				var g: Vector2 = (put[0].mid() + put[1].mid() + put[2].mid() + put[3].mid()) * 0.25 + Vector2(0, 0.8); var n := 0
+				var who: Array = q.grown(); for i in 6: who.append(q._folk(i % 2 == 0, g)); who[-1].age = 25.0
+				for u in who:
+					n += 1; u.inside = -1; u.age = 25.0; if n > 9: break
+					var at: Array = [[put[0], 0], [put[0], 1], [put[0], -1]][n - 1] if n < 4 else [put[1 + n % 2], n % 3 - 1]
+					u.pos = Vector2(at[0].door()) + Vector2(0.5 + at[1], 0.5 if n < 4 else 1.0 + 0.5 * (n % 2)); u.face = Vector2(0, 1); u.anim = "lift" if n < 3 else ("flex" if not u.girl and n < 6 else ("preen" if u.girl and n % 3 else "flirt"))
+				q.graves.append({"pos": g, "name": "Old Tom", "age": 80, "id": -9, "t": q.time, "s": -1, "by": -1}); q._undertake()
+				for u in q.units: if u.kind == "undertaker": u.task = {"g": -9, "got": true, "n": 0.0}; q.graves[-1].by = u.id; u.anim = "walk"; u.face = Vector2(-1, 0.05); u.pos = Vector2(put[3].door()) + Vector2(1.0, 0.9)
+				m.view.show_sim(q); m.view.want_zoom = 15; m.view.zoom = 15; m.view.focus = g; m.view.want_focus = g; m.hud.over.hide()
+				for i in 24: await get_tree().process_frame
+				await shot(s)
+			"speed": m.hud.speeds(); await shot(s); m.ui("resume")
 			"whodog": var dg: U = m.sim.pets("dog")[0]; m.picked = [dg.id]; m._reopen(); await shot(s)
 			"bed": m.ui("close"); m.site_id = m.sim.of("flowers")[0].id; m._reopen(); await shot(s)
 			"jobs": m.hud.jobs(); await shot(s)

@@ -33,15 +33,19 @@ var base := 1.0
 var phase := randf() * 7.0
 
 static func signature(u: U) -> String:
+	if u.kind == "undertaker": return "undertaker%d%d" % [u.look, era]
 	if u.kind != "folk": return u.kind + str(u.look % 3 if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
 	return "%s%d%s%d%d" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58)]
 
+var horse: Puppet
+var cart: MeshInstance3D
+var prop: MeshInstance3D      # a barbell or a rod
 var dead: MeshInstance3D      # on the undertaker's cart
 static var era := 0      # what people are wearing
 func build(u: U) -> void:
 	sig = signature(u); kind = u.kind
 	for c in get_children(): c.queue_free()
-	rig = Node3D.new(); add_child(rig); body = Body.new(); rig.add_child(body); tool = null; held = "?"
+	prop = null; rig = Node3D.new(); add_child(rig); body = Body.new(); rig.add_child(body); tool = null; held = "?"
 	if kind in ["folk", "zombie", "giant", "undertaker"]: _person(u)
 	else:
 		body.build("creatures", kind if kind != "dog" else DOGS[u.look % DOGS.size()][0])
@@ -84,13 +88,19 @@ func _person(u: U) -> void:
 		var top := BoneAttachment3D.new(); top.bone_name = "head"; body.skel.add_child(top); var h := MeshInstance3D.new(); h.mesh = Models.get_("tallhat"); top.add_child(h)
 		var hc: Array = body.info.hc; var hr: Array = body.info.hr; var j: Vector3 = body.joint(body.skel.find_bone("head"))
 		h.transform = Transform3D(body.skel.get_bone_global_rest(body.skel.find_bone("head")).basis.inverse()) * Transform3D(Basis(Vector3.RIGHT, -0.10).scaled(Vector3.ONE * hr[0] / 0.098), Vector3(hc[0], hc[1] + hr[1] * 0.50, hc[2] - 0.012) - j)
-		var c := MeshInstance3D.new(); c.mesh = Models.get_("handcart"); c.position = Vector3(0, 0, 0.90); add_child(c)
-		dead = MeshInstance3D.new(); dead.mesh = Models.get_("shroud"); dead.position = Vector3(0, 0.33, 0.98); dead.rotation.y = PI / 2; dead.scale = Vector3.ONE * 0.92; add_child(dead); dead.hide()
+		var c := MeshInstance3D.new(); c.mesh = Models.get_(Long.model("hearse", era)); add_child(c); cart = c; horse = null
+		dead = MeshInstance3D.new(); dead.mesh = Models.get_("coffin%d" % era if era else "shroud"); dead.position = [Vector3(0, 0.36, -0.28), Vector3(0, 0.46, -0.28), Vector3(0, 0.42, -0.45), Vector3(0, 0.39, -0.50)][era]; dead.rotation.y = PI / 2 if era == 0 else 0.0; dead.scale = Vector3.ONE * 0.95; add_child(dead); dead.hide()
+		if era < 2:
+			var h2 := U.new(); h2.kind = "horse"; h2.look = 3 if era else 0; h2.anim = "walk"; horse = Puppet.new(); add_child(horse); horse.build(h2); horse.position.z = 1.42; horse.set_meta("u", h2)
 	if u.job == "soldier":
 		var arm := BoneAttachment3D.new(); arm.bone_name = "farm.L"; body.skel.add_child(arm); var s := MeshInstance3D.new(); s.mesh = Scan.lib.tshield; arm.add_child(s)
 		s.transform = Transform3D((body.hang["farm.L"] as Basis).inverse()) * Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.0), Vector3(0.05, -0.12, 0.045))
 	_tool({"soldier": "sword", "wizard": "staff", "priest": "crook"}.get(u.job, "club" if kind == "giant" else ""))
 
+func _prop(n: String, at: Vector3, tilt := 0.0) -> void:
+	if prop == null: prop = MeshInstance3D.new(); rig.add_child(prop)
+	if prop.mesh != Models.get_(n): prop.mesh = Models.get_(n)
+	prop.position = at; prop.rotation.x = tilt; prop.show()
 func _grip(flat := true) -> void:
 	## tools with a handle stand across the palm; pails hang straight down
 	var h: Basis = body.hang["hand.R"]; tool.transform = Transform3D(h.inverse()) * Transform3D(Basis(Vector3.RIGHT, PI / 2 if flat else 0.0), Vector3(0.0, -0.045, 0.012))
@@ -117,10 +127,11 @@ func animate(u: U, dt: float, gs: float) -> void:
 		"wasp":
 			body.lift = Vector3(0, 0.80 + sin(t * 4.0) * 0.07, 0); body.rot("body", Vector3(0.15 - strike * 0.8, 0, sin(t * 2.3) * 0.12)); body.rot("tail", Vector3(0.25 + strike * 1.0 + sin(t * 5.0) * 0.08, 0, 0)); body.rot("head", Vector3(sin(t * 3.0) * 0.1, 0, 0))
 			var w := sin(t * 90.0) * 0.55; body.rot("wl", Vector3(0, 0, w + 0.2)); body.rot("wr", Vector3(0, 0, -w - 0.2)); body.pose(); rig.scale = Vector3.ONE * 1.15; return
+	if prop: prop.hide()
 	var child := kind == "folk" and u.age < D.ADULT
 	var sz := base if not child else lerpf(0.52, 1.18, u.age / D.ADULT)
 	if kind == "giant": sz = 3.1
-	rig.scale = Vector3.ONE * sz
+	rig.scale = Vector3(1.0 + u.fit * 0.0016, 1.0, 1.0 + u.fit * 0.0012) * sz      # the gym shows
 	var b := body; var gait := clampf(speed / (gs if gs > 0 else 1.0) / sz, 0.0, 3.0); var amp := clampf(0.24 + 0.16 * gait, 0.28, 0.56)
 	if walk: step += gone / (sz * 0.94 * sin(amp) * 2.0) * PI if gone < 1.0 else 0.0
 	var s := sin(step); var c := cos(step); var old := kind == "folk" and u.age >= 58; var stoop := 0.20 if old else 0.0
@@ -154,6 +165,22 @@ func animate(u: U, dt: float, gs: float) -> void:
 		"pick":
 			var k := sin(t * 5.0); _bend(0.62, true); b.rot("uarm.R", Vector3(-1.15 + 0.18 * k, 0, -0.05)); b.rot("farm.R", Vector3(-0.5 - 0.3 * k, 0, 0)); b.rot("uarm.L", Vector3(-1.15 - 0.18 * k, 0, 0.05)); b.rot("farm.L", Vector3(-0.5 + 0.3 * k, 0, 0)); tl = "bucket" if u.doing == "Milking" else "basket"
 		"pet": _bend(0.42); b.rot("uarm.R", Vector3(-1.05 + 0.10 * sin(t * 5.0), 0, -0.05)); b.rot("farm.R", Vector3(-0.30 - 0.22 * sin(t * 5.0), 0, 0))
+		"lift":
+			var k := smoothstep(0.15, 0.55, 0.5 + 0.5 * sin(t * 2.4)); var wob := sin(t * 19.0) * 0.03 * k
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(lerpf(-0.75, -2.85, k), 0, o * 0.16 + wob)); b.rot("farm." + q, Vector3(lerpf(-2.0, -0.12, k), 0, 0)); b.rot("thigh." + q, Vector3(-0.30 * (1.0 - k), 0, 0.16 * o)); b.rot("shin." + q, Vector3(0.60 * (1.0 - k), 0, 0)); b.rot("foot." + q, Vector3(-0.30 * (1.0 - k), 0, 0))
+			b.lift.y = -0.035 * (1.0 - k); b.rot("head", Vector3(-0.15 * k, 0, 0)); b.rot("chest", Vector3(-0.10, 0, wob)); _prop("weight%d" % era, Vector3(0, lerpf(0.71, 1.10, k), lerpf(0.17, 0.05, k)))
+		"flex":
+			var k := 0.5 + 0.5 * sin(t * 4.2)
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(0, 0, o * (1.45 + 0.10 * k))); b.rot("farm." + q, Vector3(0, 0, o * (1.55 + 0.45 * k)))
+			b.rot("chest", Vector3(-0.14 - 0.06 * k, 0.14 * sin(t * 2.1), 0)); b.rot("head", Vector3(-0.08, 0.7 * sin(t * 2.1), 0))
+		"preen":
+			var k := sin(t * 3.0); b.rot("hips", Vector3(0, 0, 0.14 * k)); b.rot("uarm.R", Vector3(-0.5, 0, -1.75)); b.rot("farm.R", Vector3(-0.5, 0, -1.95 - 0.12 * k)); b.rot("uarm.L", Vector3(0.25, 0, 0.75)); b.rot("farm.L", Vector3(-0.3, 0, -1.35)); b.rot("head", Vector3(-0.10, 0.35 * k, 0.12 * k))
+		"flirt":
+			var k := sin(t * 3.4); b.rot("hips", Vector3(0, 0, 0.12 * k)); b.rot("head", Vector3(-0.05, 0, 0.20 + 0.06 * k))
+			if u.girl: b.rot("uarm.R", Vector3(-0.4, 0, -1.70)); b.rot("farm.R", Vector3(-0.5, 0, -2.0 - 0.15 * k)); b.rot("uarm.L", Vector3(0.25, 0, 0.75)); b.rot("farm.L", Vector3(-0.3, 0, -1.35))
+			else: b.rot("uarm.R", Vector3(-1.0 - 0.15 * k, 0, -0.15)); b.rot("farm.R", Vector3(-0.8, 0, 0.2)); b.rot("chest", Vector3(-0.10, 0, 0)); b.rot("uarm.L", Vector3(0.25, 0, 0.75)); b.rot("farm.L", Vector3(-0.3, 0, -1.35))
+		"fish":
+			var k := sin(t * 0.8); b.rot("uarm.R", Vector3(-0.50 + 0.03 * k, 0, -0.05)); b.rot("farm.R", Vector3(-0.95, 0, 0.2)); b.rot("uarm.L", Vector3(-0.60 + 0.03 * k, 0, 0)); b.rot("farm.L", Vector3(-0.85, 0, -0.3)); _prop("rod", Vector3(0.02, 0.66 + 0.012 * k, 0.24), 0.05 * k)
 		"eat": b.rot("uarm.R", Vector3(-0.75, 0, -0.10)); b.rot("farm.R", Vector3(-1.75 - 0.25 * sin(t * 5.0), 0, 0.35)); b.rot("head", Vector3(0.12, 0, 0)); tl = "food"
 		"wave": b.rot("uarm.R", Vector3(0, 0, -2.6)); b.rot("farm.R", Vector3(0, 0, 0.45 + sin(t * 9.0) * 0.4))
 		"cast": b.rot("uarm.R", Vector3(-2.3, 0, -0.3)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-2.3, 0, 0.3)); b.rot("farm.L", Vector3(-0.35, 0, 0)); b.rot("spine", Vector3(-0.15, 0, 0)); b.rot("head", Vector3(-0.35, 0, 0))
@@ -165,7 +192,14 @@ func animate(u: U, dt: float, gs: float) -> void:
 		b.rot("uarm.R", Vector3(lerpf(-2.7 * k, -0.75, h) * back - 0.2, 0, -0.25 + 0.4 * h)); b.rot("farm.R", Vector3(lerpf(-1.5 * k, -0.15, h) - 0.25, 0, 0)); b.rot("spine", Vector3((-0.18 * k * (1.0 - h) + 0.34 * h) * back + stoop, 0, 0)); b.rot("chest", Vector3(0.1 * h, lerpf(-0.45 * k, 0.45, h) * back, 0))
 	if kind == "undertaker":
 		dead.visible = u.task.get("got", false) and u.anim != "mine"
-		if u.anim in ["walk", "idle"]: for q in ["L", "R"]: b.rot("uarm." + q, Vector3(-0.22, 0, 0.16 if q == "L" else -0.16)); b.rot("farm." + q, Vector3(-0.42, 0, 0))
+		if horse: var h: U = horse.get_meta("u"); h.anim = "walk" if walk else "graze"; horse._horse(h, walk, gone)
+		var bust := get_parent() is SubViewport; rig.visible = bust or era < 3 or not walk; cart.visible = not bust; if horse: horse.visible = not bust
+		if bust: pass
+		elif walk:      # up on the seat with the reins, or at the wheel
+			rig.position = [Vector3(0, 0.12, 0.50), Vector3(0, 0.14, 0.54), Vector3(-0.12, -0.02, 0.14), Vector3.ZERO][era]
+			b.lift = Vector3.ZERO; b.rot("hips", Vector3.ZERO); b.rot("spine", Vector3(0.10, 0, 0)); b.rot("chest", Vector3(0.05, 0, 0))
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("thigh." + q, Vector3(-1.45, 0.10 * o, 0)); b.rot("shin." + q, Vector3(1.25, 0, 0)); b.rot("foot." + q, Vector3(0.1, 0, 0)); b.rot("uarm." + q, Vector3(-0.55, 0, 0.10 * o)); b.rot("farm." + q, Vector3(-0.80, 0, 0))
+		else: rig.position = Vector3(-0.74, 0, -0.1)
 	elif u.carry > 0: tl = "wheat"; b.rot("uarm.R", Vector3(-0.55, 0, -0.05)); b.rot("farm.R", Vector3(-1.05, 0, 0.45)); b.rot("uarm.L", Vector3(-0.55, 0, 0.05)); b.rot("farm.L", Vector3(-1.05, 0, -0.45))
 	b.pose(1.0 - exp(-dt * 16.0 * maxf(gs, 1.0)) if dt > 0 else 1.0)
 	_tool(tl)

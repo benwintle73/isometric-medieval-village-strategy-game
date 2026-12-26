@@ -174,6 +174,20 @@ func _plenty() -> void: plenty = clampf(folk().size() / 42.0, 1.0, [1.8, 2.2, 2.
 func fed(n: int) -> int: var x := n * plenty; var i := int(x) + int(dice.randf() < x - int(x)); made += i; return i
 ## What everybody eats in a day, near enough
 func need() -> int: return ceili(folk().size() * 0.9)
+## Food only keeps so long. What is over a week's worth goes off a quarter at a time, or a big village has four thousand pies and no reason to do anything
+func keeps() -> int: return jobs.filter(func(j): return j.k == "meals").reduce(func(o, j): return maxi(o, int(j.n * 1.1)), maxi(60, need() * 7))
+func _stale() -> void:
+	var over := meals() - keeps()
+	if not long or over < 12: return
+	var off := 0
+	for s in sites: if s.stock > 3: var n := mini(s.stock - 3, int(ceil(float(over) * 0.25 * s.stock / meals()))); s.stock -= n; off += n
+	if off > 0 and time > rot: rot = time + D.DAY * 8.0; note("%d meals have gone off. There is more than anybody can eat. The pigs are delighted." % off, "coin")
+var rot := 0.0                   # when to mention it again
+## What it costs each season to keep the place standing and the soldiers in boots. Nothing while it is small, and never more than a quarter of what there is
+func upkeep() -> int:
+	if not long: return 0
+	var n := maxi(0, sites.filter(func(s): return s.done).size() - 12)
+	return mini(int((4.0 * pow(n, 1.5) + folk().filter(func(u): return u.job != "").size() * 8) * (1.0 + 0.15 * Long.k(era))), gold / 4)
 func meals() -> int:
 	var n := 0
 	for s in sites: n += s.stock
@@ -914,6 +928,8 @@ func _new_season() -> void:
 	ev("season", {"s": s})
 	var n := grown().size() * int(D.TAX[tax])
 	if n > 0: gold += n; earned += n; note("Taxes: %d gold. The grumbling is free." % n, "coin")
+	var bill := upkeep()
+	if bill > 0: gold -= bill; note("Repairs and wages: %d gold. Most of it is thatch, and one of them has lost his boots again." % bill if era <= 0 else "Repairs and wages: %d gold. Nobody can say what the plumber did." % bill, "coin")
 	for f in of("field"):
 		if s == 3:
 			if f.crop.any(func(c): return c >= 0): note("Winter has killed the wheat still in the field.", "bad", f.mid())
@@ -1020,7 +1036,7 @@ func _levy() -> void:
 	if owed > 1: _end("loss", "Mr Pinch has taken the village, the cows and the bucket. He left a receipt.")
 	else: note("You could not pay Mr Pinch. He is disappointed. Miss another and he takes the village.", "bad")
 func _dawn() -> void:
-	ev("dawn"); Dream.dawn(self); Home.dawn(self); larder = [made, ate]; made = 0; ate = 0
+	ev("dawn"); Dream.dawn(self); Home.dawn(self); larder = [made, ate]; made = 0; ate = 0; _stale()
 	if m().has("levy"): _levy()
 	var few := 0; var big := folk().size() > Long.CROWD / 2      # in a big village only so many a day, or they are all the same age, and one week they all die of it
 	for u in folk():
@@ -1258,7 +1274,7 @@ func _do_folk(u: U, dt: float) -> void:
 		u.think = rng.randf_range(0.35, 0.55)
 		if _alarm(u): pass
 		elif u.task.is_empty() or (not u.order and u.task.k in ["idle", "guard"]): _choose(u)
-		elif u.order and _relief(u, clampf(7.0 + u.pos.distance_to(start) * 0.5, 7.0, 30.0)) and not u.task.k in ["eat", "drink", "train"] and (u.task.k != "fight" or _near_beast(u.pos, 4.5) == null): u.order = false; _choose(u)
+		elif u.order and _relief(u, 7.0 if u.task.k == "wedding" else clampf(7.0 + u.pos.distance_to(start) * 0.5, 7.0, 30.0)) and not u.task.k in ["eat", "drink", "train"] and (u.task.k != "fight" or _near_beast(u.pos, 4.5) == null): u.order = false; _choose(u)
 		elif not u.order and not u.task.k in ["eat", "drink", "sleep"] and (u.water < 22 or u.food < 22) and _relief(u, 22.0): _choose(u)
 	if not u.task.is_empty(): _work(u, dt)
 	else: u.anim = "idle"
@@ -1389,25 +1405,26 @@ func _jobs(u: U) -> Array:
 	var o: Array = []
 	var kid := not u.grown()
 	var add := func(p: float, s: Site, t: Dictionary): o.append({"at": s.mid(), "p": p, "t": t})
+	var glut := 12.0 if long and meals() > keeps() * 0.8 and not jobs.any(func(j): return j.k == "bread") else 1e9      # plenty put by. Only the emptier larders get filled
 	for s in sites:
 		if not s.done or (s.hp < D.B[s.type].hp - 1 and s.type != "field"):
 			if not kid and _claims("build", "b", s.id, u) < 3: add.call(-6.0 if not s.done else 6.0, s, {"k": "build", "b": s.id})
 			if not s.done: continue
 		match s.type:
 			"flowers", "garden": if s.raw < 0.95 and season() < 3 and _claims("tend", "b", s.id, u) < 1: add.call(3.0, s, {"k": "tend", "b": s.id})
-			"fishing": if s.stock < (14 + 6 * Long.k(s.style)) * plenty and u.age >= 9 and _claims("fish", "b", s.id, u) < 2 and shut.get(s.tile, 0.0) < time: add.call(-7.0 if meals() < 8 else 2.0, s, {"k": "fish", "b": s.id})
-			"coop": if s.raw >= 2 and s.stock < 12 + 8 * Long.k(s.style) and _claims("eggs", "b", s.id, u) < 1: add.call(-8.0 if meals() < 8 else 0.0, s, {"k": "eggs", "b": s.id})
+			"fishing": if s.stock < minf(glut, (14 + 6 * Long.k(s.style)) * plenty) and u.age >= 9 and _claims("fish", "b", s.id, u) < 2 and shut.get(s.tile, 0.0) < time: add.call(-7.0 if meals() < 8 else 2.0, s, {"k": "fish", "b": s.id})
+			"coop": if s.raw >= 2 and s.stock < minf(glut, 12 + 8 * Long.k(s.style)) and _claims("eggs", "b", s.id, u) < 1: add.call(-8.0 if meals() < 8 else 0.0, s, {"k": "eggs", "b": s.id})
 			"field":
 				if kid: continue
 				if s.crop.any(func(c): return c >= 1.0):
 					if _claims("reap", "b", s.id, u) < 4: add.call(-12.0, s, {"k": "reap", "b": s.id})
 				elif s.sow and season() < 2 and s.crop.any(func(c): return c == -1.0) and _claims("sow", "b", s.id, u) < 3: add.call(-7.0, s, {"k": "sow", "b": s.id})
 				if s.wheat > 0 and of("bakery").size() and _claims("haul", "b", s.id, u) < 2: add.call(-2.0, s, {"k": "haul", "b": s.id})
-			"bakery": if not kid and s.raw > 0 and s.stock < 60 * plenty and _claims("bake", "b", s.id, u) < 1: add.call(-6.0, s, {"k": "bake", "b": s.id})
+			"bakery": if not kid and s.raw > 0 and s.stock < minf(glut, 60 * plenty) and _claims("bake", "b", s.id, u) < 1: add.call(-6.0, s, {"k": "bake", "b": s.id})
 			"sty", "fold": Farm.jobs(self, u, s, add)
 			"pasture":
 				if kid: continue
-				if s.stock < (14 + 6 * Long.k(s.style)) * plenty:
+				if s.stock < minf(glut, (14 + 6 * Long.k(s.style)) * plenty):
 					for c in herd(s):
 						if c.ready >= 1 and c.calf <= 0 and _claims("milk", "u", c.id, u) < 1: add.call(-4.0, s, {"k": "milk", "b": s.id, "u": c.id}); break
 				if herd(s).size() + _claims_herd(s) < 5:
@@ -1998,7 +2015,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["rot", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

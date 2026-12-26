@@ -14,6 +14,15 @@ func _ready() -> void:
 		var all := s.folk().filter(func(u): return Pub.may(u) and u.job == ""); all.sort_custom(func(a, b): return a.pos.distance_to(c) < b.pos.distance_to(c))
 		for i in mini(9, all.size()): var u: U = all[i]; u.food = 95; u.water = 95; u.pos = s._free_near(c + Vector2(0, 2)); u.path = []; s._task(u, {"k": "outing", "b": s.at(Vector2i(c) + Vector2i(0, -1)).id if i < 5 else -1} if i < 5 else {"k": "merry", "n": 0.0}); u.merry = 50.0 if i >= 5 else 0.0
 		into = 8.0
+	elif k == "wed":
+		s.time = ceilf(s.time / D.YEAR) * D.YEAR + 122.0; var ch: Site = s.of("church")[0]; c = Vector2(ch.door()); s.wed = {}
+		var men := s.grown().filter(func(u): return not u.girl and u.mate < 0 and u.job == ""); var n := 0
+		for a in men:
+			for b in s.grown():
+				if n < 3 and a.vow < 0 and b.girl and b.mate < 0 and b.vow < 0 and Sim.suited(a, b): a.vow = b.id; b.vow = a.id; n += 1
+		for u in s.folk(): u.food = 95; u.water = 95; u.ill = ""; s._task(u, {}); if u.vow >= 0 or u.id % 6 == 0: u.pos = s._free_near(c + Vector2(0, 5))
+		for a in men: if a.vow >= 0 and s.wed.is_empty(): Wed.start(s, a, s.unit(a.vow), ch)
+		print("couples ", n, " extra ", s.wed.get("more")); c = s.wed.at + Vector2(0, 1)
 	elif k in ["raid", "camp", "dead", "homes"]:
 		s.time = ceilf(s.time / D.YEAR) * D.YEAR + (165.0 if k == "dead" else 128.0); into = float(OS.get_environment("INTO")) if OS.has_environment("INTO") else 6.0
 		for i in 5: var u := s._folk(false, s._free_near(s.start)); u.age = 24.0; u.job = "soldier"; u.hp = u.top()
@@ -28,7 +37,7 @@ func _ready() -> void:
 		if k == "dead":
 			for i in 3: s.graves.append({"pos": s.start + Vector2(2 + i, 3), "name": ["Bartholomew", "Winifred", "Old Percy"][i], "age": 70, "id": 900 + i, "t": 0.0, "s": -1, "by": -1})
 			Dead.up(s)
-	else: s.time = ceilf(s.time / D.YEAR) * D.YEAR + Feast.when(Feast.of(k)) - 1.0
+	if not k in ["pub", "wed", "raid", "camp", "dead", "homes"]: s.time = ceilf(s.time / D.YEAR) * D.YEAR + Feast.when(Feast.of(k)) - 1.0
 	for i in 12: s.step(0.1)
 	if s.feast.size() and not k in ["raid", "camp", "dead", "homes"]: c = s.feast.at if s.feast.size() and s.feast.at.x >= 0 else s.start; print(k, " at ", c)
 	m.go(c); m.view.want_zoom = 24.0 if k == "newyear" else float(OS.get_environment("ZOOM")) if OS.has_environment("ZOOM") else 14.0; m.speed = 1; m.view.focus = c

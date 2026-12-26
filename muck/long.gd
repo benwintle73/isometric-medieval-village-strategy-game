@@ -136,7 +136,8 @@ static func ask(s: Sim) -> Dictionary:
 	if pop < CROWD * 0.88: pool += ["people", "people", "born", "weds"]
 	if s.of("pasture").size() and s.tame() < 45: pool.append("cows")
 	if s.of("fold").size(): pool.append("coats")
-	pool += ["meals", "earn", "wood", "stone", "build", "build"]
+	if s.meals() < maxi(50, s.need() * 5): pool.append("meals")
+	pool += ["earn", "wood", "stone", "build", "build"]
 	if s.of("tower").size() and army < maxi(4, pop / 5): pool.append("soldiers")
 	if s.raid_n > 1 and s.of("tower").size(): pool.append("wolf")
 	if s.of("bakery").size() and s.of("field").size(): pool.append("bread")
@@ -151,7 +152,7 @@ static func ask(s: Sim) -> Dictionary:
 	match j.k:
 		"people": j.n = mini(CROWD - 4, pop + maxi(3, int(pop * 0.22))); fee += 30
 		"cows": j.n = s.tame() + r.randi_range(2, 4)
-		"meals": j.n = maxi(25, int((s.meals() * 1.2 + pop * 1.1) / 5) * 5)
+		"meals": j.n = clampi(int((s.meals() * 1.2 + pop * 1.1) / 5) * 5, 25, maxi(60, s.need() * 6))
 		"born": j.n = 3 + pop / 12
 		"earn": j.n = (150 + pop * 12) / 50 * 50
 		"wood": j.n = (24 + s.jobs_done * 2) / 6 * 6

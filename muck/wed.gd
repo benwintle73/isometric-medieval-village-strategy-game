@@ -28,7 +28,7 @@ static func tick(s: Sim, dt: float) -> void:
 		if a.task.get("k", "") == "propose": continue
 		var c := s.of("church")
 		if c.is_empty(): s._pair(a, b); continue
-		if s.time > a.asked + D.DAY and s.wed.is_empty():      # could not get the church. They have waited long enough
+		if s.time > a.asked + D.DAY * 2.6 and s.wed.is_empty():      # could not get the church. They have waited long enough
 			if s._pair(a, b, false, true): s.note("%s and %s got married in a hurry, round the back." % [a.name, b.name], "good", a.pos)
 			continue
 		if s.wed.is_empty() and not s.night() and s.frac() < 0.36 and ready(s, a) and ready(s, b):
@@ -90,8 +90,9 @@ static func start(s: Sim, a: U, b: U, c: Site) -> void:
 	var d := Vector2(c.door()) + Vector2(0.5, 0); var spot := s.stage(d + Vector2(0, 2.5), 5, 4)      # on the green by the church, if there is one
 	if spot.x >= 0: d = Vector2(spot) + Vector2(2.5, 0)
 	s.wed = {"a": a.id, "b": b.id, "c": c.id, "at": d, "st": 0, "t": 0.0, "i": 0, "obj": s.dice.randf() < 0.35}
-	a.fine = true; b.fine = true
+	for u in [a, b]: u.fine = true; u.water = maxf(u.water, 75.0); u.food = maxf(u.food, 75.0)      # a good breakfast, or they are off to the well half way up the aisle
 	s._task(a, {"k": "wedding", "b": c.id, "role": "a", "at": Vector2(-0.40, 1.35)}, true); s._task(b, {"k": "wedding", "b": c.id, "role": "b", "at": Vector2(0.40, 1.35)}, true)
+	s.wed["more"] = []; s.wed["side"] = [-1.65, 1.65]; _more(s)
 	var seats: Array = []
 	for y in [2.35, 3.05, 3.75]: for x in [0.62, 1.32, 2.02]: for q in [-1.0, 1.0]: seats.append(Vector2(x * q, y))
 	seats = seats.filter(func(p): return s.open(Vector2i((d + p).floor())) and s.at(Vector2i((d + p).floor())) == null)
@@ -99,6 +100,18 @@ static func start(s: Sim, a: U, b: U, c: Site) -> void:
 	guests.sort_custom(func(x, y): return x.pos.distance_to(d) < y.pos.distance_to(d))
 	for i in mini(mini(12, seats.size()), guests.size()): s._task(guests[i], {"k": "wedding", "b": c.id, "role": "g", "at": seats[i]}, true)
 	s.note("%s and %s are getting married. Everybody to the %s!" % [a.name, b.name, Long.title("church", c.style).to_lower()], "good", d + Vector2(0, 2)); s.ev("bells", {"at": c.mid()})
+## Anybody else who is waiting is done at the same time, one couple on each side
+static func _more(s: Sim) -> void:
+	var w := s.wed; var d: Vector2 = w.at
+	for m in s.grown():
+		if w.side.is_empty(): return
+		if m.girl or m.vow < 0 or m.id == w.a or not ready(s, m) or m.pos.distance_to(d) > 45.0: continue
+		var f := s.unit(m.vow); if f == null or f.vow != m.id or f.mate >= 0 or not ready(s, f) or f.pos.distance_to(d) > 45.0: continue
+		var x: float = w.side.pop_front(); if not [Vector2(x - 0.36, 1.5), Vector2(x + 0.36, 1.5)].all(func(q): return s.open(Vector2i((d + q).floor())) and s.at(Vector2i((d + q).floor())) == null): continue
+		if s._settle(m, f) == null: w.side.push_front(x); continue
+		w.more.append([m.id, f.id]); for u in [m, f]: u.fine = true; u.water = maxf(u.water, 75.0); u.food = maxf(u.food, 75.0)
+		s._task(m, {"k": "wedding", "b": w.c, "role": "p", "with": f.id, "at": Vector2(x - 0.36, 1.5)}, true); s._task(f, {"k": "wedding", "b": w.c, "role": "p", "with": m.id, "at": Vector2(x + 0.36, 1.5)}, true)
+		s.note("%s and %s are being done at the same time. The vicar says it is cheaper." % [m.name, f.name], "good", d + Vector2(0, 2))
 static func over(s: Sim) -> void:
 	var c: int = s.wed.get("c", -1); s.wed = {}
 	for u in s.units:
@@ -115,6 +128,7 @@ static func _service(s: Sim, dt: float) -> void:
 		over(s); return
 	w.t += dt
 	if w.st == 0:
+		if w.t < 16.0 and w.get("side", []).size() and int(w.t) != int(w.t - dt): _more(s)
 		var here: Array = folk(s).filter(func(u): return u.task.get("here", false))
 		if a.task.get("here", false) and b.task.get("here", false) and (here.size() >= folk(s).size() * 0.8 or w.t > 18) or w.t > 34: w.st = 1; w.t = 0.0
 		return
@@ -133,20 +147,24 @@ static func _service(s: Sim, dt: float) -> void:
 					w["kiss"] = s.time; s.ev("hearts", {"at": (a.pos + b.pos) * 0.5, "id": b.id}); s.ev("bells", {"at": c.mid()}); s.ev("rice", {"at": (a.pos + b.pos) * 0.5})
 					for u in folk(s): u.mood = minf(100, u.mood + 14)
 				"end":
+					for pair in w.get("more", []):
+						var m := s.unit(pair[0]); var f := s.unit(pair[1])
+						if m and f and m.alive and f.alive and m.mate < 0 and f.mate < 0 and m.task.get("k", "") == "wedding" and f.task.get("k", "") == "wedding" and s._pair(m, f, true): s.note("%s and %s are married as well. Nobody can remember whose cake it was." % [m.name, f.name], "good", c.mid())
 					s._pair(a, b, true); s.note("%s and %s are married. Everybody cried, mostly the vicar." % [a.name, b.name], "good", c.mid()); over(s)
-					for u in [a, b]: if u.home >= 0: s._task(u, {"k": "rest", "b": u.home}, true)
+					for u in [a, b] + w.get("more", []).reduce(func(o, e): return o + e, []).map(s.unit).filter(func(v): return v != null and v.alive and v.mate >= 0): if u.home >= 0: s._task(u, {"k": "rest", "b": u.home}, true)
 
 static func _attend(s: Sim, u: U, dt: float) -> void:
 	var w := s.wed; var c := s.site(u.task.b)
 	if w.is_empty() or c == null or s._near_beast(u.pos, 4.0) != null: s._task(u, {}); return
-	var me: String = u.task.role; u.doing = {"a": "Getting married", "b": "Getting married", "g": "At the wedding"}[me]
+	var me: String = u.task.role; u.doing = {"a": "Getting married", "b": "Getting married", "p": "Getting married", "g": "At the wedding"}[me]
 	var d: Vector2 = w.at
 	if not to(s, u, d + u.task.at, dt, 1.4 if me != "g" else 1.15): return
 	u.task["here"] = true; u.pos = u.pos if u.pos.distance_to(d + u.task.at) > 0.5 else d + u.task.at
 	var kissing: float = s.time - w.get("kiss", s.time + 9)
 	if me == "g": u.face = (d + Vector2(0, 1.2) - u.pos).normalized(); u.anim = "cheer" if kissing > 0 and kissing < 5.5 and (kissing > 0.3 * (u.id % 4)) else "idle"
 	else:
-		var o := s.unit(w.b if me == "a" else w.a); u.face = (o.pos - u.pos).normalized() if o.pos.distance_to(u.pos) > 0.05 else u.face
+		var o := s.unit(u.task["with"] if me == "p" else (w.b if me == "a" else w.a)); if o == null: return
+		u.face = (o.pos - u.pos).normalized() if o.pos.distance_to(u.pos) > 0.05 else u.face
 		u.anim = "kiss" if kissing > 0 and kissing < 2.6 else ("cheer" if kissing > 2.6 and kissing < 6 else "hold")
 		if w.st == 0: u.face = Vector2(0, -1)
 

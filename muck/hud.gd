@@ -275,6 +275,7 @@ func open_money() -> void:
 	var v := _open(560, "money"); _head(v, "Money")
 	v.add_child(text("A meal costs %d gold" % D.MEAL[sim.price], 16, SOFT)); v.add_child(seg(D.PRICES, sim.price, func(i): main.ui("price", i), GREEN))
 	v.add_child(text("Tax each season: %d gold a head" % D.TAX[sim.tax], 16, SOFT)); v.add_child(seg(D.TAXES, sim.tax, func(i): main.ui("tax", i), GOLD))
+	if sim.upkeep() > 0: v.add_child(text("Repairs and wages each season: %d gold" % sim.upkeep(), 16, SOFT))
 	var r := box(false, 8); v.add_child(r); r.add_child(text("Mood", 16, INK, head_font)); live["moodbar"] = bar(PLUM, 60, 14); grow(live.moodbar); r.add_child(live.moodbar); live["moodword"] = text("", 15, SOFT, bold_font); r.add_child(live.moodword)
 	live["sums"] = text("", 15, SOFT); v.add_child(live.sums)
 	_place_sheet()

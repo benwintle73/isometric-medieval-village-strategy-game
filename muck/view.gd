@@ -140,14 +140,13 @@ func _part(q: Vector2i) -> void:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
 	if not lands.has(q): var g := MeshInstance3D.new(); g.material_override = ground_mat; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(g); lands[q] = g
 	lands[q].mesh = m
-## A bridge runs the way people walk over it
+## Planks across the way it runs, and a rail wherever there is water beside it
 func _span(t: Vector2i) -> void:
-	var on := sim.ground(t) == Sim.BRIDGE
-	if spans.has(t) and not on: spans[t].queue_free(); spans.erase(t)
-	if not on: return
-	if not spans.has(t): var m := MeshInstance3D.new(); m.mesh = Models.get_("plank"); m.position = Vector3(t.x + 0.5, 0, t.y + 0.5); world.add_child(m); spans[t] = m
-	var dry := func(d: Vector2i) -> float: var g := sim.ground(t + d); return 0.0 if g in [Sim.WATER, Sim.DITCH] else (0.6 if g == Sim.BRIDGE else 1.0)
-	spans[t].rotation.y = PI / 2 if dry.call(Vector2i(1, 0)) + dry.call(Vector2i(-1, 0)) > dry.call(Vector2i(0, 1)) + dry.call(Vector2i(0, -1)) else 0.0
+	if spans.has(t): spans[t].queue_free(); spans.erase(t)
+	if sim.ground(t) != Sim.BRIDGE: return
+	var n := Node3D.new(); n.position = Vector3(t.x + 0.5, 0, t.y + 0.5); world.add_child(n); spans[t] = n
+	var m := MeshInstance3D.new(); m.mesh = Models.get_("plank"); m.rotation.y = PI / 2 if sim.turns.get(t, 0) == 0 else 0.0; n.add_child(m)
+	for a in River.ROUND.slice(0, 4): if Span.rail(sim, t, a): var r := MeshInstance3D.new(); r.mesh = Models.get_("rail"); r.rotation.y = -Vector2(a).angle(); n.add_child(r)
 func _dug(e: Dictionary) -> void:
 	var t: Vector2i = e.t; var n := D.S * 2; var was := splat_img.get_pixel(t.x, t.y); var bed := sim.beds.has(t); var c := _paint(e.g, bed); if not bed: c.a = was.a if not River.wet(e.g) else 0.0
 	splat_img.set_pixel(t.x, t.y, c); splat_tex.update(splat_img); if lake == null: _lake()
@@ -531,6 +530,7 @@ func event(e: Dictionary) -> void:
 		"placed": pass
 		"chop":
 			if sim.seen(e.t): burst(v3.call(e.at, 0.5), Color(0.72, 0.55, 0.32) if e.kind == "wood" else Color(0.55, 0.54, 0.52), 5, 1.6, 0.6, "dust")
+		"span": for t in e.ts: _span(t)
 		"felled": _fell(e)
 		"dug": _dug(e)
 		"spade": burst(v3.call(e.at, 0.15), Color(0.40, 0.29, 0.19) if not e.k in ["bridge", "down"] else Color(0.72, 0.55, 0.32), 5, 1.5, 0.6, "dust")

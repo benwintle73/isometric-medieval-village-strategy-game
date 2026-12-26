@@ -1,7 +1,7 @@
 extends "res://tests/more.gd"
 func shot(n: String) -> void:
 	if not OS.has_environment("OUT"): return
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [OS.get_environment("OUT"), n, "_f" if finger else ""])
+	RenderingServer.render_loop_enabled = true; await rest(5); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [OS.get_environment("OUT"), n, "_f" if finger else ""]); RenderingServer.render_loop_enabled = false
 ## Rivers and bridges, drawn with a real mouse or a real finger
 func drag(a: Vector2, b: Vector2) -> void:
 	var f := get_viewport().get_final_transform(); a = f * a; b = f * b
@@ -13,9 +13,12 @@ func drag(a: Vector2, b: Vector2) -> void:
 		elif i == 0 or last:
 			var h := InputEventMouseMotion.new(); h.position = p; h.global_position = p; Input.parse_input_event(h)
 			var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = p; e.global_position = p; e.pressed = not last; Input.parse_input_event(e)
-		else: var h := InputEventMouseMotion.new(); h.position = p; h.global_position = p; h.button_mask = MOUSE_BUTTON_MASK_LEFT; Input.parse_input_event(h)
+		else: var h := InputEventMouseMotion.new(); h.position = p; h.global_position = p; h.relative = (b - a) / 11.0 if i > 1 else Vector2.ZERO; h.button_mask = MOUSE_BUTTON_MASK_LEFT; Input.parse_input_event(h)
 		await rest(2)
 	await rest()
+func hush() -> void:
+	for n in m.hud.news.get_children(): n.free()
+	await rest(2)
 func _ready() -> void:
 	var s: Sim = await open_game(); var c := Vector2i(-1, -1)
 	for i in 2600:      # a clear strip
@@ -39,8 +42,19 @@ func _ready() -> void:
 	await rest(12); ok("the rain fills it", s.beds.is_empty()); await shot("r4_full"); var wet: Array = s.dug.keys().filter(func(t): return s.ground(t) == Sim.WATER); ok("%d wet" % wet.size(), wet.size() >= 3)
 	for u in s.units: if u.pos.distance_to(Vector2(c)) < 6: u.pos = s._free_near(s.start + Vector2(-8, 6))
 	await press("Bridge"); ok("bridges", m.river == "bridge"); for n in m.hud.news.get_children(): n.free()
-	if wet.size(): m.go(Vector2(wet[1]) + Vector2(0.5, 0.5)); await still(); await tap(at(Vector2(wet[1]) + Vector2(0.5, 0.5), 0.0)); ok("one asked for", s.digs.get(wet[1], "") == "bridge"); await run(900, func(): return s.digs.is_empty()); ok("and built", s.ground(wet[1]) == Sim.BRIDGE and s.open(wet[1])); for n in m.hud.news.get_children(): n.free()
-	if wet.size(): ok("only the one asked for", s.terrain.count(Sim.BRIDGE) == 1); await tap(at(Vector2(wet[1]) + Vector2(0.5, 0.5), 0.0)); ok("a tap takes it down", s.digs.get(wet[1], "") == "down"); await run(900, func(): return s.digs.is_empty()); ok("and it is river again", s.ground(wet[1]) == Sim.WATER)
+	wet.sort(); var mid := func(t: Vector2i) -> Vector2: return at(Vector2(t) + Vector2(0.5, 0.5), 0.0)
+	var a: Vector2i = wet[1]; var b: Vector2i = wet[-1]; s.wood = 200
+	m.go(Vector2(a) + Vector2(0.5, 0.5)); await still(); await tap(mid.call(a)); ok("one asked for, and picked", s.digs.get(a, "") == "bridge" and s.digs.size() == 1 and m.bridge == a); await shot("b1_asked")
+	await run(900, func(): return s.digs.is_empty()); ok("built, bank to bank", Span.whole(s, a) == [a] and s.turns[a] == 1 and s.terrain.count(Sim.BRIDGE) == 1); await hush(); await rest(6); await shot("b2_built")
+	await press("Turn"); ok("turned", s.turns[a] == 0 and Span.whole(s, a).size() == wet.size()); await press("Turn"); ok("and back", s.digs.is_empty() and s.turns[a] == 1 and Span.whole(s, a) == [a]); await hush()
+	await press("Move"); ok("moving", m.moving); await tap(mid.call(b)); ok("told to move", s.digs.get(a, "") == "down" and s.digs.get(b, "") == "bridge" and m.bridge == b); await run(1200, func(): return s.digs.is_empty()); ok("moved", s.ground(a) == Sim.WATER and s.ground(b) == Sim.BRIDGE); await hush()
+	var f1: Vector2 = m.view.want_focus; await drag(mid.call(b), mid.call(a)); ok("dragged back", s.digs.get(b, "") == "down" and s.digs.get(a, "") == "bridge" and f1.distance_to(m.view.want_focus) < 0.05); await rest(4); await shot("b3_dragged"); await run(1200, func(): return s.digs.is_empty()); ok("there again", Span.whole(s, a) == [a]); await hush()
+	await press("Wider"); await run(900, func(): return s.digs.is_empty()); ok("wider", Span.whole(s, a).size() == 2); await rest(6); await shot("b4_wide"); await press("Narrower"); await run(900, func(): return s.digs.is_empty()); ok("narrower", Span.whole(s, a).size() == 1); await hush()
+	m.ui("close"); await rest(); ok("put away", m.river == ""); m.speed = 0
+	for u in s.units: if u.pos.distance_to(Vector2(a)) < 6: u.pos = s._free_near(s.start + Vector2(-8, 6))
+	await rest(20); await tap(mid.call(a)); m.speed = 1; ok("a tap on it opens it", m.river == "bridge" and m.bridge == a)
+	await press("Remove"); ok("told to go", s.digs.get(a, "") == "down"); await tap(mid.call(a)); await press("Keep it"); ok("kept", s.digs.is_empty() and s.ground(a) == Sim.BRIDGE); await press("Remove"); await run(900, func(): return s.digs.is_empty()); ok("gone", s.ground(a) == Sim.WATER and s.terrain.count(Sim.BRIDGE) == 0); await hush()
+	var f2: Vector2 = m.view.want_focus; await drag(at(Vector2(c) + Vector2(-1.5, 2.5), 0.0), at(Vector2(c) + Vector2(1.5, 2.5), 0.0)); ok("dragging the ground moves the view", f2.distance_to(m.view.want_focus) > 0.5 and s.digs.is_empty())
 	await press("Fill in"); ok("filling", m.river == "fill"); m.go(Vector2(c) + Vector2(0.5, 0.5)); await still(); for n in m.hud.news.get_children(): n.free()
 	await drag(at(Vector2(c) + Vector2(-1.5, 0.5), 0.0), at(Vector2(c) + Vector2(2.5, 0.5), 0.0)); await run(1500, func(): return s.digs.is_empty()); ok("all dry again", s.dug.is_empty())
 	print("FAILED %d" % bad if bad else "all good"); get_tree().quit(bad)

@@ -41,6 +41,10 @@ var slow_t := 0.0
 var eased := false               # it was struggling, so it draws a little less
 var gathering := false
 var river := ""      # dig, bridge or fill, while drawing one
+var bridge := Vector2i(-1, -1)      # a tile of the bridge that is being changed
+var moving := false                 # the next tap says where it goes
+var lifted := false                 # it is being dragged
+var lift := {}                      # and this is where it would go
 var stroke := Vector2(-1, -1)
 var noise_t := 2.0
 var last_noise := {}
@@ -119,7 +123,7 @@ func start(n: int, s: Sim = null, forever := false) -> void:
 	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever)
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = pace; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)
-func reset_ui() -> void: gathering = false; river = ""; stroke = Vector2(-1, -1); picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
+func reset_ui() -> void: gathering = false; river = ""; bridge = Vector2i(-1, -1); moving = false; _let_go(); stroke = Vector2(-1, -1); picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
 
 # ------------------------------------------------------------------ every frame
 
@@ -433,7 +437,8 @@ func ui(what: String, v = null) -> void:
 			else: spell = v; hud.open_aim(v)
 		"gather": reset_ui(); gathering = true; hud.open_gather()
 		"river": reset_ui(); river = v if v is String and v in River.TIME else "dig"; hud.open_river()
-		"river_off": sim.digs.clear(); audio.play("click")
+		"river_off": River.off(sim); bridge = Vector2i(-1, -1); moving = false; hud.open_river(); audio.play("click")
+		"bridge": _bridge(v)
 		"gather_near":
 			var n := sim.mark_near(sim.start, v, 5); audio.play("pick" if n else "bad")
 			if n == 0: hud.say("None in sight. Go and look further off.", "bad")
@@ -519,11 +524,12 @@ func _tap(p: Vector2) -> void:
 		if not touch: _ghost(true); ui("confirm")
 	elif spell != "": _aim(p)
 	elif gathering: _mark(p)
+	elif river == "bridge": _tap_bridge(p)
 	elif river != "":
 		var t := Vector2i(view.ground_at(p).floor())
 		if sim.digs.has(t): River.mark(sim, t, river, false); audio.play("click")
 		else:
-			var e := River.mark(sim, t, "down" if river == "bridge" and sim.ground(t) == Sim.BRIDGE else river); audio.play("pick" if e == "" else "bad")
+			var e := River.mark(sim, t, river); audio.play("pick" if e == "" else "bad")
 			if e != "": hud.say(e + ".", "bad")
 	else:
 		var h := under(p)
@@ -534,12 +540,61 @@ func _tap(p: Vector2) -> void:
 		elif h.has("u"): _choose(h.u)
 		elif h.has("s"): audio.play("click"); pick_site(h.s)
 		elif h.has("t"): ui("gather"); _mark(p)
+		elif Span.here(sim, _bank(p)): var t := _bank(p); ui("river", "bridge"); bridge = t; hud.open_river(); audio.play("click")
 		else: ui("close")
 func _chase(b: U) -> void:
 	if picked.size() and picked_units().any(func(u): return u.kind == "folk"): sim.order(picked, b.pos, b.id); return
 	var n := sim.rally(b.id)
 	if n: hud.over.rise(Vector3(b.pos.x, 1.2, b.pos.y), "Get it!", Color(1, 0.55, 0.4)); audio.play("clang", 0.5)
 	else: hud.say("That is a job for soldiers. Build a guard tower." if not b.kind in D.SMALL else "Nobody is near enough to help.", "bad")
+# ------------------------------------------------------------------ bridges
+
+## The bit of river or bridge nearest to there: fingers are fat
+func _bank(p: Vector2, r := 0.45) -> Vector2i:
+	var g := view.ground_at(p); var o := Vector2i(g.floor())
+	if Span.river(sim, o) or Span.here(sim, o): return o
+	var bd := r
+	for d in River.ROUND:
+		var q: Vector2i = Vector2i(g.floor()) + d; var far := g.distance_to(g.clamp(Vector2(q), Vector2(q) + Vector2.ONE))
+		if far < bd and Span.river(sim, q): bd = far; o = q
+	return o
+func _tap_bridge(p: Vector2) -> void:
+	var t := _bank(p)
+	if moving and bridge.x >= 0: _shift(t); return
+	if Span.here(sim, t): bridge = t; moving = false; audio.play("click"); hud.open_river(); return
+	if bridge.x >= 0 and not Span.river(sim, t): bridge = Vector2i(-1, -1); hud.open_river(); return
+	var o := Span.best(sim, t)
+	if o.has("e"): audio.play("bad"); hud.say(o.e + ".", "bad"); return
+	Span.put(sim, o); bridge = t; audio.play("pick"); hud.open_river()
+func _shift(t: Vector2i) -> void:
+	var was := Span.whole(sim, bridge); if was.is_empty(): moving = false; bridge = Vector2i(-1, -1); hud.open_river(); return
+	var d: int = sim.turns.get(bridge, 0); var o := Span.best(sim, t, Span.width(was, d), was, d)
+	if o.has("e"): audio.play("bad"); hud.say(o.e + ".", "bad"); return
+	Span.put(sim, o, was); bridge = t; moving = false; audio.play("pick"); hud.open_river()
+func _bridge(what: String) -> void:
+	var was := Span.whole(sim, bridge); if was.is_empty(): return
+	var d: int = sim.turns.get(bridge, 0); var w := Span.width(was, d); var o := {}; var no := ""
+	match what:
+		"move": moving = not moving; audio.play("click"); hud.open_river(); return
+		"down": Span.put(sim, {}, was); bridge = Vector2i(-1, -1); moving = false; audio.play("click"); hud.open_river(); return
+		"keep": Span.put(sim, {"t": was, "d": d}, was); audio.play("click"); hud.open_river(); return
+		"turn": o = Span.plan(sim, bridge, 1 - d, w, was); no = "It only fits one way here"
+		"wide": o = Span.plan(sim, bridge, d, w + 1, was); no = "There is no room to make it wider"
+		"thin": o = Span.plan(sim, bridge, d, w - 1, was); no = "It cannot be changed there"
+	if o.has("e") or what == "wide" and o.w <= w: audio.play("bad"); hud.say(no + ".", "bad"); return
+	Span.put(sim, o, was); moving = false; audio.play("pick"); hud.open_river()
+func _let_go() -> void: lifted = false; lift = {}
+## Dragging a bridge moves it, and dragging anywhere else moves the view
+func _drag_bridge(was: Vector2, p: Vector2) -> void:
+	if stroke.x < 0:
+		stroke = view.ground_at(press_at); var t := _bank(press_at)
+		if Span.here(sim, t) and sim.digs.get(t, "") != "down": lifted = true; bridge = t; moving = false; hud.open_river()
+	if not lifted: _pan(was, p); return
+	var old := Span.whole(sim, bridge); var d: int = sim.turns.get(bridge, 0); var t := _bank(p, 0.9)
+	lift = Span.best(sim, t, Span.width(old, d), old, d); lift["at"] = t
+func _drop() -> void:
+	var o := lift; _let_go()
+	if o.has("at") and not Span.whole(sim, bridge).has(o.at): _shift(o.at)
 ## Drawn with a finger, or with the button held down
 func _draw_river(p: Vector2) -> void:
 	var g := view.ground_at(p); var from := stroke if stroke.x >= 0 else view.ground_at(press_at); stroke = g; var n := 0
@@ -646,17 +701,19 @@ func _unhandled_input(e: InputEvent) -> void:
 			if fingers.size() == 1:
 				pressed = true; moved = false; held = false; stroke = Vector2(-1, -1); press_at = e.position; press_t = Time.get_ticks_msec() / 1000.0
 				dragging_ghost = placing != "" and view.on_screen(Vector3(ghost_float.x, 0.5, ghost_float.y)).distance_to(e.position) < 75
-			else: moved = true; dragging_ghost = false; var f := fingers.values(); pinch = f[0].distance_to(f[1])
+			else: _let_go(); moved = true; dragging_ghost = false; var f := fingers.values(); pinch = f[0].distance_to(f[1])
 		else:
 			fingers.erase(e.index)
 			if fingers.is_empty():
-				if pressed and not moved and not held: _tap(e.position)
+				if lifted: _drop()
+				elif pressed and not moved and not held: _tap(e.position)
 				pressed = false; dragging_ghost = false
 	elif e is InputEventScreenDrag and fingers.has(e.index):
 		var was: Vector2 = fingers[e.index]
 		if fingers.size() == 1:
 			if not moved and e.position.distance_to(press_at) > 11: moved = true; was = e.position
-			if moved and river != "": _draw_river(e.position)
+			if moved and river == "bridge": _drag_bridge(was, e.position)
+			elif moved and river != "": _draw_river(e.position)
 			elif moved and dragging_ghost: ghost_float += view.ground_at(e.position) - view.ground_at(was)
 			elif moved: var f0 := view.want_focus; _pan(was, e.position); fling = fling.lerp((view.want_focus - f0) / maxf(get_process_delta_time(), 0.008), 0.35)
 			fingers[e.index] = e.position
@@ -674,7 +731,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				if e.pressed: view.want_zoom = clampf(view.want_zoom * (0.9 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.11), 13, 74)
 			MOUSE_BUTTON_LEFT:
 				if e.pressed: pressed = true; moved = false; stroke = Vector2(-1, -1); press_at = e.position; boxing = placing == "" and spell == "" and not gathering and river == ""
-				elif pressed and moved and river != "": pressed = false; stroke = Vector2(-1, -1)
+				elif pressed and moved and river != "":
+					if lifted: _drop()
+					pressed = false; stroke = Vector2(-1, -1)
 				elif pressed:
 					pressed = false; hud.over.frame = Rect2()
 					if not moved or not boxing:
@@ -697,6 +756,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion:
 		if (pressed or panning) and not moved and e.position.distance_to(press_at) > 7: moved = true
 		if panning and moved: _pan(e.position - e.relative, e.position)
+		elif pressed and moved and river == "bridge": _drag_bridge(e.position - e.relative, e.position)
 		elif pressed and moved and river != "": _draw_river(e.position)
 		elif pressed and moved and boxing: hud.over.frame = Rect2(press_at, e.position - press_at)
 	elif e is InputEventPanGesture: pad("pan", e.delta.x * 12, e.delta.y * 12)

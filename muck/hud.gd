@@ -238,8 +238,13 @@ func open_gather() -> void:
 	_place_sheet()
 
 func open_river() -> void:
-	var ks := ["dig", "bridge", "fill"]; var v := _open(520, "river"); _head(v, "River", {"dig": ("Draw with one finger" if main.touch else "Hold the button and draw") + " from water and it fills by itself. Brown has to wait for rain.", "bridge": "Tap a river to put a bridge over it, 4 wood each. Tap a bridge to take it down.", "fill": "Draw over a river you dug to fill it back in."}[main.river])
+	var ks := ["dig", "bridge", "fill"]; var v := _open(520, "river"); _head(v, "River", {"dig": ("Draw with one finger" if main.touch else "Hold the button and draw") + " from water and it fills by itself. Brown has to wait for rain.", "bridge": "Now tap where it should go." if main.moving else "Drag it to move it, or use the buttons." if main.bridge.x >= 0 else "Tap a river to put a bridge across it. Tap a bridge to change it.", "fill": "Draw over a river you dug to fill it back in."}[main.river])
 	v.add_child(seg(["Dig", "Bridge", "Fill in"], ks.find(main.river), func(i): main.ui("river", ks[i]), GREEN))
+	if main.river == "bridge" and main.bridge.x >= 0:
+		var going: bool = sim.digs.get(main.bridge, "") == "down"
+		for q in ([[["Keep it", "keep", GREEN]]] if going else [[["Turn", "turn", BLUE], ["Move", "move", GOLD if main.moving else BLUE], ["Remove", "down", RED]], [["Wider", "wide", PAPER], ["Narrower", "thin", PAPER]]]):
+			var g := box(false, 5); v.add_child(g)
+			for k in q: var b := button(k[0], k[2], func(): main.ui("bridge", k[1]), "", 16, Vector2(6, 9)); grow(b); g.add_child(b); b.disabled = k[1] == "thin" and Span.width(Span.whole(sim, main.bridge), sim.turns.get(main.bridge, 0)) < 2
 	var r := box(false, 8); v.add_child(r); live["n"] = text("", 16, INK, bold_font); grow(live.n); r.add_child(live.n); live["off"] = button("Clear", PAPER, func(): main.ui("river_off"), "", 16); r.add_child(live.off)
 	_place_sheet()
 func seg(names: Array, now: int, f: Callable, c: Color) -> HBoxContainer:
@@ -402,7 +407,7 @@ func _live() -> void:
 		"grow": live.dawn.text = "Dawn in %d seconds." % ceili(sim.to_dawn() / maxf(main.PACE[main.speed], 0.35))
 		"river":
 			live.off.visible = sim.digs.size() > 0; var idle: bool = sim.digs.values().has("bridge") and sim.wood < River.PLANK
-			live.n.text = ("Not enough wood for the bridge." if idle else "%d to do." % sim.digs.size()) + ("  Brown is not joined to water." if sim.digs.values().has("dig") and sim.digs.keys().any(func(q): return sim.digs[q] == "dig" and not over.fed.has(q)) else "") if sim.digs.size() else "%d dry. Join it to water, or wait for rain." % sim.beds.size() if sim.beds.size() else "%d dug so far." % sim.dug.size() if sim.dug.size() else "Two fingers move the view." if main.touch else "There are no bridges unless you put them in."
+			live.n.text = ("Not enough wood for the bridge." if idle else "%d to do." % sim.digs.size()) + ("  Brown is not joined to water." if sim.digs.values().has("dig") and sim.digs.keys().any(func(q): return sim.digs[q] == "dig" and not over.fed.has(q)) else "") if sim.digs.size() else "%d dry. Join it to water, or wait for rain." % sim.beds.size() if sim.beds.size() else "%d dug so far." % sim.dug.size() if sim.dug.size() else "4 wood for every square of it." if main.river == "bridge" else "Two fingers move the view." if main.touch else "There are no bridges unless you put them in."
 		"gather": live.n.text = "%d marked. Tap one again to leave it be." % sim.marks.size() if sim.marks.size() else "Tap trees and rocks to mark them."
 		"money":
 			var f := sim.folk(); var mm: float = f.reduce(func(a, u): return a + u.mood, 0.0) / maxf(1, f.size())
@@ -1007,6 +1012,14 @@ class Over extends Control:
 			else: var near := Vector2(clampf(p.x, best.position.x + 12, best.end.x - 12), best.end.y if best.end.y < p.y else best.position.y); draw_line(near, p, c, 3.0, true); draw_circle(p, 3.5, c, true, -1, true)
 			boxes.append([best, c, tx, w, a])
 		for b in boxes: draw_style_box(Hud.round_(Color(b[1], 0.97 * b[4]), 12), b[0]); draw_multiline_string(f, b[0].position + Vector2(8, 3.5 + f.get_ascent(fz)), b[2], HORIZONTAL_ALIGNMENT_LEFT, b[3] + 1, fz, -1, Color(Hud.INK, b[4]))
+	## A bridge laid out flat: filled in, with a line down each side of it
+	func _tiles(v: View, ts: Array, c: Color, d: int) -> void:
+		for q in ts:
+			var ps := PackedVector2Array(); for a in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]: ps.append(v.on_screen(Vector3(q.x + a.x, 0.06, q.y + a.y)))
+			draw_colored_polygon(ps, c)
+			for a in [[0, 1], [3, 2]] if d == 0 else [[0, 3], [1, 2]]:
+				var n: Vector2i = q + (Vector2i(0, -1 if a[0] == 0 else 1) if d == 0 else Vector2i(-1 if a[0] == 0 else 1, 0))
+				if not ts.has(n): draw_line(ps[a[0]], ps[a[1]], Color(c.lightened(0.4), 1.0), 3.0, true)
 	func say(id: int, s: String, long := 0.0) -> void: spots.erase(id); says[id] = [s, maxf(3.0 + s.length() * 0.09, long + 2.0)]      # time to read it, and then some
 	func rise(p: Vector3, s: String, c := Color(1, 0.90, 0.45), life := 1.8) -> void:
 		for f in floats: if f[0].distance_to(p) < 0.8 and f[2] > 1.1: p.y += 0.45
@@ -1027,6 +1040,11 @@ class Over extends Control:
 			if not Rect2(Vector2.ZERO, size).grow(40).has_point(ps[0]): continue
 			var dc: Color = {"dig": Color(0.30, 0.68, 0.90) if fed.has(q) else Color(0.62, 0.38, 0.16), "bridge": Color(0.95, 0.75, 0.35), "down": Color(0.80, 0.25, 0.18), "fill": Color(0.62, 0.42, 0.25)}[s.digs[q]]
 			draw_colored_polygon(ps, Color(dc, 0.5)); ps.append(ps[0]); draw_polyline(ps, Color(dc.lightened(0.25), 0.9), 1.5, true)
+		if hud.main.river == "bridge":
+			var lift: Dictionary = hud.main.lift; var sel := Span.whole(s, hud.main.bridge)
+			_tiles(v, sel, Color(1, 0.96, 0.82, 0.10 if lift.size() else 0.28), s.turns.get(hud.main.bridge, 0))
+			if lift.has("t"): _tiles(v, lift.t, Color(0.45, 0.85, 0.35, 0.55), lift.d)
+			elif lift.has("at"): _tiles(v, [lift.at], Color(0.9, 0.2, 0.12, 0.55), 0)
 		for q in s.marks:
 			var p := v.on_screen(Vector3(q.x + 0.5, 0.9, q.y + 0.5))
 			if Rect2(Vector2.ZERO, size).has_point(p): draw_circle(p, 13, Color(0.10, 0.08, 0.065, 0.80)); draw_texture_rect(Icons.tex("iaxe" if s.res_at(q) == "wood" else "ipick"), Rect2(p - Vector2(10, 10), Vector2(20, 20)), false)

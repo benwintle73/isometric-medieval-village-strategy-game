@@ -44,6 +44,7 @@ static func why(s: Sim, t: Vector2i, k: String) -> String:
 	if g == Sim.WATER: return "That is wet already"
 	if g == Sim.DITCH: return "That is dug already"
 	if g == Sim.BRIDGE: return "There is a bridge there"
+	if Span.lands(s, t): return "The bridge comes down there. Move it first"
 	for b in s.sites: if b.type != "field" and b.door() == t: return "That is the way in to the %s" % Long.title(b.type, b.style).to_lower()
 	var o := s.at(t)
 	if o: return "The %s is in the way" % Long.title(o.type, o.style).to_lower()
@@ -52,12 +53,15 @@ static func why(s: Sim, t: Vector2i, k: String) -> String:
 	if s.units.any(func(u): return u.kind in ["nest", "crypt"] and u.alive and u.pos.distance_to(Vector2(t) + Vector2(0.5, 0.5)) < 1.8): return "Something is living there"
 	return ""
 static func mark(s: Sim, t: Vector2i, k: String, on := true) -> String:
-	if not on: s.digs.erase(t); s.mark(t, false); return ""
+	if not on:
+		if s.digs.get(t, "") == "bridge": s.turns.erase(t)
+		s.digs.erase(t); s.mark(t, false); return ""
 	var e := why(s, t, k)
 	if e != "": return e
-	s.digs[t] = k; s.dig_t = s.time
+	s.digs[t] = k; s.dig_t = s.time; if k == "bridge": s.turns[t] = Span.face(s, t)
 	if k == "dig" and s.res_at(t) != "": s.mark(t)      # that comes out first
 	return ""
+static func off(s: Sim) -> void: for t in s.digs.keys(): mark(s, t, "", false)
 static func clear_under(s: Sim, r: Rect2i) -> void: for t in s.digs.keys(): if r.has_point(t): s.digs.erase(t)
 
 ## Nothing dug or felled for a while, though there is some to do: what is left is where nobody can stand. They lean over with a long shovel
@@ -74,8 +78,9 @@ static func job(s: Sim, u: U) -> Dictionary:
 	for t in s.digs:
 		if taken.has(t) or (s.res_at(t) != "" and not stuck(s)) or s.digs[t] == "bridge" and s.wood < PLANK: continue
 		near.append(t)
-	near.sort_custom(func(a, b): return u.pos.distance_squared_to(Vector2(a) + Vector2(0.5, 0.5)) < u.pos.distance_squared_to(Vector2(b) + Vector2(0.5, 0.5)))
-	for t in near.slice(0, 4): if side(s, u.pos, t).x >= 0: best = t; break
+	var far := func(t: Vector2i) -> float: return u.pos.distance_squared_to(Vector2(t) + Vector2(0.5, 0.5)) + (9999.0 if s.digs[t] == "down" else 0.0)      # the new one goes up before the old one comes down
+	near.sort_custom(func(a, b): return far.call(a) < far.call(b))
+	for t in near.slice(0, 6): if side(s, u.pos, t).x >= 0: best = t; break
 	return {"k": "dig", "t": best} if best.x >= 0 else {}
 ## Dry ground to work from, not the hole itself
 static func side(s: Sim, from: Vector2, t: Vector2i) -> Vector2i:
@@ -121,6 +126,9 @@ static func cuts(s: Sim, t: Vector2i) -> bool:
 	s._a.set_point_solid(t, was); return bad
 static func done(s: Sim, t: Vector2i, k: String) -> void:
 	var g := s.ground(t); var to := Sim.WATER; s.digs.erase(t)
+	if g == Sim.BRIDGE and k == "fill": s.wood += PLANK
+	if k == "bridge" and not s.turns.has(t): s.turns[t] = Span.face(s, t)
+	if k != "bridge": s.turns.erase(t)
 	if k == "fill": to = s.dug[t]; s.dug.erase(t); s.beds.erase(t)
 	elif k == "bridge": to = Sim.BRIDGE; s.wood -= PLANK
 	elif k == "down": s.wood += PLANK; to = Sim.DITCH if s.beds.has(t) else Sim.WATER

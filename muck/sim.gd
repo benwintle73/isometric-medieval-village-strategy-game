@@ -7,6 +7,7 @@ var digs := {}      # tile: dig, fill or bridge
 var beds := {}      # dug and still dry: how full the rain has got it
 var flow_t := 0.0
 var dig_t := -1.0
+var turns := {}      # which way each bridge runs
 var cut_t := -999.0
 var dug := {}       # tile: what it was before it was a river
 const TICK := 0.1
@@ -471,6 +472,7 @@ func can_place(type: String, t: Vector2i, early := false, clearing := false) -> 
 		if inner and not in_map(q): return "Off the edge of the world"
 		if inner and not early and not seen(q): return "Nobody has been there yet"
 		if inner and not ground(q) in [GRASS, SAND, PATH] and not (clearing and res_at(q) != ""): return {"wood": "Trees in the way", "stone": "Rocks in the way"}.get(res_at(q), "Nothing can be built there")
+		if inner and not early and not type in D.FLAT and not type in D.PRETTY and Span.lands(self, q): return "A bridge comes down there"
 		if type in D.PENS and not early and q == t + Vector2i(d.w / 2, d.h) and (not in_map(q) or not ground(q) in [GRASS, SAND, PATH]) and not (clearing and res_at(q) != ""): return "The gate would be blocked"
 		var o := at(q)
 		if o and (inner or not type in D.PRETTY and not o.type in D.PRETTY or q == t + Vector2i(d.w / 2, d.h) and not type in D.PRETTY): return "Too close to the %s" % Long.title(o.type, o.style).to_lower()
@@ -1790,7 +1792,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:
@@ -1812,5 +1814,6 @@ func restore(d: Dictionary) -> bool:
 	_grid()
 	for u in units: if u.kind == "cow" and u.name == "": u.name = _cow_name()
 	for i in graves.size(): if not graves[i].has("id"): graves[i]["id"] = -1 - i; graves[i]["by"] = -1; graves[i]["s"] = -1
+	Span.settle(self)
 	_pets()      # a village saved before there were any gets some
 	return true

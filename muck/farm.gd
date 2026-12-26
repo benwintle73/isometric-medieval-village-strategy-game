@@ -3,7 +3,7 @@ class_name Farm
 const ROOM := 5
 const KIND := {"pasture": "cow", "sty": "pig", "fold": "sheep"}
 const BACON := 14
-static func beasts(s: Sim, b: Site) -> Array: return s.units.filter(func(u): return u.alive and u.kind == KIND[b.type] and u.home == b.id)
+static func beasts(s: Sim, b: Site) -> Array: var i := b.id; return s._sort_of(KIND[b.type]).filter(func(u): return u.home == i and u.alive)
 static func add(s: Sim, b: Site, young := false) -> U:
 	var c := s._spawn(KIND[b.type], b.mid() + Vector2(s.dice.randf_range(-1, 1), s.dice.randf_range(-0.6, 0.6))); c.home = b.id; c.look = s.dice.randi() % 3; c.ready = 0.0 if young else s.dice.randf_range(0.3, 0.7); c.calf = 60.0 if young else 0.0
 	var used := s.units.filter(func(u): return u.kind == c.kind and u != c).map(func(u): return u.name); var all: Array = D.CALLED[c.kind]; c.name = all[s.dice.randi() % all.size()]
@@ -17,11 +17,11 @@ static func open_(s: Sim, b: Site) -> void:
 		"kennel": var d := s._pet("dog", Vector2(b.door()) + Vector2(0.5, 1.5)); d.calf = 90.0; s.note("A puppy came with the kennel. It is called %s and it has eaten the door." % d.name, "good", d.pos)
 static func grow(s: Sim, b: Site, dt: float) -> void:
 	var h := beasts(s, b)
-	if h.size() < 2: b.brood = 0.0 if h.size() == 1 else b.brood + dt
+	if h.size() < 2: b.brood += dt      # the last one does not stay on its own for ever
 	elif h.size() < ROOM and s.season() != 3: b.brood += dt * (1.6 if b.type == "sty" else 1.0)
 	if b.brood > 60.0 and h.size() < ROOM:
-		b.brood = 0.0; var c := add(s, b, h.size() > 0); s.ev("oink" if b.type == "sty" else "baa", {"at": c.pos})
-		s.note(("A piglet. Do not give it a name. It is called %s." if b.type == "sty" else "A lamb. It is called %s and it bounces.") % c.name if h.size() else "%s has turned up at the gate and let itself in." % c.name, "good", c.pos)
+		b.brood = 0.0; var c := add(s, b, h.size() > 1); s.ev("oink" if b.type == "sty" else "baa", {"at": c.pos})
+		s.note(("A piglet. Do not give it a name. It is called %s." if b.type == "sty" else "A lamb. It is called %s and it bounces.") % c.name if h.size() > 1 else "%s has turned up at the gate and let itself in." % c.name, "good", c.pos)
 static func live(s: Sim, c: U, dt: float) -> void:
 	var b := s.site(c.home)
 	if b == null: c.alive = false; return

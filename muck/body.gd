@@ -63,12 +63,19 @@ func dye(c: Array) -> void:
 	var v := PackedVector3Array(); for k in c: v.append(Vector3(k.r, k.g, k.b))
 	mat.set_shader_parameter("dye", v)
 func rot(b: String, v: Vector3) -> void: turn[b] = Basis.from_euler(v)
+var names: PackedStringArray = []
+var lefts: Array[Basis] = []      # what each bone's turn is wrapped in. It never changes once the body is made
+var rights: Array[Basis] = []
+func _wrap() -> void:
+	names.clear(); lefts.clear(); rights.clear(); var fix: Array[Basis] = []
+	for i in parents.size():
+		var nm := skel.get_bone_name(i); var up: Basis = fix[parents[i]] if parents[i] >= 0 else Basis(); var h: Basis = hang.get(nm, up); fix.append(h)
+		names.append(nm); lefts.append(up.inverse()); rights.append(h)
 func pose(k := 1.0) -> void:
 	## turn[] is relative to the parent; arms get their hanging-down correction folded in
-	var fix: Array[Basis] = []; fix.resize(parents.size())
-	for i in parents.size():
-		var nm := skel.get_bone_name(i); var h: Basis = hang.get(nm, Basis()); var up: Basis = fix[parents[i]] if parents[i] >= 0 else Basis(); fix[i] = h if hang.has(nm) else up
-		var q := (up.inverse() * (turn.get(nm, Basis()) as Basis) * h).get_rotation_quaternion() if hang.has(nm) else (up.inverse() * (turn.get(nm, Basis()) as Basis) * up).get_rotation_quaternion()
+	if names.size() != parents.size(): _wrap()
+	for i in names.size():
+		var q: Quaternion = (lefts[i] * (turn[names[i]] as Basis) * rights[i] if turn.has(names[i]) else lefts[i] * rights[i]).get_rotation_quaternion()
 		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i).slerp(q, k) if k < 1.0 else q)
 	skel.set_bone_pose_position(0, joint(0) + lift)
 func arms_down() -> void:

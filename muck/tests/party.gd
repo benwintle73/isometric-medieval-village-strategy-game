@@ -14,9 +14,26 @@ func _ready() -> void:
 		var all := s.folk().filter(func(u): return Pub.may(u) and u.job == ""); all.sort_custom(func(a, b): return a.pos.distance_to(c) < b.pos.distance_to(c))
 		for i in mini(9, all.size()): var u: U = all[i]; u.food = 95; u.water = 95; u.pos = s._free_near(c + Vector2(0, 2)); u.path = []; s._task(u, {"k": "outing", "b": s.at(Vector2i(c) + Vector2i(0, -1)).id if i < 5 else -1} if i < 5 else {"k": "merry", "n": 0.0}); u.merry = 50.0 if i >= 5 else 0.0
 		into = 8.0
+	elif k in ["raid", "camp", "dead", "homes"]:
+		s.time = ceilf(s.time / D.YEAR) * D.YEAR + (165.0 if k == "dead" else 128.0); into = float(OS.get_environment("INTO")) if OS.has_environment("INTO") else 6.0
+		for i in 5: var u := s._folk(false, s._free_near(s.start)); u.age = 24.0; u.job = "soldier"; u.hp = u.top()
+		if k == "homes":
+			var n := 0; for h in s.of("hut"): h.size = n % 3; n += 1
+			c = s.of("hut")[1].mid()
+		if k == "raid":
+			s.war = {"next": s.time, "n": 1, "told": true, "on": false}; War.step(s, 0.1); for r in War.men(s): r.pos = s._free_near(s.start + Vector2(3, 3))
+		if k == "camp":
+			s.war = {"next": s.time, "n": 2, "told": true, "on": true, "took": 0, "gold": 0, "fell": 0}; War._over(s); c = War.camp(s).pos; var w := War.camp(s); s.war.on = true
+			for u in s.folk(): if u.job == "soldier" and OS.has_environment("SOL"): u.pos = s._free_near(c + Vector2(2, 2)); s._task(u, {"k": "fight", "u": w.id, "all": true}, true)
+		if k == "dead":
+			for i in 3: s.graves.append({"pos": s.start + Vector2(2 + i, 3), "name": ["Bartholomew", "Winifred", "Old Percy"][i], "age": 70, "id": 900 + i, "t": 0.0, "s": -1, "by": -1})
+			Dead.up(s)
 	else: s.time = ceilf(s.time / D.YEAR) * D.YEAR + Feast.when(Feast.of(k)) - 1.0
 	for i in 12: s.step(0.1)
-	if k != "pub": c = s.feast.at if s.feast.size() and s.feast.at.x >= 0 else s.start; print(k, " at ", c)
-	m.go(c); m.view.want_zoom = 24.0 if k == "newyear" else 14.0; m.speed = 1; m.view.focus = c
-	for i in int(into * 10): s.step(0.1); if i < into * 10 - 16: s.events.clear()
+	if s.feast.size() and not k in ["raid", "camp", "dead", "homes"]: c = s.feast.at if s.feast.size() and s.feast.at.x >= 0 else s.start; print(k, " at ", c)
+	m.go(c); m.view.want_zoom = 24.0 if k == "newyear" else float(OS.get_environment("ZOOM")) if OS.has_environment("ZOOM") else 14.0; m.speed = 1; m.view.focus = c
+	for i in int(into * 10): s.step(0.1); if i < into * 10 - 16 and k != "camp": s.events.clear()
+	for u in s.units: if u.alive and u.kind == {"raid": "raider", "dead": "zombie"}.get(k, ""): m.go(u.pos); m.view.focus = u.pos; break
+	print("felled waiting ", s.events.filter(func(e): return e.e == "felled").size(), " falling ", m.view.falling.size())
+	print(s.units.filter(func(u): return u.alive and u.kind in ["raider", "zombie", "camp"]).map(func(u): return "%s %s %s %d" % [u.kind, u.name, u.pos, u.hp]))
 	m.speed = 1; await rest(int(OS.get_environment("REST")) if OS.has_environment("REST") else 90); RenderingServer.render_loop_enabled = true; await rest(5); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/p_%s.png" % [OS.get_environment("OUT"), k]); get_tree().quit()

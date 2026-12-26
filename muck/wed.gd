@@ -17,7 +17,7 @@ static func tick(s: Sim, dt: float) -> void:
 	if s.woo_t > 0: return
 	s.woo_t = 1.0
 	var huts := 0
-	for h in s.of("hut"): huts += maxi(0, Long.hold(h.style) - s.couples_in(h.id))
+	for h in s.of("hut"): huts += maxi(0, Home.hold(h) - s.couples_in(h.id))
 	var all := s.grown()
 	for a in all:
 		if a.vow < 0: continue
@@ -29,7 +29,7 @@ static func tick(s: Sim, dt: float) -> void:
 		var c := s.of("church")
 		if c.is_empty(): s._pair(a, b); continue
 		if s.time > a.asked + D.DAY and s.wed.is_empty():      # could not get the church. They have waited long enough
-			if s._pair(a, b): s.note("%s and %s got married in a hurry, round the back." % [a.name, b.name], "good", a.pos)
+			if s._pair(a, b, false, true): s.note("%s and %s got married in a hurry, round the back." % [a.name, b.name], "good", a.pos)
 			continue
 		if s.wed.is_empty() and not s.night() and s.frac() < 0.36 and ready(s, a) and ready(s, b):
 			c.sort_custom(func(x, y): return x.mid().distance_to(a.pos) < y.mid().distance_to(a.pos))
@@ -37,7 +37,9 @@ static func tick(s: Sim, dt: float) -> void:
 	if huts <= 0 or s.night(): return
 	for a in all:
 		if a.girl or a.mate >= 0 or a.vow >= 0 or s.time < a.asked or not ready(s, a): continue
-		for b in all: if Sim.suited(a, b) and b.vow < 0 and ready(s, b) and a.pos.distance_to(b.pos) < 40.0: ask(s, a, b); return
+		var who: U = null
+		for b in all: if (who == null or absf(b.age - a.age) < absf(who.age - a.age)) and Sim.suited(a, b) and b.vow < 0 and ready(s, b) and a.pos.distance_to(b.pos) < 40.0: who = b
+		if who: ask(s, a, who); return
 
 ## He goes and finds her
 static func ask(s: Sim, a: U, b: U) -> void:
@@ -152,8 +154,7 @@ static func _attend(s: Sim, u: U, dt: float) -> void:
 static func to(s: Sim, u: U, p: Vector2, dt: float, k := 1.1) -> bool:
 	var d := u.pos.distance_to(p)
 	if d < 0.05: return true
-	if d < 0.45 and s.bodies.hit(u, u.pos, p, Bodies.shape(u)[0]) != null: return true      # somebody is standing there: beside them will do
-	if d < 1.0 and s.open(Vector2i(p.floor())) and s.bodies.fits(u.pos, u.pos.move_toward(p, dt * 1.6)): u.face = (p - u.pos) / d; u.pos = u.pos.move_toward(p, dt * 1.6); u.anim = "walk"; return false
+	if d < 1.0 and s.open(Vector2i(p.floor())): u.face = (p - u.pos) / d; u.pos = u.pos.move_toward(p, dt * 1.6); u.anim = "walk"; return false
 	return s._walk(u, Vector2i(p.floor()), dt, k) and d > 1.0
 
 ## He stands at the church door when he is wanted, and otherwise wanders round it looking for his trousers

@@ -155,7 +155,7 @@ func _ready() -> void:
 	for b in m.sim.sites: b.style = 0
 	m.sim.era = 1; m.sim.time = 201 / D.AGE; m.sim.fix_t = 1.0; for i in 400: m.sim.step(0.1)
 	ok("not all at once", m.sim.sites.filter(func(b): return b.style == 1).size() in [1, 2]); Long.hurry = 5.0; m.sim.time = 41 / D.AGE; for i in 400: m.sim.step(0.1)
-	await rest(12); ok("rebuilt in brick", m.sim.sites.all(func(b): return b.style == 1) and m.view.builds.values().all(func(b): return b.state == "done1" or b.state == "site1"))
+	await rest(12); ok("rebuilt in brick", m.sim.sites.all(func(b): return b.style == 1) and m.view.builds.values().all(func(b): return b.state == "done1/0" or b.state == "site1"))
 	m.ui("close"); m.ui("resume"); var kept: Array = [m.sim.sites.size(), m.sim.land, m.sim.year()]; m.ui("leave"); await rest(); ok("title, small map", m.screen == "title" and D.S == 56)
 	await press("Endless"); ok("endless village back: %s" % [kept], m.sim.long and D.S == 96 and [m.sim.sites.size(), m.sim.land, m.sim.year()] == kept)
 	m.ui("leave"); await rest(); await press("Continue"); ok("campaign still there", not m.sim.long and D.S == 56 and m.sim.sites.size() == n + 1)

@@ -25,6 +25,7 @@ var yaw := 0.0
 var strike := 0.0
 var pop := 0.0
 var step := randf() * TAU
+var due := 0.0
 var was := Vector3.INF
 var speed := 0.0
 var tool: MeshInstance3D
@@ -52,7 +53,7 @@ func build(u: U) -> void:
 	sig = signature(u); kind = u.kind
 	for c in get_children(): c.queue_free()
 	prop = null; rig = Node3D.new(); add_child(rig); body = Body.new(); rig.add_child(body); tool = null; held = "?"
-	if kind in ["folk", "zombie", "giant"] or D.CREW.has(kind): _person(u)
+	if kind in ["folk", "zombie", "giant", "raider"] or D.CREW.has(kind): _person(u)
 	elif kind in ["pig", "sheep"]:
 		body.build("farm", "pig" if kind == "pig" else ("sheep" if u.ready > 0.45 or u.calf > 0 else "shorn")); var h: Array = [[[Color(0.80, 0.52, 0.45), Color(0.70, 0.42, 0.36)], [Color(0.78, 0.55, 0.48), Color(0.16, 0.13, 0.13)], [Color(0.42, 0.24, 0.15), Color(0.30, 0.17, 0.11)]], [[Color(0.80, 0.76, 0.67), Color(0.10, 0.09, 0.09)], [Color(0.74, 0.69, 0.60), Color(0.62, 0.54, 0.46)], [Color(0.33, 0.27, 0.23), Color(0.12, 0.10, 0.09)]]][int(kind == "sheep")][u.look % 3]
 		body.dye([h[0], h[1], h[1], h[1], h[1], h[1], Color.WHITE, Color.WHITE, h[1]])
@@ -100,10 +101,11 @@ func _person(u: U) -> void:
 		who = "oldman" if old else ["man", "stout", "man"][l % 3]; var h := (l / 11) % 6
 		on = ["hair_bald" if old or l % 9 == 4 else ["hair_short", "hair_long"][(l / 2) % 2], ["", "cap_felt", "hat_straw", "hood", "", "cap_felt"][h], beard]
 		if on[1] == "hood": on[0] = ""
+	if kind == "raider": main = [Color(0.42, 0.10, 0.38), Color(0.50, 0.14, 0.30), Color(0.34, 0.10, 0.44)][l % 3]; trim = Color(0.86, 0.72, 0.30)
 	if era > 1 and kind == "folk" and u.job == "": on = on.map(func(a): return {"hood": "", "coif": "fem_bun", "veil": "fem_long", "hat_straw": "cap_felt" if era == 2 else "", "cap_felt": "cap_felt" if era == 2 else ""}.get(a, a))
 	if era > 1 and "" in on and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a.begins_with("cap")): on.append("hair_short" if not girl else "fem_bun")
 	var ruff := Color(0, 0, 0, 0)
-	if ago < 0 and kind in ["folk", "undertaker", "vicar", "doctor", "guest"]:
+	if ago < 0 and kind in ["folk", "raider", "undertaker", "vicar", "doctor", "guest"]:
 		var c := ago == -2; var FUR := [Color(0.42, 0.27, 0.15), Color(0.55, 0.38, 0.21), Color(0.30, 0.21, 0.14), Color(0.62, 0.48, 0.31), Color(0.48, 0.29, 0.15)]; var LINEN := [Color(0.88, 0.85, 0.77), Color(0.80, 0.74, 0.62), Color(0.90, 0.88, 0.84), Color(0.74, 0.62, 0.44), Color(0.84, 0.80, 0.70)]
 		var pale := main; main = (FUR if c else LINEN)[(l / 25 + l) % 5]; hose = (FUR[(l / 3) % 5].darkened(0.35) if c else skin.lerp(LINEN[l % 5], 0.25)); trim = Color(0.52, 0.40, 0.26) if c else Color(0.83, 0.62, 0.20); hide = Color(0.24, 0.16, 0.10) if c else Color(0.55, 0.38, 0.20)
 		if u.fine: main = Color(0.86, 0.82, 0.74) if girl else (Color(0.24, 0.17, 0.12) if c else pale.lerp(Color(0.10, 0.22, 0.45), 0.8))
@@ -114,7 +116,7 @@ func _person(u: U) -> void:
 		on = on.map(func(a): return {"hood": "", "cap_felt": "", "hat_straw": "", "coif": "fem_long", "veil": "fem_long", "hat_wizard": "", "helmet": "", "fem_bun": "fem_long", "hair_short": "hair_long" if c else "hair_short", "beard_short": "beard_full" if c else "", "beard_full": "beard_full" if c else "", "beard_long": "beard_long"}.get(a, a))
 		if kind in ["folk", "doctor", "guest"] and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a == "tonsure"): on.append("fem_long" if girl else "hair_long")
 		if not kid and who in ["man", "woman", "stout", "matron", "oldman", "oldwoman"]: ruff = main.darkened(0.30) if c else [Color(0.80, 0.58, 0.18), Color(0.12, 0.38, 0.55), Color(0.70, 0.26, 0.14)][l % 3]
-	if kind in ["folk", "guest", "doctor", "undertaker"] or kind == "witch" and false: who = _dress(u, who, on, girl, kid, old, l)
+	if kind in ["folk", "guest", "doctor", "undertaker", "raider"] or kind == "witch" and false: who = _dress(u, who, on, girl, kid, old, l)
 	body.build("wardrobe" if "_" in who else "people", who); body.arms_down()
 	for a in on: if a != "": body.wear(a, a.begins_with("fem") or a in ["coif", "veil", "bonnet"])
 	var wool: bool = kind == "folk" and u.coat and not u.fine and u.job == ""
@@ -141,7 +143,7 @@ func _person(u: U) -> void:
 	if u.job == "soldier" and era == 0:
 		var arm := BoneAttachment3D.new(); arm.bone_name = "farm.L"; body.skel.add_child(arm); var s := MeshInstance3D.new(); s.mesh = Scan.lib.tshield; arm.add_child(s)
 		s.transform = Transform3D((body.hang["farm.L"] as Basis).inverse()) * Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.0), Vector3(0.05, -0.12, 0.045))
-	_tool({"soldier": "sword", "wizard": "staff", "priest": "crook"}.get(u.job, "club" if kind == "giant" else ""))
+	_tool({"soldier": "sword", "wizard": "staff", "priest": "crook"}.get(u.job, "club" if kind in ["giant", "raider"] else ""))
 
 ## The cut of the clothes, not only the colour: furs, linen, coats, waistcoats, jeans. Robes and wedding clothes have never changed
 func _dress(u: U, who: String, on: Array, girl: bool, kid: bool, old: bool, l: int) -> String:
@@ -208,7 +210,7 @@ func animate(u: U, dt: float, gs: float) -> void:
 	if walk: step += gone / (sz * 0.94 * sin(amp) * 2.0) * PI if gone < 1.0 else 0.0
 	var s := sin(step); var c := cos(step); var old := kind == "folk" and u.age >= 58; var stoop := 0.20 if old else 0.0
 	b.lift = Vector3.ZERO; rig.rotation = Vector3.ZERO; rig.position = Vector3.ZERO
-	var tl := {"soldier": "sword", "wizard": "staff", "priest": "crook"}.get(u.job, "club" if kind == "giant" else "") as String
+	var tl := {"soldier": "sword", "wizard": "staff", "priest": "crook"}.get(u.job, "club" if kind in ["giant", "raider"] else "") as String
 	if walk:
 		for q in [["L", s, c], ["R", -s, -c]]:
 			var hip: float = -0.04 - amp * q[1]; var kn: float = 0.10 + amp * 1.9 * pow(maxf(0, q[2]), 1.3) + 0.12 * maxf(0, -q[2])

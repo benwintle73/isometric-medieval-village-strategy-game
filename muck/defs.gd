@@ -39,10 +39,10 @@ const B := {
 	"beauty": {"name": "Beauty Studio", "w": 2, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 120, "work": 8.0, "say": "Strangers walk in and pay well for it, and now and then one stays for good. The men notice."},
 	"barber": {"name": "Barber", "w": 2, "h": 2, "cost": 70, "wood": 15, "stone": 10, "hp": 120, "work": 8.0, "say": "Hair, beards and the odd tooth. Barbers hear everything. He will tell you what is coming."},
 	"pub": {"name": "Pub", "w": 3, "h": 2, "cost": 75, "wood": 25, "stone": 10, "hp": 150, "work": 8.0, "say": "They pay for a drink, and then they are no use to anybody for a while. It does cheer them up."},
-	"cemetery": {"name": "Cemetery", "w": 4, "h": 3, "cost": 40, "wood": 5, "stone": 15, "hp": 160, "work": 8.0, "say": "The undertaker comes with it. He fetches the dead on his cart and gives them a headstone. Behind a wall, they stay down."},
+	"cemetery": {"name": "Cemetery", "w": 4, "h": 3, "cost": 40, "wood": 5, "stone": 15, "hp": 160, "work": 8.0, "say": "The undertaker comes with it. He fetches the dead on his cart and gives them a headstone. Behind a wall, they stay down. Mostly."},
 	"hospital": {"name": "Hospital", "w": 3, "h": 2, "cost": 100, "wood": 20, "stone": 15, "hp": 180, "work": 10.0, "say": "The doctor comes with it. Rashes, legs, bellies and things people would rather not discuss."},
 	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "wood": 20, "stone": 15, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
-	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "wood": 25, "stone": 30, "hp": 240, "work": 13.0, "say": "Trains priests. The dead stay where you put them."},
+	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "wood": 25, "stone": 30, "hp": 240, "work": 13.0, "say": "Trains priests. Fewer of the dead get up."},
 	"wizard": {"name": "Wizard's House", "w": 2, "h": 2, "cost": 140, "wood": 20, "stone": 20, "hp": 160, "work": 13.0, "say": "Trains wizards. Fire, foresight and, in an emergency, a cow."},
 }
 const HAUL := {"wood": 6, "stone": 6}      # from one tree, from one rock
@@ -84,6 +84,8 @@ const UNIT := {
 	"zombie": {"name": "Zombie", "hp": 70, "dmg": 11, "rate": 1.3, "speed": 1.15},
 	"giant": {"name": "Giant", "hp": 1600, "dmg": 46, "rate": 2.1, "speed": 1.5},
 	"nest": {"name": "Wasp Nest", "hp": 260, "dmg": 0, "rate": 1.0, "speed": 0.0},
+	"raider": {"name": "Raider", "hp": 70, "dmg": 9, "rate": 1.1, "speed": 2.2},
+	"camp": {"name": "Enemy Camp", "hp": 800, "dmg": 0, "rate": 1.0, "speed": 0.0},
 	"crypt": {"name": "Old Crypt", "hp": 520, "dmg": 0, "rate": 1.0, "speed": 0.0},
 }
 const PETS := ["horse", "dog", "cat"]          # nothing ever hurts these
@@ -96,8 +98,8 @@ const CALLED := {
 	"horse": [["Dobbin", false], ["Clover", true], ["Thunder", false], ["Midnight", true], ["Honey", true], ["Captain", false], ["Bramble", true], ["Trevor", false]],
 	"cow": ["Buttercup", "Daisy", "Gertrude", "Bluebell", "Moolissa", "Bessie", "Doreen", "Clementine", "Petal", "Brenda", "Primrose", "Big Sue", "Peaches", "Maureen", "Truffle", "Marigold", "Barbara", "Dumpling", "Heather", "Nora", "Poppy", "Winnie", "Blossom", "Pam", "Custard", "Hilda", "Tulip", "Sheila", "Muffin", "Ethel"]}
 const BREED := ["Boxer", "Boxer", "Boxer", "Boxer", "Sheepdog", "Labrador", "Terrier", "Sausage dog", "Greyhound", "Labrador", "Labrador"]      # by look; the first four are boxers in four coats
-const SMALL := ["wolf", "wasp", "zombie"]      # what farmhands will take on
-const BEASTS := ["wolf", "wasp", "zombie", "giant", "nest", "crypt"]
+const SMALL := ["wolf", "wasp", "zombie", "raider"]      # what farmhands will take on
+const BEASTS := ["wolf", "wasp", "zombie", "giant", "nest", "crypt", "raider", "camp"]
 
 # who casts it, mana, what it says on the button
 const SPELL := {
@@ -114,7 +116,7 @@ const GIRLS := ["Wilhelmina", "Persephone", "Anastasia", "Guinevere", "Gwendolyn
 const COUPLES := [["Ben", "Sonia"], ["Nathan", "Hayley"]]      # found every village. They are for each other and nobody else, ever
 const DAUGHTERS := ["Ruby", "Ella", "Tahlia", "Jazmin"]          # the first girls born. Grown up, they may settle down with anyone not spoken for. The rude jokes leave them out
 
-const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4", "gym", "flex", "salon", "glow", "barber", "pub", "tipsy", "trim", "flirt", "coy", "ward", "pig", "sheep", "coat", "sick_leg", "sick_belly", "sick_rash", "sick_flu", "sick_itch", "doc_leg", "doc_belly", "doc_rash", "doc_flu", "doc_itch", "doc_hurt", "vicar", "vow", "guest", "propose", "yes", "no", "won", "lost"]     # not in front of the children
+const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4", "gym", "flex", "salon", "glow", "barber", "pub", "tipsy", "trim", "flirt", "coy", "ward", "pig", "sheep", "coat", "sick_leg", "sick_belly", "sick_rash", "sick_flu", "sick_itch", "doc_leg", "doc_belly", "doc_rash", "doc_flu", "doc_itch", "doc_hurt", "vicar", "vow", "guest", "propose", "yes", "no", "won", "lost", "valentine"]     # not in front of the children
 const TALK := {
 	"nookie": ["Hey heyyy!", "Wahey!", "Oi oi!", "Ooh, you devil!", "Mind the candle!", "Not with the cow watching!"],
 	# how it went, from "is that it?" to the whole valley knowing. His and hers

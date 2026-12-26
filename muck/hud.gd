@@ -212,7 +212,7 @@ func _x() -> Button:
 	for st in ["normal", "hover", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(st, round_(PAPER, 13, 3, Vector2(4, 4)))
 	b.pressed.connect(func(): main.audio.play("click"); main.ui("close")); return b
 func _head(v: Control, s: String, sub := "") -> void:
-	var h := box(false, 8); v.add_child(h); var c := box(true, -3); grow(c); h.add_child(c); c.add_child(text(s, 22, INK, head_font))
+	var h := box(false, 8); v.add_child(h); var c := box(true, -3); grow(c); h.add_child(c); c.add_child(fold(text(s, 22, INK, head_font)))
 	if sub != "": c.add_child(fold(text(sub, 15, SOFT)))
 	h.add_child(_x())
 
@@ -400,7 +400,7 @@ func open_army() -> void:
 	if a.size():
 		var th := sim.threats()
 		for q in th.slice(0, 3 if phone else 4):
-			var b: U = q[0]; var r := box(false, 8); v.add_child(r); Icons.portrait(b)
+			var b: U = q[0]; var r := box(false, 8); v.add_child(r)
 			var c := box(true, -3); grow(c); r.add_child(c); var nm: String = D.UNIT[b.kind].name
 			c.add_child(text(nm if q[1] == 1 else "%d %s" % [q[1], {"wolf": "Wolves"}.get(b.kind, nm + "s")], 18, INK, head_font)); c.add_child(text("On the doorstep" if q[2] < 9 else ("Close by" if q[2] < 18 else "A good walk away"), 14, SOFT))
 			r.add_child(button("Attack", RED, func(): main.ui("war", b.id), "isword", 18, Vector2(14, 9)))
@@ -427,12 +427,13 @@ func open_aim(k: String) -> void:
 
 func open_site(s: Site) -> void:
 	var d: Dictionary = D.B[s.type]
-	var v := _open(540, "site"); var h := box(false, 10); v.add_child(h); h.add_child(pic(Long.model(s.type, s.style), 74)); var c := box(true, 0); grow(c); h.add_child(c)
+	var v := _open(540, "site"); var h := box(false, 10); v.add_child(h); h.add_child(pic(Home.model(s), 74)); var c := box(true, 0); grow(c); h.add_child(c)
 	c.add_child(text(Long.title(s.type, s.style), 22, INK, head_font)); live["about"] = fold(text("", 15, SOFT)); live.about.custom_minimum_size.y = 42; c.add_child(live.about); h.add_child(_x())
 	var r := box(false, 8); v.add_child(r)
 	if D.TRAIN.has(s.type) and s.done: live["train"] = button("Train a %s  %d" % D.TRAIN[s.type], GREEN, func(): main.ui("train", s.id), "icoin", 18, Vector2(12, 9)); grow(live.train); r.add_child(live.train)
 	if s.type == "field": live["sow"] = button("Sow the wheat", GREEN, func(): main.ui("sow", s.id)); grow(live.sow); r.add_child(live.sow)
 	if s.type in D.PRETTY and s.done: live["sort"] = button("Plant something else" if s.type == "flowers" else "Change the flowers", GREEN, func(): main.ui("sort", s.id)); grow(live.sort); r.add_child(live.sort)
+	if s.type == "hut" and s.done and sim.long and s.size < 2 and Home.pair(sim, s).size() and not sim.can_upgrade(s): live["chip"] = button("Chip in  %d" % Home.chip(s), GREEN, func(): main.ui("chip", s.id), "icoin", 18, Vector2(12, 9)); grow(live.chip); r.add_child(live.chip)
 	if sim.can_upgrade(s): live["up"] = button("Upgrade now  %d" % sim.upgrade_price(s), GREEN, func(): main.ui("upgrade", s.id), "icoin", 18, Vector2(12, 9)); grow(live.up); r.add_child(live.up)
 	r.add_child(button("Sell  %d" % (int(d.cost * 0.5) if s.done else Long.price(s.type, s.style)), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
 	_place_sheet()
@@ -482,7 +483,7 @@ func _live() -> void:
 					"coop": a = "%d eggs ready, %d still in the straw." % [s.stock, int(s.raw)]
 					"bakery": a = "%d loaves ready, %d wheat to bake." % [s.stock, int(s.raw)]
 					"pasture": a = "%d of 5 cows, %d pails of milk." % [sim.herd(s).size(), s.stock]
-					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + ".") if ns.size() else "Empty. A couple will move in."
+					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + "." + Home.about(sim, s)) if ns.size() else "Empty. A couple will move in."
 					"field": a = _field_word(s)
 					"sty", "fold", "stable", "kennel": a = Farm.about(sim, s)
 					"fishing": a = "%d fish ready to eat." % s.stock
@@ -498,6 +499,7 @@ func _live() -> void:
 					_: a = Long.words(s.type, s.style)
 				if s.hp < D.B[s.type].hp * 0.95 and s.type != "field": a += " Damaged."
 			live.about.text = a
+			if live.has("chip"): live.chip.disabled = sim.gold < Home.chip(s) or Home.chip(s) <= 0; live.chip.visible = s.size < 2
 			if live.has("up"): live.up.disabled = sim.gold < sim.upgrade_price(s)
 			if live.has("train"): live.train.disabled = sim.gold < D.TRAIN[s.type][1]
 			if live.has("sow"): live.sow.disabled = not sim.needs_sowing(s)
@@ -613,8 +615,8 @@ func _hint() -> void:
 
 static func advice(s: Sim, touch: bool) -> Array:
 	if s.result != "": return ["", ""]
-	if s.wed.size() and not s.wed.has("kiss"): return ["See the wedding", "wedding"]
 	if s.long and s.larder.size() and s.meals() < s.need() * 0.5 and s.larder[0] < s.need(): return ["Not enough food. See what to build", "larder"]
+	if s.wed.size() and not s.wed.has("kiss"): return ["See the wedding", "wedding"]
 	if s.free: return ["", ""]
 	var tap := "Tap" if touch else "Click"
 	var can := func(k: String) -> bool: return k in s.m().build and s.short(k) == "" and s.of(k, false).size() == s.of(k).size()
@@ -722,6 +724,11 @@ func speeds() -> void:
 func sure() -> void:
 	var v := _modal(440, [button("Keep it", GREEN, func(): menu(), "", 20), button("Start again", RED, func(): main.ui("forever_new"), "", 20)])
 	v.add_child(text("Start a new village?", 25, INK, head_font)); v.add_child(fold(text("This one, all %d people and %d years of it, will be gone for good." % [sim.folk().size(), sim.year()], 17, INK)))
+func swap(n: int) -> void:
+	var s: Sim = main._read(main.SAVE); if s == null: main.ui("begin", n); return
+	var v := _modal(440, [button("Carry on", GREEN, func(): main.title(); main.ui("continue"), "", 20), button("Begin", RED, func(): main.ui("begin", n), "", 20)])
+	v.add_child(text("Leave the other one?", 25, INK, head_font)); v.add_child(fold(text("You are part way through %s. Begin %s and it is gone." % [D.M[s.mission].name, D.M[n].name], 17, INK)))
+	v.add_child(button("Back to the map", PAPER, func(): shut(), "", 18))
 func help() -> void:
 	var v := _modal(560, [button("Got it", GREEN, func(): menu(), "", 21)]); v.add_child(text("How to play", 28, INK, head_font))
 	var a := ["Tap a villager, then tap where to go or what to do. Hold on a second villager to add them.", "Drag to look around. Pinch to zoom."] if main.touch else ["Click a villager, then click where to go or what to do. Hold Shift and click, or drag a box, to choose more. Esc lets them go.", "On a trackpad, slide two fingers to look around and pinch to zoom. With a mouse, drag with the right button and use the wheel. W A S D and + and - work too. Space pauses."]
@@ -901,7 +908,7 @@ class Mini extends Control:
 			elif b.type in D.PENS: top.draw_rect(r, Color(0.42, 0.52, 0.22)); top.draw_rect(r, Color(0.05, 0.04, 0.03, 0.6), false, 4.0); top.draw_rect(r, Color(0.86, 0.78, 0.60), false, 2.0)
 			else:
 				var w := maxf(b.w * k * 1.35, 19.0 if b.type != "well" else 13.0); var c: Vector2 = at(b.mid()); top.draw_circle(c + Vector2(0, w * 0.12), w * 0.40, Color(0.05, 0.04, 0.03, 0.40), true, -1, true)
-				top.draw_texture_rect(Icons.tex(Long.model(b.type, b.style)), Rect2(c - Vector2(w, w) * 0.5, Vector2(w, w)), false, Color(1.25, 1.25, 1.2) if b.done else Color(1, 1, 1, 0.45))
+				top.draw_texture_rect(Icons.tex(Home.model(b)), Rect2(c - Vector2(w, w) * 0.5, Vector2(w, w)), false, Color(1.25, 1.25, 1.2) if b.done else Color(1, 1, 1, 0.45))
 		for q in s.graves: var g := at(q.pos); top.draw_line(g + Vector2(0, -4), g + Vector2(0, 3), Color(0.92, 0.92, 0.88), 1.6); top.draw_line(g + Vector2(-2.5, -1.8), g + Vector2(2.5, -1.8), Color(0.92, 0.92, 0.88), 1.6)
 		for q in s.marks: var g := at(Vector2(q) + Vector2(0.5, 0.5)); top.draw_texture_rect(Icons.tex("iaxe" if s.res_at(q) == "wood" else "ipick"), Rect2(g - Vector2(6, 6), Vector2(12, 12)), false)
 		for i in s.items:
@@ -913,7 +920,7 @@ class Mini extends Control:
 				var g := at(u.pos)
 				if u.kind in D.BEASTS: var big: bool = not u.kind in D.SMALL; top.draw_circle(g, (7.0 if not big else 11.0) + 4.0 * fposmod(t, 1.0), Color(1, 0.2, 0.1, 0.55 * (1.0 - fposmod(t, 1.0))), false, 2.0, true); _dot(g, 3.6 if not big else 6.0, BEAST)
 				elif u.kind == "folk": _dot(g, 3.2 if u.job != "" else (2.7 if u.grown() else 2.0), ARMY if u.job != "" else MAN)
-				else: _dot(g, {"cow": 2.7, "horse": 3.0, "dog": 2.5, "cat": 2.0, "undertaker": 3.0, "vicar": 3.0, "doctor": 3.0, "pig": 2.4, "sheep": 2.4}[u.kind], Color(0.12, 0.11, 0.13) if D.CREW.has(u.kind) else COW if u.kind in ["cow", "pig", "sheep"] else PET)
+				else: _dot(g, {"cow": 2.7, "horse": 3.0, "dog": 2.5, "cat": 2.0, "undertaker": 3.0, "vicar": 3.0, "doctor": 3.0, "pig": 2.4, "sheep": 2.4}.get(u.kind, 3.0), Color(0.12, 0.11, 0.13) if D.CREW.has(u.kind) else COW if u.kind in ["cow", "pig", "sheep"] else PET)
 		for id in hud.main.picked: var u := s.unit(id); if u: top.draw_circle(at(u.pos), 7.5, Color(1, 0.95, 0.6), false, 2.0, true)
 		var v: View = hud.main.view; var o := PackedVector2Array(); var sc := v.get_viewport().get_visible_rect().size
 		for c in [Vector2.ZERO, Vector2(sc.x, 0), sc, Vector2(0, sc.y), Vector2.ZERO]: o.append(at(v.ground_at(c)))
@@ -1092,12 +1099,12 @@ class Over extends Control:
 		for u in s.units:
 			if not v.puppets.has(u.id) or not v.puppets[u.id].visible or not s.seen(Vector2i(u.pos)): continue
 			var sel: bool = u.id in hud.main.picked
-			var tall: float = {"giant": 3.4, "nest": 2.0, "crypt": 2.4, "cow": 1.2, "pig": 0.75, "sheep": 0.85, "wolf": 1.0, "wasp": 1.6, "horse": 1.35, "dog": 0.62, "cat": 0.34}.get(u.kind, 1.12 if u.age >= D.ADULT or u.kind != "folk" else 0.85)
+			var tall: float = {"giant": 3.4, "nest": 2.0, "crypt": 2.4, "camp": 2.6, "cow": 1.2, "pig": 0.75, "sheep": 0.85, "wolf": 1.0, "wasp": 1.6, "horse": 1.35, "dog": 0.62, "cat": 0.34}.get(u.kind, 1.12 if u.age >= D.ADULT or u.kind != "folk" else 0.85)
 			var p := v.on_screen(v.puppets[u.id].position + Vector3(0, tall, 0))
 			if p.x < -40 or p.y < -40 or p.x > size.x + 40 or p.y > size.y + 40: continue
 			if (sel or u.hp < u.top() * 0.95) and u.hp > 0 and not taken.any(func(q): return q.grow(4).has_point(p)):
 				var w := 30.0 if u.kind != "giant" else 70.0; draw_rect(Rect2(p + Vector2(-w * 0.5 - 1.5, -7.5), Vector2(w + 3, 7)), Color(0.05, 0.04, 0.03, 0.85)); draw_rect(Rect2(p + Vector2(-w * 0.5, -6), Vector2(w * clampf(u.hp / u.top(), 0, 1), 4)), Color(0.48, 0.60, 0.24) if not u.kind in D.BEASTS else Color(0.72, 0.18, 0.12))
-			if u.name != "" and u.kind != "folk" and (sel or u.look >= 100 or (u.kind in D.PETS and v.zoom < 27.0)):
+			if u.name != "" and u.kind != "folk" and (sel or u.kind == "zombie" or u.look >= 100 or (u.kind in D.PETS and v.zoom < 27.0)):
 				if taken.any(func(q): return q.intersects(Rect2(p - Vector2(30, 30), Vector2(60, 24)))): continue
 				var nw := hud.bold_font.get_string_size(u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x; var np := p + Vector2(-nw * 0.5, -10 if u.hp >= u.top() * 0.95 and not sel else -14); draw_string_outline(hud.bold_font, np, u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0.05, 0.04, 0.03, 0.8)); draw_string(hud.bold_font, np, u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.93, 0.76)); taken.append(Rect2(np - Vector2(2, 13), Vector2(nw + 4, 17)))
 			if u.kind == "folk" and not says.has(u.id) and (u.food < 12 or u.water < 12) and not taken.any(func(q): return q.has_point(p - Vector2(0, 22))): draw_texture_rect(Icons.tex("iegg" if u.food < u.water else "idrop"), Rect2(p + Vector2(-13, -36 + sin(u.age * 60.0) * 2.0), Vector2(26, 26)), false)

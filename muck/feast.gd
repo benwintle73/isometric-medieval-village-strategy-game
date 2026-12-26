@@ -53,7 +53,8 @@ static func _up(s: Sim, f: Dictionary, into: float) -> void:
 		for u in s.units: if u.path.any(func(q): return Vector2i(q) == s.feast.tile): u.path = []; u.goal = Vector2i(-1, -1)
 static func _down(s: Sim) -> void:
 	var t: Vector2i = s.feast.tile
-	if s.feast.at.x >= 0 and s.at(t) == null and s.ground(t) in [Sim.GRASS, Sim.SAND, Sim.PATH]: s._a.set_point_solid(t, false)
+	var b := s.at(t) if t.x >= 0 else null
+	if t.x >= 0 and (b == null or b.type in D.FLAT) and s.ground(t) in [Sim.GRASS, Sim.SAND, Sim.PATH]: s._a.set_point_solid(t, false)
 	for u in s.folk(): if u.task.get("k", "") == "feast": s._task(u, {})
 	s.feast = {}
 static func _begin(s: Sim, f: Dictionary) -> void:

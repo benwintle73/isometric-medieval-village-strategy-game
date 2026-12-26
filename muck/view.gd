@@ -49,6 +49,7 @@ var snow := 0.0
 var clock := 0.0
 var shake := 0.0
 var hens: Array = []
+var turn_ := 0
 
 func _init() -> void:
 	Scan.ready_()
@@ -194,6 +195,17 @@ func _grow_all(put: Dictionary, rg: RandomNumberGenerator, kind: FastNoiseLite, 
 	for w in who: stands[w] = [mms[who[w][0]], who[w][1]]
 	hidden = true
 
+## Where everybody was before the last step. They glide from there to where they are, instead of being pulled along in jerks
+var olds := {}
+var olds_t := -99.0
+var between := 1.0
+func mark() -> void:
+	olds.clear(); olds_t = sim.time
+	for u in sim.units: olds[u.id] = sim.bodies.at(u)
+## And who has to make way for whom, for the ones that can be seen
+func settle() -> void:
+	var b := sim.bodies; b.s = sim; b.near_ = focus; b.reach = zoom * 0.95 + 4.0; b.ease(Sim.TICK)
+
 ## Scenery nobody has set eyes on stays put away
 func _unwrap() -> void:
 	hidden = false
@@ -239,7 +251,7 @@ func _sync_sites() -> void:
 	var live := {}
 	for s in sim.sites:
 		live[s.id] = true
-		var state := ("done" if s.done else "site") + str(s.style)
+		var state := ("done" if s.done else "site") + str(s.style) + "/" + str(s.size)
 		if not builds.has(s.id):
 			var n := Node3D.new(); n.position = Vector3(s.mid().x, 0, s.mid().y); add_child(n)
 			builds[s.id] = {"node": n, "state": "", "type": s.type}
@@ -247,13 +259,13 @@ func _sync_sites() -> void:
 		if b.state != state:
 			b.state = state
 			for c in b.node.get_children(): c.queue_free()
-			var m := MeshInstance3D.new(); m.mesh = Models.get_(Long.model(s.type, s.style), s.id); b.node.add_child(m); b["mesh"] = m
+			var m := MeshInstance3D.new(); m.mesh = Models.get_(Home.model(s), s.id); b.node.add_child(m); b["mesh"] = m
 			if s.type == "hut" or s.type == "bakery" or not s.done: pass
 			if not s.done:
 				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(s.w * 0.5, 1.0 if s.type != "field" else 0.25, s.h * 0.5); b.node.add_child(f)
 			elif s.type in ["hut", "bakery"]:
 				var fl: Vector3 = {"hut": [Vector3(-0.44, 2.30, -0.32), Vector3(-0.62, 2.55, 0), Vector3(-0.70, 3.05, 0), Vector3.ZERO], "bakery": [Vector3(0.78, 2.52, 0.52), Vector3(0.78, 2.70, -0.10), Vector3(1.06, 3.15, -0.10), Vector3(0.86, 1.5, -0.5)]}[s.type][s.style] if s.style >= 0 else Vector3.ZERO
-				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl))
+				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl + Vector3(0, [0.0, 0.0, 0.85][s.size], 0)))
 			elif s.type == "coop":
 				if not hens.any(func(h): return h.s == s.id): for i in 3: _hen(s, i)
 			if s.type in D.PRETTY and s.done: var fl := MeshInstance3D.new(); b.node.add_child(fl); b["flora"] = fl; b["lv"] = -1
@@ -409,13 +421,14 @@ func refresh(dt: float, gs: float) -> void:
 	var reach := (sim.time - sim.wave) * Long.SWEEP if sim.wave >= 0 else 1e9; _wave(reach)
 	if paved != Long.k(sim.era): paved = move_toward(paved, Long.k(sim.era), dt * maxf(gs, 0.2) * 0.05)
 	ground_mat.set_shader_parameter("paved", paved)
+	turn_ += 1; var on_ := is_inside_tree(); var screen_ := get_viewport().get_visible_rect().grow(90) if on_ else Rect2()
 	slow -= dt
 	if slow <= 0: slow = 0.25; _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)
 	_light(); _fog(dt)
-	var live := {}
+	var live := {}; var smooth: bool = sim.time - olds_t < Sim.TICK * 1.5 and sim.time >= olds_t
 	for u in sim.units:
 		if not u.alive: continue
-		if u.kind in ["nest", "crypt"]:
+		if u.kind in ["nest", "crypt", "camp"]:
 			if not puppets.has(u.id):
 				var m := MeshInstance3D.new(); m.mesh = Models.get_(u.kind); m.position = Vector3(u.pos.x, 0, u.pos.y); m.rotation.y = 0.35; add_child(m); puppets[u.id] = m
 			live[u.id] = true
@@ -427,9 +440,15 @@ func refresh(dt: float, gs: float) -> void:
 			p = Puppet.new(); add_child(p); puppets[u.id] = p; p.build(u); p.position = Vector3(u.pos.x, 0, u.pos.y)
 		elif p.sig != Puppet.signature(u): p.build(u)
 		var to := Vector3(u.pos.x, 0, u.pos.y)
-		p.position = to if p.position.distance_to(to) > 3 else p.position.lerp(to, 1.0 - exp(-dt * 13.0 * maxf(gs, 0.6)))
+		var now: Vector2 = sim.bodies.at(u); to = Vector3(now.x, 0, now.y)
+		if smooth and olds.has(u.id) and olds[u.id].distance_squared_to(now) < 1.5: var g := olds[u.id].lerp(now, between) as Vector2; to = Vector3(g.x, 0, g.y)
+		p.position = to if p.position.distance_to(to) > 3 else p.position.lerp(to, 1.0 - exp(-dt * 45.0))
 		p.visible = u.inside < 0 and (u.kind == "folk" or sim.seen(Vector2i(u.pos)))
-		if p.visible: p.animate(u, dt, gs)
+		p.due += dt
+		if p.visible and (screen_.has_point(cam.unproject_position(p.position)) if on_ else true) and (p.due > 0.03 or (turn_ + u.id) % 2 == 0):      # arms and legs thirty times a second will do, and only where they can be seen
+			if p.due > 0.3: p.strike = 0.0; p.pop = 0.0      # that blow is long over
+			if p.due > 0.1: p.due = 0.1; p.was = Vector3.INF
+			p.animate(u, p.due, gs); p.due = 0.0
 	for id in puppets.keys():
 		if not live.has(id): puppets[id].queue_free(); puppets.erase(id)
 	Puppet.era = Long.k(sim.era); Puppet.ago = mini(0, sim.era)
@@ -580,7 +599,7 @@ func event(e: Dictionary) -> void:
 		"die":
 			if sim.seen(Vector2i(e.at)):
 				burst(v3.call(e.at), Color(0.45, 0.38, 0.30), 14, 1.6, 0.9, "dust")
-				if e.kind in ["giant", "nest", "crypt"]: shake = 1.0; burst(v3.call(e.at, 1.0), Color(0.5, 0.42, 0.33), 40, 4.0, 2.4, "dust")
+				if e.kind in ["giant", "nest", "crypt", "camp"]: shake = 1.0; burst(v3.call(e.at, 1.0), Color(0.5, 0.42, 0.33), 40, 4.0, 2.4, "dust")
 		"trap": burst(v3.call(e.at, 0.2), Color(1, 0.4, 0.2), 24, 3.5, 1.2); shake = 0.4
 		"thump": burst(v3.call(e.at, 0.6), Color(0.5, 0.42, 0.32), 10, 1.8, 1.2, "dust"); shake = maxf(shake, 0.25)
 		"ruin": burst(v3.call(e.at, 0.5), Color(0.48, 0.43, 0.36), 34, 2.8, 2.0, "dust"); shake = 0.5

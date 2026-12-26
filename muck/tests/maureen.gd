@@ -16,7 +16,7 @@ func begin() -> void:
 func _ready() -> void:
 	get_window().size = Vector2i(390, 700) if finger else Vector2i(1280, 720); get_viewport().scaling_3d_scale = 0.25
 	for how in ["eggs", "dog"]:
-		if FileAccess.file_exists("user://muck.save"): DirAccess.remove_absolute("user://muck.save")
+		for k in ["user://muck.save", "user://muck.save.old"]: if FileAccess.file_exists(k): DirAccess.remove_absolute(k)
 		m = load("res://main.tscn").instantiate(); add_child(m); await rest(); await begin(); var s: Sim = m.sim; var her: U = Maureen.cow(s)
 		ok("%s: she is here, crowned, not a goal met" % how, her != null and her.look == 100 and s.goal_text(["maureen", 1])[1] == 0)
 		await tap(m.hud.goals.get_child(0).get_global_rect().get_center()); await rest(5); await tap(m.hud.goals.get_child(1).get_global_rect().get_center()); await rest(20); ok("tap People and it says why: %s" % [s.growth()], m.hud.tab == "grow" and "Dawn in" in m.hud.live.dawn.text); m.ui("close"); await rest()

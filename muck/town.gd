@@ -43,7 +43,7 @@ static func walk(s: Sim, u: U, dt: float) -> void:
 	u.inside = -1; s._pay(n, u.pos); s.count("guests", 1); if b.type in ["beauty", "barber"]: s.ev("glam", {"at": u.pos})
 	if b.type == "beauty" and s.dice.randf() < 0.14 and s.empty_hut() and not s.crowded():      # likes it here
 		var f := s._folk(u.girl, u.pos); f.pos = u.pos; f.age = s.dice.randf_range(19, 30); f.mum = -200 - f.id; u.alive = false
-		s.note("%s came for the hair and is staying for the village. They have picked a hut." % f.name, "good", f.pos); s.ev("hearts", {"at": f.pos}); return
+		s.note("%s came for the hair and is staying for the village. They will need a hut." % f.name, "good", f.pos); s.ev("hearts", {"at": f.pos}); return
 	u.task = {}; u.wait = 0; u.goal = Vector2i(-1, -1)
 ## A resident pottering about by their own front door
 static func potter(s: Sim, u: U, dt: float, what: String) -> void:
@@ -58,10 +58,10 @@ static func potter(s: Sim, u: U, dt: float, what: String) -> void:
 static func rumour(s: Sim, at: Vector2) -> void:
 	if s.time < s.told: return
 	var a: Array = []
-	if s.m().has("raid") and s.raid_t < 300.0 and s.raid_t > 8.0: var h := int(ceil(s.raid_t / D.DAY)); a.append(["wolves", "Something with teeth %s. The barber had it from a man with one ear." % ("is due today" if h <= 1 else "is due inside %d days" % h), s.den])
+	if s.m().has("raid") and s.raid_n % 4 != 3 and s.raid_t < 300.0 and s.raid_t > 8.0: var h := int(ceil(s.raid_t / D.DAY)); a.append(["wolves", "Something with teeth %s. The barber had it from a man with one ear." % ("is due today" if h <= 1 else "is due inside %d days" % h), s.den])
 	if s.hag.has("t") and Hag.her(s) == null and s.hag.t > s.time and s.hag.t - s.time < 240: a.append(["witch", "A hedge witch is on the road. She will be at the hen house in %d day%s, and it is about the %s." % [ceili((s.hag.t - s.time) / D.DAY), "" if s.hag.t - s.time <= D.DAY else "s", "wheat" if s.hag.n % 2 == 1 else "eggs"], Vector2(-1, -1)])
 	for i in s.items: if not s.seen(Vector2i(i.pos)) and i.t != "trap": a.append(["item%d" % i.id, "Somebody has seen a %s out there. The barber has marked it on your map." % i.t, i.pos]); break
-	for u in s.units: if u.alive and u.kind in ["nest", "crypt", "giant"] and not s.seen(Vector2i(u.pos)): a.append(["u%d" % u.id, "There is a %s out that way. The barber's cousin found it and will not talk about it." % {"nest": "wasp nest", "crypt": "crypt with a loose lid", "giant": "giant"}[u.kind], u.pos]); break
+	for u in s.units: if u.alive and u.kind in ["nest", "crypt", "giant", "camp"] and not s.seen(Vector2i(u.pos)): a.append(["u%d" % u.id, "There is a %s out that way. The barber's cousin found it and will not talk about it." % {"nest": "wasp nest", "crypt": "crypt with a loose lid", "giant": "giant", "camp": "camp full of people from up the road"}[u.kind], u.pos]); break
 	if s.long and s.era < 3 and Long.age(s.era + 1).from - s.year() < 25: a.append(["age%d" % s.era, "They are building differently in the next valley. It will reach you around %s." % Almanac.when(Long.age(s.era + 1).from / D.AGE), Vector2(-1, -1)])
 	a = a.filter(func(q): return not q[0] in s.heard_)
 	if a.is_empty(): return

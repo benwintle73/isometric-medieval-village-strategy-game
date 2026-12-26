@@ -47,6 +47,7 @@ var mood := 70.0
 var mate := -1
 var baby := 0.0              # until they may have another
 var mum := -1
+var dad := -1
 var mana := 60.0
 var task := {}
 var order := false           # the task came from the player
@@ -57,12 +58,12 @@ var look := 0
 var doing := ""
 var hold := Vector2(-1, -1)
 
+static var mine: Array = []      # what there is to save, looked up once
 func pack() -> Dictionary:
+	if mine.is_empty(): for p in get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "mine": mine.append(p.name)
 	var d := {}
-	for p in get_property_list():
-		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			var x = get(p.name)
-			d[p.name] = x.duplicate(true) if x is Dictionary or x is Array else x
+	for k in mine:
+		var x = get(k); d[k] = x.duplicate(true) if x is Dictionary or x is Array else x
 	return d
 
 static func unpack(o: Object, d: Dictionary) -> Object:

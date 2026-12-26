@@ -40,4 +40,4 @@ static func be(s: Sim, u: U, dt: float) -> bool:
 ## Magic about, or a witch over the road
 static func sulk(s: Sim, u: U) -> float:
 	if not has(u, "wary"): return 0.0
-	return (-14.0 if s.hex.size() else 0.0) + (-10.0 if u.home >= 0 and s.site(u.home) and s.of("cot").any(func(c): return c.mid().distance_to(s.site(u.home).mid()) < 9) else 0.0)
+	return (-14.0 if s.hex.size() else 0.0) + (-10.0 if u.home >= 0 and s.site(u.home) and s.sites.any(func(c): return c.type == "cot" and c.done and c.mid().distance_to(s.site(u.home).mid()) < 9) else 0.0)

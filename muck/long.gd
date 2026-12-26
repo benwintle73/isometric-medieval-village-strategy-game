@@ -33,7 +33,7 @@ const SAYS := {
 	"hospital": ["", "Clean sheets, some weeks. The doctor has a bell now.", "Forty beds and one saw. They boil it these days.", "Please take a number. Your number is four hundred and six."],
 	"stable": ["", "Bigger loads of wood and stone. The horses have a clock.", "Bigger loads, and a boy with a shovel who never stops.", "Bigger loads. The horses have better insurance than you."],
 	"tower": ["", "Trains soldiers. Has a nice little hat on.", "Trains soldiers. There is a clock, so you know how late they are.", "Trains soldiers. There is a car. Nobody has the keys."],
-	"church": ["", "Trains priests. The dead stay where you put them.", "Trains priests. The dead stay down out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace."],
+	"church": ["", "Trains priests. Fewer of the dead get up.", "Trains priests. Most of the dead stay down, out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace."],
 	"wizard": ["", "Trains wizards. He says the telescope is for the stars.", "Trains wizards. Mind the green bit.", "Trains wizards. They call themselves scientists now. Same hats."]}
 const SWEEP := 6.0              # how fast a new age spreads out from the middle, in tiles a second
 # what somebody had to think of first: its name, its picture, its noise, its colour, and what they say about it

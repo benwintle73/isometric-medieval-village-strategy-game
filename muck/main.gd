@@ -12,7 +12,7 @@ var cloud: Cloud
 var speed := 3               # 0 stopped, then a place in PACE
 var last_speed := 3
 var pace := 3                # the one they chose, kept for next time
-const PACE := [0.0, 0.35, 0.6, 1.0, 2.0, 3.0]
+const PACE := [0.0, 0.3, 0.45, 0.6, 1.2, 3.0]
 const PACES := ["Stopped", "Slowest", "Slow", "Normal", "Fast", "Fastest"]
 var picked: Array = []
 var site_id := -1
@@ -40,7 +40,12 @@ var panning := false
 var pinch := 0.0
 var fling := Vector2.ZERO
 var slow_t := 0.0
-var eased := false               # it was struggling, so it draws a little less
+var lag := 0.016                 # how long a picture takes, evened out
+var before := 0.0
+var was_scale := 1.0
+var eased := 0                   # it was struggling, so it draws a little less
+var easy_t := 0.0
+var given := 0
 var gathering := false
 var river := ""      # dig, bridge or fill, while drawing one
 var bridge := Vector2i(-1, -1)      # a tile of the bridge that is being changed
@@ -60,7 +65,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	touch = DisplayServer.is_touchscreen_available() or OS.has_environment("MUCK_PHONE")
 	var c := ConfigFile.new()
-	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); pace = clampi(c.get_value("me", "pace", 3), 1, 5); last_speed = pace
+	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); pace = clampi(c.get_value("me", "pace2", [3, 1, 3, 3, 4, 5][clampi(c.get_value("me", "pace", 3), 0, 5)]), 1, 5); last_speed = pace      # what was slow is now normal
 	if unlocked == D.PART - 1 and not c.has_section_key("me", "parts"): unlocked = D.PART      # there was no telling who had finished the first part, so let them on
 	if OS.has_environment("MUCK_ALL"): unlocked = int(OS.get_environment("MUCK_ALL")) if OS.get_environment("MUCK_ALL") != "1" else D.M.size() - 1
 	add_child(icons); add_child(view); add_child(audio)
@@ -75,7 +80,8 @@ func resize() -> void:
 	var w := get_window(); var css := Vector2(w.size)
 	if OS.has_feature("web"): css /= maxf(DisplayServer.screen_get_scale(), 1.0)
 	hud.phone = OS.has_environment("MUCK_PHONE") or minf(css.x, css.y) < 560
-	if not eased: RenderingServer.directional_shadow_atlas_set_size(2048 if hud.phone else 4096, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if hud.phone else RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	if eased == 0: RenderingServer.directional_shadow_atlas_set_size(2048 if hud.phone else 4096, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if hud.phone else RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	_sharp()
 	if hud.phone: w.content_scale_size = Vector2i(int(400.0 * css.x / css.y), 400) if css.x > css.y else Vector2i(400, int(400.0 * css.y / css.x))
 	else: var k := 760.0 / css.y; w.content_scale_size = Vector2i(int(css.x * k), 760) if css.x > css.y else Vector2i(760, int(760.0 * css.y / css.x))
 	if hud.root.is_inside_tree(): _redo.call_deferred()
@@ -86,13 +92,27 @@ func _redo() -> void:
 		"play": hud.play_frame(sim); _reopen(); _zoom_fit()
 	if screen == "play" and (speed == 0 or ended): (hud.ending if ended and not sim.free else hud.menu).call()
 
-func _has_save() -> bool: return FileAccess.file_exists(SAVE)
+func _has_save() -> bool: return whole(SAVE).size() > 0 or whole(SAVE + ".old").size() > 0
+## What is in that file, or nothing if it was cut short
+static func whole(p: String) -> PackedByteArray:
+	var b := FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else PackedByteArray()
+	return b if b.size() >= 8 and b.decode_u32(0) > 0 and b.decode_u32(0) <= b.size() - 4 else PackedByteArray()
 func prefs() -> void:
-	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "pace", pace); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
+	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "pace2", pace); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
 func save() -> void:
 	if screen != "play" or sim == null or (sim.result != "" and not sim.free): return
-	var f := FileAccess.open(SAVE if not sim.long else SAVE2, FileAccess.WRITE)
-	if f: f.store_var(sim.save()); f.close()
+	var k := SAVE if not sim.long else SAVE2; var f := FileAccess.open(k + ".new", FileAccess.WRITE)
+	if f == null: return
+	f.store_var(sim.save()); var fine := f.get_error() == OK; f.close()      # written beside the old one, then put in its place, so that being cut off costs nothing
+	if fine and whole(k).size(): DirAccess.copy_absolute(k, k + ".old")
+	if fine: DirAccess.rename_absolute(k + ".new", k)
+## The village in that file, or in the one before it if that is torn
+func _read(k: String) -> Sim:
+	for n in [k, k + ".old"]:
+		var b := whole(n); if b.is_empty(): continue
+		var d = bytes_to_var(b.slice(4)); var s := Sim.new()
+		if d is Dictionary and s.restore(d): return s
+	return null
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: save(); get_tree().quit()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]: save(); if cloud: cloud.sync()
@@ -114,6 +134,7 @@ func title() -> void:
 	for q in [["wizard", "wizard"], ["soldier", "tower"]]: s.grown().filter(func(u): return u.job == "")[0].job = q[0]
 	for u in s.folk(): u.mood = 90; u.food = 100; u.water = 100
 	s.time = 12.0; s._reveal(s.start, 26)
+	if sim: sim.bodies.s = null
 	sim = s; view.show_sim(s); hud.title(_has_save()); _title_cam(); speed = 3; cloud.sync()
 func _title_cam() -> void:
 	view.shift = Vector2(0, -0.02) if hud.tall or not hud.phone else Vector2(-0.26, 0); view.want_zoom = 40.0 if hud.tall else 30.0; view.zoom = view.want_zoom
@@ -121,6 +142,7 @@ func _title_cam() -> void:
 func start(n: int, s: Sim = null, forever := false) -> void:
 	frisky.clear(); busy = 0.0
 	reset_ui(); screen = "play"; ended = false
+	if sim: sim.bodies.s = null      # the two hold on to each other, and neither would ever go
 	if s: sim = s
 	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever)
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = pace; save_t = 30
@@ -131,10 +153,23 @@ func reset_ui() -> void: gathering = false; river = ""; bridge = Vector2i(-1, -1
 
 ## A struggling phone gets a softer picture rather than a jerky one. The lettering stays sharp.
 func _ease(dt: float) -> void:
-	var v := get_viewport()
-	slow_t = slow_t + dt if dt > 1.0 / 27.0 else maxf(0.0, slow_t - dt * 2.0)
-	if slow_t > 2.5 and not eased: slow_t = 0.0; eased = true; RenderingServer.directional_shadow_atlas_set_size(2048, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	elif slow_t > 2.5 and v.scaling_3d_scale > 0.71: slow_t = 0.0; v.scaling_3d_scale -= 0.15; v.msaa_3d = Viewport.MSAA_2X
+	var v := get_viewport(); lag = lerpf(lag, dt, 0.04)
+	if before > 0.0:      # did the last cut help? If not it is something else, such as a phone saving its battery, so put it back
+		slow_t += dt
+		if slow_t < 2.5: return
+		if lag > before * 0.93: v.scaling_3d_scale = was_scale; eased = 9; easy_t = 0.0
+		before = 0.0; slow_t = 0.0; return
+	easy_t = easy_t + dt if lag < 1.0 / 55.0 and eased > 0 and eased < 9 else 0.0      # half a minute with no trouble: give a step back, twice at most
+	if easy_t > 30.0 and given < 2: easy_t = 0.0; given += 1; eased -= 1; v.scaling_3d_scale = minf(v.scaling_3d_scale / 0.85, 1.0)
+	slow_t = slow_t + dt if lag > 1.0 / 42.0 else maxf(0.0, slow_t - dt * 2.0)
+	if slow_t < 1.5 or eased >= 4: return
+	slow_t = 0.0; eased += 1; before = lag; was_scale = v.scaling_3d_scale
+	if eased == 1: RenderingServer.directional_shadow_atlas_set_size(2048, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	v.scaling_3d_scale = maxf(v.scaling_3d_scale * 0.85, 0.45)
+## Nobody can see three dots to the point under a thumb. Two and a bit will do, and it is half the work. The lettering stays as it was
+func _sharp() -> void:
+	if not hud.phone or eased > 0 or not OS.has_feature("web"): return
+	get_viewport().scaling_3d_scale = clampf(2.1 / maxf(DisplayServer.screen_get_scale(), 1.0), 0.6, 1.0)
 
 func _process(dt: float) -> void:
 	_ease(minf(dt, 0.25))
@@ -145,7 +180,7 @@ func _process(dt: float) -> void:
 	if screen == "campaign": gs = 0.0
 	acc += dt * gs
 	var n := 0
-	while acc >= Sim.TICK and n < 5: acc -= Sim.TICK; n += 1; sim.step(Sim.TICK)
+	while acc >= Sim.TICK and n < 5: acc -= Sim.TICK; n += 1; view.mark(); sim.step(Sim.TICK); view.settle()
 	if n == 5: acc = 0
 	for e in sim.events: _event(e)
 	sim.events.clear()
@@ -164,10 +199,10 @@ func _process(dt: float) -> void:
 		if sim.result != "" and not ended and not sim.free:
 			ended = true; ui("close"); audio.play(sim.result if sim.result == "win" else "lose")
 			if sim.result == "win": unlocked = maxi(unlocked, mini(D.M.size() - 1, sim.mission + 1)); prefs()
-			if _has_save(): DirAccess.remove_absolute(SAVE)
+			for k in [SAVE, SAVE + ".old"]: if FileAccess.file_exists(k): DirAccess.remove_absolute(k)
 			cloud.sync()
 			hud.ending()
-	view.refresh(dt, gs)
+	view.between = acc / Sim.TICK; view.refresh(dt, gs)
 	if screen == "play": hud.refresh(dt); _noises(dt); _nookie(dt)
 	audio.mood(dt, view.night_k(), sim.season() == 3, sim.era if sim.long else 0); audio.rain(dt, River.rain(sim) if screen == "play" and speed > 0 else 0.0)
 
@@ -325,6 +360,7 @@ func _event(e: Dictionary) -> void:
 		"snip": audio.play("snip", 0.5 * near.call(e.at), 0.05)
 		"glam": audio.play("magic", 0.35 * near.call(e.at), 0.05, 0.0, 1.5); view.burst(Vector3(e.at.x, 1.0, e.at.y), Color(1.0, 0.86, 0.55), 18, 1.0, 1.0)
 		"petted": audio.play({"dog": "bark1", "cat": "purr", "horse": "snort"}[e.k], 0.6 * near.call(e.at))
+		"horn": audio.play("horn", 0.85, 0.02, 3.0)
 		"hic": audio.play("hic", 0.6 * near.call(e.at), 0.10, 1.0)
 		"merry": audio.play("cheer", 0.45 * near.call(e.at), 0.05, 6.0)
 		"party": _party(e)
@@ -347,15 +383,17 @@ func ui(what: String, v = null) -> void:
 		"title": title()
 		"continue":
 			if cloud.busy: await cloud.done; if screen != "title" or hud.modal: return
-			var f := FileAccess.open(SAVE, FileAccess.READ); var s := Sim.new()
-			if f and s.restore(f.get_var()): start(s.mission, s)
+			var s := _read(SAVE)
+			if s: start(s.mission, s)
 			else: hud.title(false)
-		"mission": start(v); hud.letter(v, "begin_now")
+		"mission":
+			if _has_save() and screen == "campaign": hud.swap(v); return
+			start(v); hud.letter(v, "begin_now")
 		"begin": start(v); hud.letter(v, "begin_now")
 		"forever":
 			if cloud.busy: await cloud.done; if screen != "title" or hud.modal: return
-			var f := FileAccess.open(SAVE2, FileAccess.READ); var s := Sim.new()
-			if f and s.restore(f.get_var()): start(s.mission, s)
+			var s := _read(SAVE2)
+			if s: start(s.mission, s)
 			else: ui("forever_new")
 		"forever_new": start(3, null, true); hud.welcome()
 		"jobs": if screen == "play": hud.jobs()
@@ -391,6 +429,9 @@ func ui(what: String, v = null) -> void:
 			var e := Maureen.attempt(sim, v)
 			if e != "": hud.say(e, "bad")
 			else: ui("close"); go(Maureen.cow(sim).pos); hud.say("%s, fetch!" % Maureen.dog(sim).name if v == "dog" else "One egg at a time. Do not run out.", "")
+		"chip":
+			var h: Site = sim.site(v)
+			if h: Home.give(sim, h); hud.open_site(h)
 		"upgrade":
 			var e := sim.upgrade(v)
 			if e != "": hud.say(e, "bad")
@@ -494,7 +535,7 @@ func _spot_for(k: String) -> Vector2:
 	var c := view.want_focus
 	if k == "fishing": return sim.by_water(c)
 	for i in 500:
-		var q := c + Vector2.from_angle(i * 2.4) * 0.45 * sqrt(i); var t := Vector2i((q - Vector2(D.B[k].w, D.B[k].h) * 0.5).round())
+		var q := c + Vector2.from_angle(i * 2.4) * (0.45 if i < 200 else 0.9) * sqrt(i); var t := Vector2i((q - Vector2(D.B[k].w, D.B[k].h) * 0.5).round())
 		var e := sim.can_place(k, t)
 		if e == "" or e.begins_with("That "): return q
 	return c
@@ -513,8 +554,8 @@ func under(p: Vector2, not_us := false) -> Dictionary:
 	var best := {}; var bd := (30.0 if touch else 24.0)
 	for u in sim.units:
 		if not u.alive or not view.puppets.has(u.id) or not view.puppets[u.id].visible or not sim.seen(Vector2i(u.pos)): continue
-		var h: float = {"giant": 1.6, "nest": 0.8, "crypt": 0.9, "wasp": 1.1}.get(u.kind, 0.5)
-		var big: float = {"giant": 1.9, "nest": 1.8, "crypt": 2.2, "cow": 1.2, "wolf": 1.5, "wasp": 1.5, "zombie": 1.4}.get(u.kind, 1.0)
+		var h: float = {"giant": 1.6, "nest": 0.8, "crypt": 0.9, "camp": 0.9, "wasp": 1.1}.get(u.kind, 0.5)
+		var big: float = {"giant": 1.9, "nest": 1.8, "crypt": 2.2, "camp": 2.4, "cow": 1.2, "wolf": 1.5, "wasp": 1.5, "zombie": 1.4}.get(u.kind, 1.0)
 		var d := view.on_screen(view.puppets[u.id].position + Vector3(0, h, 0)).distance_to(p) / big
 		if u.kind in D.STOCK or u.kind in D.PETS: d += 3
 		if u.id in picked: d += 999 if not_us else 14      # you are pointing at something for them, not at them
@@ -707,6 +748,7 @@ func _pan(from: Vector2, to: Vector2) -> void: view.want_focus += view.ground_at
 
 ## A finger that lifts over a letter or a button is never told to the map below, which would then take the next one for a pinch
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and not e.pressed and hud.modal: pressed = false; panning = false; if hud.over: hud.over.frame = Rect2()      # let go over a letter
 	if e is InputEventScreenTouch and not e.pressed and fingers.has(e.index): _lifted.call_deferred(e.index, down_n.get(e.index, 0))
 func _lifted(i: int, n: int) -> void:
 	if not fingers.has(i) or down_n.get(i, 0) != n: return
@@ -772,7 +814,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						else: _tap(e.position)
 					else:
 						var r := Rect2(press_at, e.position - press_at).abs()
-						var ids := sim.folk().filter(func(u): return u.grown() and u.inside < 0 and r.has_point(view.on_screen(Vector3(u.pos.x, 0.5, u.pos.y)))).map(func(u): return u.id)
+						var ids := sim.folk().filter(func(u): return u.grown() and u.inside < 0 and view.puppets.has(u.id) and r.has_point(view.on_screen(view.puppets[u.id].position + Vector3(0, 0.5, 0)))).map(func(u): return u.id)
 						if ids.size(): pick(ids); sim.say(sim.unit(ids[0]), "select")
 						else: ui("close")
 			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:

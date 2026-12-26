@@ -16,16 +16,19 @@ var sow := false             # the player has said so
 var wheat := 0
 var burn := 0.0
 var gift := false            # cost nothing
+var paid := -1               # what it did cost, for the money back
 var sort := 0                # which flowers
 var brood := 0.0             # until the next piglet or lamb
+var size := 0                # a hut: 1 with a room on the side, 2 with another floor. See Home
+var purse := 0.0             # what they have put by for the next
 var style := 0               # which age it is built in; see Long
 
+static var mine: Array = []      # what there is to save, looked up once
 func pack() -> Dictionary:
+	if mine.is_empty(): for p in get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "mine": mine.append(p.name)
 	var d := {}
-	for p in get_property_list():
-		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			var x = get(p.name)
-			d[p.name] = x.duplicate(true) if x is Dictionary or x is Array else x
+	for k in mine:
+		var x = get(k); d[k] = x.duplicate(true) if x is Dictionary or x is Array else x
 	return d
 func mid() -> Vector2: return Vector2(tile) + Vector2(w, h) * 0.5
 func door() -> Vector2i: return tile + Vector2i(w / 2, h)

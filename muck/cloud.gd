@@ -93,6 +93,7 @@ func _medals(rev: int) -> void:
 	var v := str(main.unlocked); var r := await ask("muck_put", {"token": token, "slot": "me", "body": v, "note": "", "base": int(revs.get("me", 0))})
 	if r.has("rev"): revs.me = int(r.rev); seen.me = v; keep()
 func _put(k: String, b: PackedByteArray) -> void:
+	if b.size() and main.whole(_file(k)).is_empty(): return      # cut short: do not put that over a good one
 	var body := "" if b.is_empty() else Marshalls.raw_to_base64(b.compress(FileAccess.COMPRESSION_GZIP))
 	var r := await ask("muck_put", {"token": token, "slot": k, "body": body, "note": about(b), "base": int(revs.get(k, 0))})
 	if r.has("rev"): revs[k] = int(r.rev); seen[k] = _hash(b); keep()
@@ -103,11 +104,15 @@ func _fetch(k: String) -> void:
 	if r.body != "":
 		b = Marshalls.base64_to_raw(r.body).decompress_dynamic(40000000, FileAccess.COMPRESSION_GZIP)
 		if about(b) in ["", "A village"]: return      # torn, or from a newer game than this one: leave everything alone
-	if FileAccess.file_exists(_file(k)): DirAccess.copy_absolute(_file(k), _file(k) + ".old"); if b.is_empty(): DirAccess.remove_absolute(_file(k))
-	if not b.is_empty():
-		var f := FileAccess.open(_file(k), FileAccess.WRITE)
+	if FileAccess.file_exists(_file(k)): DirAccess.copy_absolute(_file(k), _file(k) + ".by")
+	if b.is_empty():
+		for n in ["", ".old"]: if FileAccess.file_exists(_file(k) + n): DirAccess.remove_absolute(_file(k) + n)
+	else:
+		var f := FileAccess.open(_file(k) + ".new", FileAccess.WRITE)
 		if f == null: return
-		f.store_buffer(b); f.close()
+		f.store_buffer(b); var fine := f.get_error() == OK; f.close()
+		if not fine: return
+		DirAccess.rename_absolute(_file(k) + ".new", _file(k))
 	revs[k] = int(r.rev); seen[k] = _hash(b); keep()
 	if main.screen == "title" and main.hud.modal == null: main.hud.title(main._has_save())
 ## They have said which of two villages to keep. The other is put by, here and at the other end.

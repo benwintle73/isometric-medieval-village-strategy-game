@@ -50,7 +50,7 @@ static func why(s: Sim, t: Vector2i, k: String) -> String:
 	if o: return "The %s is in the way" % Long.title(o.type, o.style).to_lower()
 	if s.plans.any(func(p): return Rect2i(p.tile, Vector2i(D.B[p.type].w, D.B[p.type].h)).has_point(t)): return "Something is to be built there"
 	if s.items.any(func(i): return Vector2i(i.pos) == t): return "Something is lying there"
-	if s.units.any(func(u): return u.kind in ["nest", "crypt"] and u.alive and u.pos.distance_to(Vector2(t) + Vector2(0.5, 0.5)) < 1.8): return "Something is living there"
+	if s.units.any(func(u): return u.kind in ["nest", "crypt", "camp"] and u.alive and u.pos.distance_to(Vector2(t) + Vector2(0.5, 0.5)) < 1.8): return "Something is living there"
 	return ""
 static func mark(s: Sim, t: Vector2i, k: String, on := true) -> String:
 	if not on:

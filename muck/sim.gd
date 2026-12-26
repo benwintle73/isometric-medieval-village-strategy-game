@@ -111,6 +111,27 @@ func meals() -> int:
 	var n := 0
 	for s in sites: n += s.stock
 	return n
+func army() -> Array: return grown().filter(func(u): return u.job in ["soldier", "wizard", "priest"])
+## What there is to go and fight, that anybody has seen: [the nearest of them, how many, how far from home], nearest first
+func threats() -> Array:
+	var o: Array = []
+	var all := units.filter(func(b): return b.alive and b.kind in D.BEASTS and seen(Vector2i(b.pos)))
+	all.sort_custom(func(a, b): return a.pos.distance_to(start) < b.pos.distance_to(start))
+	for b in all:
+		var near := o.filter(func(q): return q[0].kind == b.kind and q[0].pos.distance_to(b.pos) < 9.0)
+		if near.size(): near[0][1] += 1
+		else: o.append([b, 1, b.pos.distance_to(start)])
+	return o
+## The nearest edge of what anybody has seen that can be walked to
+func unknown() -> Vector2:
+	var all: Array = []
+	for y in range(2, D.S - 2): for x in range(2, D.S - 2):
+		var t := Vector2i(x, y)
+		if seen(t) and open(t) and (not seen(t + Vector2i(1, 0)) or not seen(t + Vector2i(-1, 0)) or not seen(t + Vector2i(0, 1)) or not seen(t + Vector2i(0, -1))): all.append(t)
+	var from: Vector2 = army()[0].pos if army().size() else start
+	all.sort_custom(func(a, b): return from.distance_squared_to(Vector2(a)) < from.distance_squared_to(Vector2(b)))
+	for t in all.slice(0, 40): if _reach(from, Vector2(t)): return Vector2(t) + Vector2(0.5, 0.5)
+	return Vector2(-1, -1)
 func pasture_room() -> Site:
 	for s in of("pasture"): if herd(s).size() < 5: return s
 	return null
@@ -1363,8 +1384,8 @@ func _fight(u: U, dt: float) -> void:
 	u.doing = "Fighting"
 	var b := unit(u.task.u)
 	if b == null or not b.alive:
-		var nx := _near_beast(u.pos, 8)
-		if nx and (u.job != "" or (u.order and nx.kind in D.SMALL)): var o := u.order; u.task = {"k": "fight", "u": nx.id}; u.order = o; u.goal = Vector2i(-1, -1)
+		var on: bool = u.task.get("all", false); var nx := _near_beast(u.pos, 14 if on else 8)
+		if nx and (u.job != "" or (u.order and nx.kind in D.SMALL)): var o := u.order; u.task = {"k": "fight", "u": nx.id, "all": on}; u.order = o; u.goal = Vector2i(-1, -1)
 		else: _task(u, {})
 		return
 	if not u.order and u.hold.x >= 0 and u.pos.distance_to(u.hold) > 14: _task(u, {}); return

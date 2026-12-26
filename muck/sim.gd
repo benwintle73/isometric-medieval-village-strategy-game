@@ -1306,6 +1306,7 @@ func _do_folk(u: U, dt: float) -> void:
 	if u.think <= 0:
 		u.think = rng.randf_range(0.35, 0.55)
 		if _alarm(u): pass
+		elif not u.order and u.task.get("k", "") in ["play", "idle"] and Playground.shelter(self, u): pass
 		elif u.task.is_empty() or (not u.order and u.task.k in ["idle", "guard"]): _choose(u)
 		elif u.order and _relief(u, 7.0 if u.task.k == "wedding" else clampf(7.0 + u.pos.distance_to(start) * 0.5, 7.0, 30.0)) and not u.task.k in ["eat", "drink", "train"] and (u.task.k != "fight" or _near_beast(u.pos, 4.5) == null): u.order = false; _choose(u)
 		elif not u.order and not u.task.k in ["eat", "drink", "sleep"] and (u.water < 22 or u.food < 22) and _relief(u, 22.0): _choose(u)
@@ -1379,6 +1380,7 @@ func _choose(u: U) -> void:
 		if u.job == "soldier" and u.hold.x < 0: spot = _free_near(spot + Vector2(rng.randf_range(-4, 4), rng.randf_range(-3, 4)))
 		if u.task.is_empty() or u.wait <= 0: _task(u, {"k": "guard", "at": spot}); u.wait = rng.randf_range(4, 9)
 		return
+	if Playground.shelter(self, u): return
 	if not u.grown() and dice.randf() < 0.7 and Playground.go(self, u): return
 	if u.age >= 7:
 		var all := _jobs(u); var best := {}; var bs := 1e9
@@ -1487,6 +1489,7 @@ func _work(u: U, dt: float) -> void:
 	match t.k:
 		"feast": Feast.work(self, u, dt)
 		"play": Playground.work(self, u, s, dt)
+		"shelter": Playground.indoors(self, u, s, dt)
 		"merry": Pub.work(self, u, dt)
 		"propose", "wooed", "wedding": Wed.work(self, u, dt)
 		"ward": Ward.visit(self, u, dt)

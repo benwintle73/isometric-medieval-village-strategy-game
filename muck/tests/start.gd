@@ -15,7 +15,9 @@ func _ready() -> void:
 	var u: U = m.hud.aim; await tap(m.hud.hint.get_global_rect().get_center()); await still(); await tap(at(u.pos, 0.5)); await rest(20)
 	ok("picked %s, then: %s" % [m.picked, m.hud.hint.text], m.hud.aim == her and "Maureen" in m.hud.hint.text); await snap("2_her")
 	if m.hud.aim != her: m.pick([u.id]); await rest(20)
-	m.go(her.pos); await still(); await tap(at(her.pos, 0.5)); await rest(20); ok("sent, with no pasture: %s" % u.task, u.task.get("k", "") == "herd" and u.task.u == her.id and m.hud.aim == null)
+	m.go(her.pos); await still(); await tap(at(her.pos, 0.5)); await rest(20)
+	for i in 200: if m.hud.aim != null: await rest(1)      # the hint is looked at afresh now and then, by the clock
+	ok("sent, with no pasture: %s" % u.task, u.task.get("k", "") == "herd" and u.task.u == her.id and m.hud.aim == null)
 	await run(400, func(): return s.star.tries > 0); await rest(12); ok("snubbed", s.star.tries == 1 and her.lure < 0); await snap("3_no"); m.ui("close"); await rest(25)
 	ok("so then: %s" % m.hud.hint.text, "pasture" in m.hud.hint.text); await press(m.hud.hint.text); await still(); await rest(20); await snap("4_place")
 	ok("it says what it costs: %s" % [m.hud.live.bill.map(func(q): return [q[2], q[3]])], m.hud.tab == "place" and m.hud.live.bill.size() == 2 + int(D.B.pasture.stone > 0))

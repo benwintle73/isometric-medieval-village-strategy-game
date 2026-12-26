@@ -14,7 +14,20 @@ const PLACES := 5                         # swing, swing, seesaw, seesaw, slide
 const LAP := 7.5                          # once up the ladder, down, and round again
 const STAY := 18.0
 
-static func may(s: Sim, u: U) -> bool: return not u.grown() and u.job == "" and u.ill == "" and s.time > u.out and not s.night() and not s.lean()
+static func may(s: Sim, u: U) -> bool: return not u.grown() and u.job == "" and u.ill == "" and s.time > u.out and not s.night() and not s.lean() and not raining(s)
+static func raining(s: Sim) -> bool: return River.rain(s) > 0.12
+## It has started to rain: every child runs for home, laughing, and stops there until it is over
+static func shelter(s: Sim, u: U) -> bool:
+	if u.grown() or not raining(s): return false
+	var h := s.site(u.home) if u.home >= 0 else null
+	if h == null or not h.done: h = s.site(s._any_roof(u))
+	if h == null: return false
+	if u.task.get("k", "") == "play": s.ev("giggle", {"id": u.id, "at": u.pos, "girl": u.girl})
+	s._task(u, {"k": "shelter", "b": h.id, "n": 0.0}); return true
+static func indoors(s: Sim, u: U, h: Site, dt: float) -> void:
+	var t := u.task; t["n"] = t.get("n", 0.0) + dt; u.doing = "Indoors until it stops raining" if u.inside >= 0 else "Running in out of the rain"
+	if h == null or not raining(s) or s.night() or u.inside < 0 and t.n > 25.0: s._task(u, {}); return
+	if u.inside < 0 and s._beside_run(u, h, dt): u.inside = h.id
 ## Is there anywhere to play, and has it got room?
 static func go(s: Sim, u: U) -> bool:
 	if not may(s, u): return false
@@ -46,7 +59,7 @@ static func work(s: Sim, u: U, b: Site, dt: float) -> void:
 		s._task(u, {})
 static func about(s: Sim, b: Site) -> String:
 	var on := at(s, b).filter(func(v): return v.task.has("on")).map(func(v): return v.name)
-	if on.is_empty(): return "Nobody on it. " + ("They are all in bed." if s.night() else "There are no children yet. You know what to do." if not s.folk().any(func(u): return not u.grown()) else "Give it a minute.")
+	if on.is_empty(): return "Nobody on it. " + ("They are all in bed." if s.night() else "They have all run in out of the rain." if raining(s) else "There are no children yet. You know what to do." if not s.folk().any(func(u): return not u.grown()) else "Give it a minute.")
 	return "%s %s playing. Their parents are having a sit down." % [on[0] if on.size() == 1 else ", ".join(on.slice(0, -1)) + " and " + on[-1], "is" if on.size() == 1 else "are"]
 
 # ------------------------------------------------------------------ what it looks like

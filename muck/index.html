@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Muck & Magic</title>
-<meta name="description" content="Run a medieval village: couples, cows, wheat, wolves, and a king who writes letters. Six missions. Phone or computer.">
+<meta name="description" content="Run a medieval village: couples, cows, wheat, wolves, and a king who writes letters. Sixteen missions, or play on for ever. Phone or computer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-title" content="MUCK">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,6 +20,7 @@ progress{width:min(300px,80vw);height:8px;accent-color:#a8824a}
 <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
+<link rel="icon" href="index.icon.png?v=2"><link rel="apple-touch-icon" href="index.apple-touch-icon.png?v=2">
 </head>
 <body>
 <canvas id="canvas" aria-label="Muck and Magic, the game"></canvas>
@@ -37,7 +38,7 @@ const note = document.getElementById('note'), bar = document.getElementById('bar
 const fail = (t) => { note.textContent = t; bar.remove(); };
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) fail('This browser cannot run the game. Missing: ' + missing.join(', '));
-else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":25827532,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26283020,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
 	onProgress: (now, total) => {
 		note.textContent = 'Loading ' + (now / 1048576).toFixed(0) + (total ? ' of ' + (total / 1048576).toFixed(0) : '') + ' MB';
 		if (total) bar.value = now / total;

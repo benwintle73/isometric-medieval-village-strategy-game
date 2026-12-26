@@ -1,4 +1,4 @@
-Two games live here. **[Muck & Magic](muck/)** is the newer one: [play it](https://benwintle73.github.io/isometric-medieval-village-strategy-game/muck/). Below is the first, [Wattle & Woe](https://benwintle73.github.io/isometric-medieval-village-strategy-game/).
+Two games live here. **[Village Havoc](muck/)** is the newer one: [play it](https://benwintle73.github.io/isometric-medieval-village-strategy-game/muck/). Below is the first, [Wattle & Woe](https://benwintle73.github.io/isometric-medieval-village-strategy-game/).
 
 # Wattle & Woe
 

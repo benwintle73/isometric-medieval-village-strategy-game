@@ -56,6 +56,27 @@ document.getElementById('fresh').addEventListener('click', () => send(true));
 document.getElementById('nah').addEventListener('click', shut);
 }
 </script>
+<script>
+{
+// A laptop trackpad: two fingers look around, a pinch zooms. A mouse with a wheel is left to the game, which zooms.
+let pad = 0, was = 1;
+window.muckPad = (f) => { window.muckPadSay = f; };
+const far = (k, x, y) => { if (window.muckPadSay) window.muckPadSay(k, x * devicePixelRatio, y * devicePixelRatio); };
+window.addEventListener('wheel', (e) => {
+	if (!window.muckPadSay || document.querySelector('dialog[open]')) return;
+	const now = performance.now(), d = Math.abs(e.deltaY);
+	const notch = e.deltaMode !== 0 || (!e.deltaX && Math.abs(e.wheelDeltaY || 0) % 120 === 0 && Math.abs(e.wheelDeltaY || 0) !== d * 3);
+	if (e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); window.muckPadSay('zoom', Math.exp(Math.max(-30, Math.min(30, e.deltaY)) * 0.011), 0); return; }
+	if (notch && now - pad > 250) return;
+	pad = now; e.preventDefault(); e.stopImmediatePropagation(); far('pan', e.deltaX, e.deltaY);
+}, { capture: true, passive: false });
+if (!navigator.maxTouchPoints) {      // Safari on a Mac says it its own way
+	window.addEventListener('gesturestart', (e) => { e.preventDefault(); was = 1; }, { passive: false });
+	window.addEventListener('gesturechange', (e) => { e.preventDefault(); if (window.muckPadSay && e.scale > 0) window.muckPadSay('zoom', was / e.scale, 0); was = e.scale; }, { passive: false });
+	window.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+}
+}
+</script>
 <script src="index.js"></script>
 <script>
 {
@@ -64,7 +85,7 @@ const note = document.getElementById('note'), bar = document.getElementById('bar
 const fail = (t) => { note.textContent = t; bar.remove(); };
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) fail('This browser cannot run the game. Missing: ' + missing.join(', '));
-else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26291784,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26298232,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
 	onProgress: (now, total) => {
 		note.textContent = 'Loading ' + (now / 1048576).toFixed(0) + (total ? ' of ' + (total / 1048576).toFixed(0) : '') + ' MB';
 		if (total) bar.value = now / total;

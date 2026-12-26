@@ -280,7 +280,7 @@ func _event(e: Dictionary) -> void:
 		"season": hud.say(D.SEASONS[e.s] + ".", ""); audio.play("page", 0.8)
 		"placed": audio.play("place")
 		"chop": audio.play("chop" if e.kind == "wood" else "chip", 0.55 * near.call(e.at), 0.1, 0.09)
-		"spade": audio.play("dig" if e.k != "bridge" else "hammer", 0.5 * near.call(e.at), 0.12)
+		"spade": audio.play("dig" if not e.k in ["bridge", "down"] else "hammer", 0.5 * near.call(e.at), 0.12)
 		"dug": if not e.has("run") or e.first: audio.play("glug" if River.full(sim, e.t) else "stomp", 0.6 * near.call(e.at), 0.1)
 		"felled": audio.play("timber" if e.kind == "wood" else "stomp", 0.75 * near.call(e.at), 0.08)
 		"built": audio.play("built", 0.8)
@@ -523,7 +523,7 @@ func _tap(p: Vector2) -> void:
 		var t := Vector2i(view.ground_at(p).floor())
 		if sim.digs.has(t): River.mark(sim, t, river, false); audio.play("click")
 		else:
-			var e := River.mark(sim, t, river); audio.play("pick" if e == "" else "bad")
+			var e := River.mark(sim, t, "down" if river == "bridge" and sim.ground(t) == Sim.BRIDGE else river); audio.play("pick" if e == "" else "bad")
 			if e != "": hud.say(e + ".", "bad")
 	else:
 		var h := under(p)

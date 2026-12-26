@@ -238,7 +238,7 @@ func open_gather() -> void:
 	_place_sheet()
 
 func open_river() -> void:
-	var ks := ["dig", "bridge", "fill"]; var v := _open(520, "river"); _head(v, "River", {"dig": ("Draw with one finger" if main.touch else "Hold the button and draw") + " from water and it fills by itself. Brown has to wait for rain.", "bridge": "Tap a river to put a bridge over it. Each one takes 4 wood.", "fill": "Draw over a river you dug to fill it back in."}[main.river])
+	var ks := ["dig", "bridge", "fill"]; var v := _open(520, "river"); _head(v, "River", {"dig": ("Draw with one finger" if main.touch else "Hold the button and draw") + " from water and it fills by itself. Brown has to wait for rain.", "bridge": "Tap a river to put a bridge over it, 4 wood each. Tap a bridge to take it down.", "fill": "Draw over a river you dug to fill it back in."}[main.river])
 	v.add_child(seg(["Dig", "Bridge", "Fill in"], ks.find(main.river), func(i): main.ui("river", ks[i]), GREEN))
 	var r := box(false, 8); v.add_child(r); live["n"] = text("", 16, INK, bold_font); grow(live.n); r.add_child(live.n); live["off"] = button("Clear", PAPER, func(): main.ui("river_off"), "", 16); r.add_child(live.off)
 	_place_sheet()
@@ -402,7 +402,7 @@ func _live() -> void:
 		"grow": live.dawn.text = "Dawn in %d seconds." % ceili(sim.to_dawn() / maxf(main.PACE[main.speed], 0.35))
 		"river":
 			live.off.visible = sim.digs.size() > 0; var idle: bool = sim.digs.values().has("bridge") and sim.wood < River.PLANK
-			live.n.text = ("Not enough wood for the bridge." if idle else "%d to do." % sim.digs.size()) + ("  Brown is not joined to water." if sim.digs.values().has("dig") and sim.digs.keys().any(func(q): return sim.digs[q] == "dig" and not over.fed.has(q)) else "") if sim.digs.size() else "%d dry. Join it to water, or wait for rain." % sim.beds.size() if sim.beds.size() else "%d dug so far." % sim.dug.size() if sim.dug.size() else "Two fingers move the view." if main.touch else "A bridge goes in by itself where one is needed."
+			live.n.text = ("Not enough wood for the bridge." if idle else "%d to do." % sim.digs.size()) + ("  Brown is not joined to water." if sim.digs.values().has("dig") and sim.digs.keys().any(func(q): return sim.digs[q] == "dig" and not over.fed.has(q)) else "") if sim.digs.size() else "%d dry. Join it to water, or wait for rain." % sim.beds.size() if sim.beds.size() else "%d dug so far." % sim.dug.size() if sim.dug.size() else "Two fingers move the view." if main.touch else "There are no bridges unless you put them in."
 		"gather": live.n.text = "%d marked. Tap one again to leave it be." % sim.marks.size() if sim.marks.size() else "Tap trees and rocks to mark them."
 		"money":
 			var f := sim.folk(); var mm: float = f.reduce(func(a, u): return a + u.mood, 0.0) / maxf(1, f.size())
@@ -1025,7 +1025,7 @@ class Over extends Control:
 		for q in s.digs:
 			var ps := PackedVector2Array(); for c in [Vector2(0.06, 0.06), Vector2(0.94, 0.06), Vector2(0.94, 0.94), Vector2(0.06, 0.94)]: ps.append(v.on_screen(Vector3(q.x + c.x, 0.04, q.y + c.y)))
 			if not Rect2(Vector2.ZERO, size).grow(40).has_point(ps[0]): continue
-			var dc: Color = {"dig": Color(0.30, 0.68, 0.90) if fed.has(q) else Color(0.62, 0.38, 0.16), "bridge": Color(0.95, 0.75, 0.35), "fill": Color(0.62, 0.42, 0.25)}[s.digs[q]]
+			var dc: Color = {"dig": Color(0.30, 0.68, 0.90) if fed.has(q) else Color(0.62, 0.38, 0.16), "bridge": Color(0.95, 0.75, 0.35), "down": Color(0.80, 0.25, 0.18), "fill": Color(0.62, 0.42, 0.25)}[s.digs[q]]
 			draw_colored_polygon(ps, Color(dc, 0.5)); ps.append(ps[0]); draw_polyline(ps, Color(dc.lightened(0.25), 0.9), 1.5, true)
 		for q in s.marks:
 			var p := v.on_screen(Vector3(q.x + 0.5, 0.9, q.y + 0.5))

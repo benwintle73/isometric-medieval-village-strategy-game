@@ -7,6 +7,7 @@ var digs := {}      # tile: dig, fill or bridge
 var beds := {}      # dug and still dry: how full the rain has got it
 var flow_t := 0.0
 var dig_t := -1.0
+var cut_t := -999.0
 var dug := {}       # tile: what it was before it was a river
 const TICK := 0.1
 
@@ -308,11 +309,25 @@ func stage(p: Vector2, w: int, h: int, r := 12) -> Vector2i:
 	return Vector2i(-1, -1)
 func open(t: Vector2i) -> bool: return in_map(t) and not _a.is_point_solid(t)
 func _free_near(p: Vector2) -> Vector2:
+	var no := 0; var isle := {}      # after a few that cannot be reached it is worth finding out what can: water may be all round
 	for r in 14:
 		for i in 8 + r * 4:
 			var q := p + Vector2.from_angle(rng.randf() * TAU) * r * 0.9
-			if open(Vector2i(q)) and at(Vector2i(q)) == null and _reach(q, start + Vector2(0, 1)): return q
+			if not open(Vector2i(q)) or at(Vector2i(q)) != null: continue
+			if isle.size():
+				if isle.has(Vector2i(q)): return q
+				continue
+			if _reach(q, start + Vector2(0, 1)): return q
+			no += 1; if no == 4: isle = _isle(Vector2i(start + Vector2(0, 1)))
 	return start
+## Everywhere that can be walked to from there. It cuts no corners, the same as they do not
+func _isle(from: Vector2i) -> Dictionary:
+	var o := {from: true}; var q: Array = [from]; var i := 0
+	if not open(from): return o
+	while i < q.size():
+		var t: Vector2i = q[i]; i += 1
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if not o.has(t + d) and open(t + d): o[t + d] = true; q.append(t + d)
+	return o
 
 func _spawn(kind: String, p: Vector2) -> U:
 	var u := U.new()

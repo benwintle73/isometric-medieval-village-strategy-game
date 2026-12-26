@@ -101,14 +101,16 @@ func show_sim(s: Sim) -> void:
 	_sync_sites(); _sync_items()
 
 func h_at(p: Vector2) -> float:
-	var w := 0.0
+	var w := 0.0; var bed := 0.0
 	for o in [Vector2(-0.35, -0.35), Vector2(0.35, -0.35), Vector2(-0.35, 0.35), Vector2(0.35, 0.35)]:
-		if River.wet(sim.ground(Vector2i((p + o).floor()))) and sim.in_map(Vector2i((p + o).floor())): w += 0.25
-	return -0.72 * smoothstep(0.1, 1.0, w)
+		var t := Vector2i((p + o).floor()); if not sim.in_map(t): continue
+		if River.full(sim, t): w += 0.25
+		elif sim.beds.has(t): bed += 0.25
+	return minf(-0.72 * smoothstep(0.1, 1.0, w), -0.15 * smoothstep(0.1, 0.8, w + bed))
 
 func _land() -> void:
 	var img := Image.create(D.S, D.S, false, Image.FORMAT_RGBA8)
-	for y in D.S: for x in D.S: img.set_pixel(x, y, _paint(sim.ground(Vector2i(x, y))))
+	for y in D.S: for x in D.S: img.set_pixel(x, y, _paint(sim.ground(Vector2i(x, y)), sim.beds.has(Vector2i(x, y))))
 	splat_img = img; splat_tex = ImageTexture.create_from_image(img)
 	for m in [ground_mat, water_mat]: m.set_shader_parameter("splat", splat_tex)
 	var n := D.S * 2; hs.resize((n + 1) * (n + 1)); lands.clear(); spans.clear(); lake = null; stale.clear()
@@ -124,7 +126,9 @@ var lands := {}                 # the ground, in parts
 var stale := {}                 # parts that have been dug since they were made
 var spans := {}                 # bridges
 var lake: MeshInstance3D
-func _paint(g: int) -> Color: return Color(0.9 if g == Sim.PATH else (0.30 if g == Sim.ROCK else 0.0), 1.0 if g == Sim.SAND or River.wet(g) else 0.0, 1.0 if River.wet(g) else 0.0, 0.0)
+func _paint(g: int, bed := false) -> Color:
+	if bed: return Color(0.0, 0.0, 0.0, 1.0)      # bare mud
+	return Color(0.9 if g == Sim.PATH else (0.30 if g == Sim.ROCK else 0.0), 1.0 if g == Sim.SAND or River.wet(g) else 0.0, 1.0 if River.wet(g) else 0.0, 0.0)
 func _part(q: Vector2i) -> void:
 	var n := D.S * 2; var a := q * PART * 2; var b := Vector2i(mini(n, a.x + PART * 2), mini(n, a.y + PART * 2)); var w := b.x - a.x + 1
 	var ps := PackedVector3Array(); var ns := PackedVector3Array(); var ix := PackedInt32Array()
@@ -142,17 +146,17 @@ func _span(t: Vector2i) -> void:
 	if spans.has(t) and not on: spans[t].queue_free(); spans.erase(t)
 	if not on: return
 	if not spans.has(t): var m := MeshInstance3D.new(); m.mesh = Models.get_("plank"); m.position = Vector3(t.x + 0.5, 0, t.y + 0.5); world.add_child(m); spans[t] = m
-	var dry := func(d: Vector2i) -> float: var g := sim.ground(t + d); return 0.0 if g == Sim.WATER else (0.6 if g == Sim.BRIDGE else 1.0)
+	var dry := func(d: Vector2i) -> float: var g := sim.ground(t + d); return 0.0 if g in [Sim.WATER, Sim.DITCH] else (0.6 if g == Sim.BRIDGE else 1.0)
 	spans[t].rotation.y = PI / 2 if dry.call(Vector2i(1, 0)) + dry.call(Vector2i(-1, 0)) > dry.call(Vector2i(0, 1)) + dry.call(Vector2i(0, -1)) else 0.0
 func _dug(e: Dictionary) -> void:
-	var t: Vector2i = e.t; var n := D.S * 2; var was := splat_img.get_pixel(t.x, t.y); var c := _paint(e.g); c.a = was.a if not River.wet(e.g) else 0.0
+	var t: Vector2i = e.t; var n := D.S * 2; var was := splat_img.get_pixel(t.x, t.y); var bed := sim.beds.has(t); var c := _paint(e.g, bed); if not bed: c.a = was.a if not River.wet(e.g) else 0.0
 	splat_img.set_pixel(t.x, t.y, c); splat_tex.update(splat_img); if lake == null: _lake()
 	for y in range(t.y * 2 - 1, t.y * 2 + 4): for x in range(t.x * 2 - 1, t.x * 2 + 4): if x >= 0 and y >= 0 and x <= n and y <= n: hs[y * (n + 1) + x] = h_at(Vector2(x, y) * 0.5)
 	for y in [-2, 2]: for x in [-2, 2]: var q: Vector2i = (t + Vector2i(x, y)).clampi(0, D.S - 1) / PART; stale[q] = true
 	if weeds.has(t): for q in weeds[t]: q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3(t.x, -9, t.y)))
 	weeds.erase(t)
 	for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: _span(t + d)
-	burst(Vector3(t.x + 0.5, 0.1, t.y + 0.5), Color(0.45, 0.60, 0.66) if River.wet(e.g) else Color(0.42, 0.32, 0.22), 18, 2.0, 1.0, "dust")
+	burst(Vector3(t.x + 0.5, 0.1, t.y + 0.5), Color(0.45, 0.60, 0.66) if River.full(sim, t) else Color(0.42, 0.32, 0.22), 18, 2.0, 1.0, "dust")
 func _scenery() -> void:
 	# trees, rocks and small green things
 	var put := {}

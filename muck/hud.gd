@@ -31,7 +31,11 @@ var sheet: PanelContainer
 var hint: Button
 var mid: Button
 var modal: Control
+var wetter: ColorRect          # the rain
 var chips := {}
+var queue: Array = []           # notices still to come, on a phone they take turns
+var unfolded := false          # the list of goals, folded away until it is pressed
+var inset := 0.0               # an iPhone blurs the top of a home screen game, so nothing goes there
 var tab := ""
 var hint_do := ""
 var head_font: Font = null
@@ -103,13 +107,14 @@ func chip(k: String, icon: String) -> PanelContainer:
 
 func clear() -> void:
 	for c in root.get_children(): root.remove_child(c); c.queue_free()
-	chips = {}; live = {}; modal = null; tab = ""; sheet = null; hint = null; over = null; sig = ""
+	queue = []; unfolded = false; chips = {}; live = {}; modal = null; tab = ""; sheet = null; hint = null; over = null; sig = ""
 
 func size_up() -> void:
 	W = root.get_viewport_rect().size.x; H = root.get_viewport_rect().size.y; tall = H > W
 
 func play_frame(s: Sim) -> void:
 	clear(); size_up(); sim = s
+	wetter = ColorRect.new(); wetter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); wetter.mouse_filter = Control.MOUSE_FILTER_IGNORE; wetter.visible = false; wetter.material = ShaderMaterial.new(); wetter.material.shader = load("res://shaders/rain.gdshader"); root.add_child(wetter)
 	over = Over.new(); over.hud = self; root.add_child(over)
 	top = box(false, 6); root.add_child(top); top.position = Vector2(10, 10)
 	top.add_child(chip("gold", "icoin")); top.add_child(chip("people", "ifolk"))
@@ -122,8 +127,8 @@ func play_frame(s: Sim) -> void:
 		var b := Glyph.new(); b.kind = q[0]; b.hud = self; b.custom_minimum_size = Vector2(q[1], 44); right.add_child(b); chips[q[0]] = b
 		_glyph_style(b); b.pressed.connect(func(): main.audio.play("click"); main.ui(q[0]))
 	goals = box(true, 4); root.add_child(goals)
-	news = box(true, 5); root.add_child(news)
-	hint = button("", GOLD, func(): main.ui("hint", hint_do), "", 16, Vector2(14, 7)); hint.visible = false; root.add_child(hint)
+	news = box(true, 5); root.add_child(news); if phone: news.alignment = BoxContainer.ALIGNMENT_END
+	hint = button("", GOLD, func(): main.ui("hint", hint_do), "", 15 if phone else 16, Vector2(12, 6)); hint.visible = false; root.add_child(hint)
 	dock = box(false, 10); root.add_child(dock)
 	for d in [["build", "Build", "ihammer", GREEN], ["money", "Money", "icoin", GOLD], ["map", "Map", "imap", BLUE], ["army", "Army", "isword", RED]]:
 		var b := button("", d[3], func(): main.ui("tab", d[0]), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(76, 70) if phone else Vector2(84, 78)
@@ -141,9 +146,9 @@ func place_all() -> void:
 	if top == null or not is_instance_valid(top) or sheet == null: return
 	size_up()
 	var m := 8.0 if phone else 14.0
-	top.position = Vector2(m, m); right.size = Vector2.ZERO; right.position = Vector2(W - m - right.get_combined_minimum_size().x, m)
-	if stores != top: stores.position = Vector2(m, m + 46)
-	goals.position = Vector2(m, m + (96 if stores != top else 50))
+	var y := m + inset
+	top.position = Vector2(m, y); right.size = Vector2.ZERO; right.position = Vector2(W - m - right.get_combined_minimum_size().x, y)
+	if stores != top: stores.position = Vector2(m, y + 46)
 	dock.size = Vector2.ZERO; var ds := dock.get_combined_minimum_size(); dock.position = Vector2((W - ds.x) * 0.5, H - ds.y - (14.0 if tall else m))
 	_place_sheet()
 
@@ -156,14 +161,14 @@ func _place_sheet() -> void:
 	sheet.position = Vector2((W - w) * 0.5, H - hh - (14.0 if tall else m))
 	dock.visible = not sheet.visible and modal == null
 	var bottom := (sheet.position.y if sheet.visible else dock.position.y) - 8
-	var nw := minf(W - 20, 400.0)
+	# one strip of words along the bottom, beside the way back to the middle
+	var nw := minf(W - m * 2 - (60 if tall else 0), 400.0); var left := m if tall else (W - nw) * 0.5
+	goals.size = Vector2.ZERO; var gs := goals.get_combined_minimum_size(); goals.position = Vector2(W - m - gs.x, m + inset + 51) if tall else Vector2(m, m + inset + 46)
 	if hint.visible:
-		hint.custom_minimum_size.x = 0; hint.size = Vector2.ZERO; var hs := hint.get_combined_minimum_size(); hint.position = Vector2((W - hs.x) * 0.5, bottom - hs.y)
+		hint.custom_minimum_size.x = 0; hint.size = Vector2.ZERO; var hs := hint.get_combined_minimum_size(); hint.position = Vector2(clampf((W - hs.x) * 0.5, m, maxf(m, left + nw - hs.x)) if tall else (W - hs.x) * 0.5, bottom - hs.y)
 	mid.visible = modal == null; mid.position = Vector2(W - m - 52, bottom - 50 - (hint.size.y + 8 if hint.visible and hint.position.x + hint.size.x > W - m - 60 else 0.0))
-	news.size = Vector2(nw, 0)
-	if phone and not tall: news.position = Vector2(W - nw - m, 62)
-	elif phone: news.position = Vector2(10, goals.position.y + 4 + goals.get_combined_minimum_size().y)
-	else: news.position = Vector2(W - nw - m, 70)
+	if phone: news.size = Vector2(nw, 90); news.position = Vector2(left, bottom - 90 - (hint.size.y + 6 if hint.visible else 0.0))
+	else: news.size = Vector2(nw, 0); news.position = Vector2(W - nw - m, 70)
 	# keep the middle of the action above whatever is covering the bottom
 	main.view_shift(Vector2(0, clampf((H - bottom) / H * 0.42, 0, 0.26)) if sheet.visible else Vector2(0, 0.04))
 
@@ -233,7 +238,7 @@ func open_gather() -> void:
 	_place_sheet()
 
 func open_river() -> void:
-	var ks := ["dig", "bridge", "fill"]; var v := _open(520, "river"); _head(v, "River", {"dig": ("Draw with one finger" if main.touch else "Hold the button and draw") + " where the water should go. Huts and fields like being near it.", "bridge": "Tap water to put a bridge over it. Each one takes 4 wood.", "fill": "Draw over a river you dug to fill it back in."}[main.river])
+	var ks := ["dig", "bridge", "fill"]; var v := _open(520, "river"); _head(v, "River", {"dig": ("Draw with one finger" if main.touch else "Hold the button and draw") + " from water and it fills by itself. Brown has to wait for rain.", "bridge": "Tap a river to put a bridge over it. Each one takes 4 wood.", "fill": "Draw over a river you dug to fill it back in."}[main.river])
 	v.add_child(seg(["Dig", "Bridge", "Fill in"], ks.find(main.river), func(i): main.ui("river", ks[i]), GREEN))
 	var r := box(false, 8); v.add_child(r); live["n"] = text("", 16, INK, bold_font); grow(live.n); r.add_child(live.n); live["off"] = button("Clear", PAPER, func(): main.ui("river_off"), "", 16); r.add_child(live.off)
 	_place_sheet()
@@ -397,7 +402,7 @@ func _live() -> void:
 		"grow": live.dawn.text = "Dawn in %d seconds." % ceili(sim.to_dawn() / maxf(main.PACE[main.speed], 0.35))
 		"river":
 			live.off.visible = sim.digs.size() > 0; var idle: bool = sim.digs.values().has("bridge") and sim.wood < River.PLANK
-			live.n.text = ("Not enough wood for the bridge." if idle else "%d to do. Whoever is free will see to it." % sim.digs.size()) if sim.digs.size() else "%d dug so far." % sim.dug.size() if sim.dug.size() else "Two fingers move the view." if main.touch else "A bridge goes in by itself where one is needed."
+			live.n.text = ("Not enough wood for the bridge." if idle else "%d to do." % sim.digs.size()) + ("  Brown is not joined to water." if sim.digs.values().has("dig") and sim.digs.keys().any(func(q): return sim.digs[q] == "dig" and not over.fed.has(q)) else "") if sim.digs.size() else "%d dry. Join it to water, or wait for rain." % sim.beds.size() if sim.beds.size() else "%d dug so far." % sim.dug.size() if sim.dug.size() else "Two fingers move the view." if main.touch else "A bridge goes in by itself where one is needed."
 		"gather": live.n.text = "%d marked. Tap one again to leave it be." % sim.marks.size() if sim.marks.size() else "Tap trees and rocks to mark them."
 		"money":
 			var f := sim.folk(); var mm: float = f.reduce(func(a, u): return a + u.mood, 0.0) / maxf(1, f.size())
@@ -465,14 +470,23 @@ func _field_word(s: Site) -> String:
 
 func say(tx: String, kind := "", at := Vector2(-1, -1)) -> void:
 	if news == null or not is_instance_valid(news): return
+	if phone and news.get_child_count():      # one at a time, trouble first
+		if queue.any(func(q): return q[0] == tx) or news.get_child(0).text == tx: return
+		if kind == "bad": queue.push_front([tx, kind, at])
+		else: queue.append([tx, kind, at])
+		if queue.size() > 3:
+			var k := 0
+			while k < queue.size() - 1 and queue[k][1] == "bad": k += 1
+			queue.remove_at(k)
+		news.get_child(0).set_meta("t", minf(news.get_child(0).get_meta("t"), 2.5)); return
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE
-	var st := round_({"bad": Color(0.36, 0.10, 0.07, 0.94), "good": Color(0.19, 0.24, 0.11, 0.94), "coin": Color(0.36, 0.25, 0.08, 0.94)}.get(kind, Color(0.10, 0.08, 0.065, 0.90)), 12, 2, Vector2(12, 6))
+	var st := round_({"bad": Color(0.36, 0.10, 0.07, 0.94), "good": Color(0.19, 0.24, 0.11, 0.94), "coin": Color(0.36, 0.25, 0.08, 0.94)}.get(kind, Color(0.10, 0.08, 0.065, 0.90)), 12, 2, Vector2(10, 5))
 	for q in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(q, st)
-	b.text = tx; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", body_font); b.add_theme_font_size_override("font_size", 15); b.add_theme_color_override("font_color", Color.WHITE); b.add_theme_color_override("font_hover_color", Color.WHITE); b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.custom_minimum_size.x = minf(W - 20, 400.0); b.set_meta("t", 7.0)
+	b.text = tx; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", body_font); b.add_theme_font_size_override("font_size", 14 if phone else 15); b.add_theme_color_override("font_color", Color.WHITE); b.add_theme_color_override("font_hover_color", Color.WHITE); b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.custom_minimum_size.x = minf(W - (76 if tall else 20), 400.0); b.set_meta("t", 3.0 + tx.length() * 0.05)
 	if at.x >= 0: b.pressed.connect(func(): main.go(at))
-	news.add_child(b)
-	while news.get_child_count() > (2 if phone else 4): var o := news.get_child(0); news.remove_child(o); o.queue_free()
+	news.add_child(b); hint.visible = hint.visible and (not phone or hint_do == "wedding"); _place_sheet()
+	while news.get_child_count() > (1 if phone else 2): var o := news.get_child(0); news.remove_child(o); o.queue_free()
 
 ## The endless village: what year it is, and the jobs, which open when pressed
 func _jobs() -> void:
@@ -482,27 +496,25 @@ func _jobs() -> void:
 	if s == sig: return
 	sig = s
 	for c in goals.get_children(): goals.remove_child(c); c.queue_free()
-	var add := func(tx: String, c: Color):
-		var b := button(tx, c, func(): main.ui("jobs"), "", 15, Vector2(10, 4)); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.add_theme_font_override("font", bold_font); goals.add_child(b)
-	add.call("Year %d   %s" % [maxi(1, sim.year()), sim.rank], BLUE)
-	if Dream.ready_(sim): add.call("Choose an ambition", Color(0.50, 0.34, 0.08))
-	elif sim.dream.size(): add.call("%s, step %d" % [Dream.ALL[sim.dream.k][0], sim.dream.n + 1] + "".join(Dream.goals(sim).filter(func(g): return g[1] < g[2]).map(func(g): return "\n%s   %d / %d" % [Dream.SAY[g[0]], g[1], g[2]])), Color(0.50, 0.34, 0.08))
-	for j in sim.jobs:
-		var n := Long.count(sim, j); var late: bool = j.by > 0 and j.by - sim.day() <= 2
-		add.call(Long.label(j) + ("   %d / %d" % [n, j.n] if j.n > 1 else "") + ("   %d days" % maxi(1, j.by - sim.day()) if j.by > 0 else ""), RED if late else Color(0.10, 0.08, 0.065, 0.88))
+	var late := sim.jobs.any(func(j): return j.by > 0 and j.by - sim.day() <= 2); var pick := Dream.ready_(sim)
+	goals.add_child(_folded("Jobs" + ("  %d" % (sim.jobs.size() + int(pick or sim.dream.size() > 0)) if sim.jobs.size() or pick or sim.dream.size() else ""), RED if late else GOLD if pick else CREAM, func(): main.ui("jobs")))
 	_place_sheet()
 
-func jobs() -> void:
+## The one small button that everything there is to do lives behind
+func _folded(tx: String, c: Color, f: Callable) -> Button:
+	var b := button(tx, c, f, "ijobs", 16, Vector2(9, 5)); b.name = "Todo"; b.custom_minimum_size.y = 40; b.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; return b
+func jobs(all := false) -> void:
 	var v := _modal(540, [button("Back to it", GREEN, func(): main.ui("resume"), "", 21)])
 	v.add_child(text("Jobs", 28, INK, head_font)); v.add_child(fold(text("Year %d. A %s of %d people. %d jobs done." % [maxi(1, sim.year()), sim.rank, sim.folk().size(), sim.jobs_done], 16, SOFT)))
-	_ambition(v)
-	for j in sim.jobs:
+	if all or sim.dream.size(): _ambition(v)
+	elif Dream.ready_(sim): v.add_child(button("Choose an ambition", GOLD, func(): jobs(true), "istar", 18))
+	for j in ([] if all else sim.jobs):
 		var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", round_(Color(0, 0, 0, 0.28), 12, 2, Vector2(12, 9))); v.add_child(p); var c := box(true, 3); p.add_child(c)
 		c.add_child(fold(text(Long.label(j) + ("   %d / %d" % [Long.count(sim, j), j.n] if j.n > 1 else ""), 19, INK, head_font))); c.add_child(fold(text("\"%s\"" % j.say, 16, INK))); c.add_child(fold(text(j.who, 14, SOFT)))
 		var r := box(false, 8); c.add_child(r); var g := text("Pays %d" % j.gold + ("   %d days left" % maxi(1, j.by - sim.day()) if j.by > 0 else ""), 16, Color(0.95, 0.80, 0.42), bold_font); r.add_child(grow(g))
 		if j.has("at") and j.k != "item": r.add_child(button("Show me", BLUE, func(): main.ui("resume"); main.go(j.at), "", 15, Vector2(10, 5)))
 		r.add_child(button("No thanks", PAPER, func(): main.ui("drop", j.id), "", 15, Vector2(10, 5)))
-	if sim.jobs.is_empty(): v.add_child(fold(text("Nobody wants anything. Enjoy it. It will not last.", 17, INK)))
+	if sim.jobs.is_empty() and not all: v.add_child(fold(text("Nobody wants anything. Enjoy it. It will not last.", 17, INK)))
 	if sim.era < 3: v.add_child(fold(text("The next way of building turns up around year %d." % Long.age(sim.era + 1).from, 15, SOFT)))
 
 func invent(n: int) -> void:
@@ -527,20 +539,24 @@ func _goals() -> void:
 	var s := ""; var list: Array = sim.m().goal if not sim.free else []
 	if sim.star.is_empty(): list = list.filter(func(g): return g[0] != "maureen")      # a village from before she came
 	for g in list: s += str(sim.goal_text(g))
-	s += str(sim.days_left(), sim.owed)
+	s += str(sim.days_left(), sim.owed, unfolded)
 	if s == sig: return
 	sig = s
 	for c in goals.get_children(): goals.remove_child(c); c.queue_free()
+	if list.size() or sim.days_left() >= 0:
+		var met := list.filter(func(g): var q := sim.goal_text(g); return q[1] >= q[2]).size()
+		goals.add_child(_folded("Goals  %d / %d" % [met, list.size()] + ("   %d days" % sim.days_left() if sim.days_left() >= 0 else ""), RED if sim.owed > 0 or sim.days_left() in [0, 1, 2] else CREAM, func(): unfolded = not unfolded; _goals()))
+	if not unfolded: _place_sheet(); return
 	for g in list:
 		var q := sim.goal_text(g); var ok: bool = q[1] >= q[2]
-		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(GREEN if ok else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
+		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(GREEN if ok else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
 		if g[0] == "people": p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: main.audio.play("click"); main.ui("grow"))
 		p.add_child(text(("%s  %d / %d" % q) if q[2] > 1 else (q[0] + (": done" if ok else "")), 15, Color.WHITE, bold_font)); goals.add_child(p)
 	var more: Array = []
 	if sim.days_left() >= 0: more.append(["Days left  %d" % sim.days_left(), sim.days_left() <= 2])
 	if sim.owed > 0 and not sim.free: more.append(["One payment missed", true])
 	for q in more:
-		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(RED if q[1] else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
+		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(RED if q[1] else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
 		p.add_child(text(q[0], 15, Color.WHITE, bold_font)); goals.add_child(p)
 	_place_sheet()
 
@@ -549,7 +565,7 @@ func _hint() -> void:
 	var r := advice(sim, main.touch) if sheet and not sheet.visible and modal == null else ["", ""]
 	hint_do = r[1]
 	if hint.text != r[0]: hint.text = r[0]
-	hint.visible = r[0] != ""
+	hint.visible = r[0] != "" and (r[1] == "wedding" or not (phone and news.get_child_count()))
 
 static func advice(s: Sim, touch: bool) -> Array:
 	if s.result != "": return ["", ""]
@@ -594,8 +610,10 @@ func refresh(dt: float) -> void:
 	for c in news.get_children():
 		var x: float = c.get_meta("t") - dt; c.set_meta("t", x); c.modulate.a = clampf(x, 0, 1)
 		if x <= 0: news.remove_child(c); c.queue_free()
+	if queue.size() and news.get_child_count() == 0: var q: Array = queue.pop_front(); say(q[0], q[1], q[2])
 	for k in flash.keys(): flash[k] = flash[k] - dt * 3.0; if chips.has(k): chips[k + "_p"].pivot_offset = chips[k + "_p"].size * 0.5; chips[k + "_p"].scale = Vector2.ONE * (1.0 + 0.10 * maxf(flash[k], 0)); if flash[k] <= 0: flash.erase(k)
 	over.queue_redraw()
+	var wk := River.rain(sim); wetter.visible = wk > 0.01; if wetter.visible: wetter.material.set_shader_parameter("amount", wk); wetter.material.set_shader_parameter("px", Vector2(W, H))
 	t -= dt
 	if t > 0: return
 	t = 0.2
@@ -952,6 +970,8 @@ class Over extends Control:
 	var tip := ""
 	var wait: Array = []          # who has something to say but no room to say it yet
 	var laid: Array = []          # every space taken in the last picture, for the tests
+	var fed := {}                 # what will fill without waiting for rain
+	var fed_t := 0.0
 	var spots := {}               # where each bubble settled, so that it stays there
 	func _init() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	## What the buttons and notices already take up
@@ -963,7 +983,7 @@ class Over extends Control:
 		return a
 	## Every bubble gets a clear space of its own: over the speaker if it can, else as near as there is room, with a line back to them. If there is none they wait their turn
 	func _speech(v: View, s: Sim, taken: Array) -> void:
-		var f := hud.bold_font; var most := minf(size.x - 24, 300.0); wait.clear(); var got := 0; var boxes: Array = []
+		var f := hud.bold_font; var fz := 13 if hud.phone else 15; var most := minf(size.x - 24, 190.0 if hud.phone else 260.0); wait.clear(); var got := 0; var boxes: Array = []
 		for id in spots.keys(): if not says.has(id): spots.erase(id)
 		var ids := says.keys(); ids.sort_custom(func(a, b): return spots.has(a) and not spots.has(b))
 		for id in ids:
@@ -972,12 +992,13 @@ class Over extends Control:
 			var tall: float = {"cow": 1.2, "witch": 1.12}.get(u.kind, 1.12 if u.age >= D.ADULT or u.kind != "folk" else 0.85)
 			var p := v.on_screen(v.puppets[id].position + Vector3(0, tall, 0))
 			if p.x < -20 or p.y < -10 or p.x > size.x + 20 or p.y > size.y + 40: continue
-			if got >= (3 if hud.phone else 5) and not spots.has(id): wait.append(id); continue
-			var tx: String = says[id][0]; var a: float = clampf(says[id][1] * 3.0, 0, 1); var ts := f.get_multiline_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 15); var w := minf(ts.x, most); if ts.x > most: ts = f.get_multiline_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, most, 15)
-			var sz := Vector2(w + 20, ts.y + 10); var best := Rect2(); var try: Array = [spots[id]] if spots.has(id) else []
-			for dy in [0, -1, -2, -3, 1.6, -4]: for dx in [0, -0.55, 0.55, -1.1, 1.1]: try.append(Vector2(dx * sz.x, dy * (sz.y + 6)))
+			if got >= (2 if hud.phone else 4) and not spots.has(id): wait.append(id); continue
+			var tx: String = says[id][0]; var a: float = clampf(says[id][1] * 3.0, 0, 1); var ts := f.get_multiline_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, fz); var w := minf(ts.x, most); if ts.x > most: ts = f.get_multiline_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, most, fz)
+			var sz := Vector2(w + 16, ts.y + 7); var best := Rect2(); var try: Array = [spots[id]] if spots.has(id) else []
+			for dy in ([0, -1, 1.6] if hud.phone else [0, -1, -2, 1.6]): for dx in [0, -0.55, 0.55]: try.append(Vector2(dx * sz.x, dy * (sz.y + 6)))
 			for o in try:
 				var r := Rect2(p + Vector2(-sz.x * 0.5, -sz.y - 16) + o, sz); r.position.x = clampf(r.position.x, 4, maxf(4, size.x - sz.x - 4))
+				if absf(r.get_center().x - p.x) > sz.x * 0.5 + 70: continue      # too far off to be anybody's
 				if r.position.y < 4 or r.end.y > size.y - 4 or taken.any(func(q): return q.grow(3).intersects(r)): continue
 				best = r; spots[id] = o; break
 			if best.size == Vector2.ZERO: spots.erase(id); wait.append(id); continue
@@ -985,12 +1006,13 @@ class Over extends Control:
 			if best.end.y < p.y + 2 and p.x > best.position.x + 8 and p.x < best.end.x - 8 and p.y - best.end.y < 24: draw_colored_polygon(PackedVector2Array([Vector2(p.x - 6, best.end.y - 0.5), Vector2(p.x + 6, best.end.y - 0.5), Vector2(p.x, best.end.y + 8)]), c)
 			else: var near := Vector2(clampf(p.x, best.position.x + 12, best.end.x - 12), best.end.y if best.end.y < p.y else best.position.y); draw_line(near, p, c, 3.0, true); draw_circle(p, 3.5, c, true, -1, true)
 			boxes.append([best, c, tx, w, a])
-		for b in boxes: draw_style_box(Hud.round_(Color(b[1], 0.97 * b[4]), 12), b[0]); draw_multiline_string(f, b[0].position + Vector2(10, 5 + f.get_ascent(15)), b[2], HORIZONTAL_ALIGNMENT_LEFT, b[3] + 1, 15, -1, Color(Hud.INK, b[4]))
+		for b in boxes: draw_style_box(Hud.round_(Color(b[1], 0.97 * b[4]), 12), b[0]); draw_multiline_string(f, b[0].position + Vector2(8, 3.5 + f.get_ascent(fz)), b[2], HORIZONTAL_ALIGNMENT_LEFT, b[3] + 1, fz, -1, Color(Hud.INK, b[4]))
 	func say(id: int, s: String, long := 0.0) -> void: spots.erase(id); says[id] = [s, maxf(3.0 + s.length() * 0.09, long + 2.0)]      # time to read it, and then some
 	func rise(p: Vector3, s: String, c := Color(1, 0.90, 0.45), life := 1.8) -> void:
 		for f in floats: if f[0].distance_to(p) < 0.8 and f[2] > 1.1: p.y += 0.45
 		floats.append([p, s, life, c, 1.5 / life])
 	func _process(d: float) -> void:
+		fed_t -= d; if fed_t <= 0 and hud.sim: fed_t = 0.2; fed = River.joined(hud.sim) if hud.sim.digs.size() else {}
 		for k in says.keys(): says[k][1] -= d * (0.35 if k in wait else 1.0); if says[k][1] <= 0: says.erase(k)
 		for f in floats.duplicate(): f[2] -= d; f[0].y += d * 0.7 * f[4]; if f[2] <= 0: floats.erase(f)
 	func _draw() -> void:
@@ -1003,8 +1025,8 @@ class Over extends Control:
 		for q in s.digs:
 			var ps := PackedVector2Array(); for c in [Vector2(0.06, 0.06), Vector2(0.94, 0.06), Vector2(0.94, 0.94), Vector2(0.06, 0.94)]: ps.append(v.on_screen(Vector3(q.x + c.x, 0.04, q.y + c.y)))
 			if not Rect2(Vector2.ZERO, size).grow(40).has_point(ps[0]): continue
-			var dc: Color = {"dig": Color(0.30, 0.68, 0.90), "bridge": Color(0.95, 0.75, 0.35), "fill": Color(0.62, 0.42, 0.25)}[s.digs[q]]
-			draw_colored_polygon(ps, Color(dc, 0.34)); ps.append(ps[0]); draw_polyline(ps, Color(dc.lightened(0.25), 0.9), 1.5, true)
+			var dc: Color = {"dig": Color(0.30, 0.68, 0.90) if fed.has(q) else Color(0.62, 0.38, 0.16), "bridge": Color(0.95, 0.75, 0.35), "fill": Color(0.62, 0.42, 0.25)}[s.digs[q]]
+			draw_colored_polygon(ps, Color(dc, 0.5)); ps.append(ps[0]); draw_polyline(ps, Color(dc.lightened(0.25), 0.9), 1.5, true)
 		for q in s.marks:
 			var p := v.on_screen(Vector3(q.x + 0.5, 0.9, q.y + 0.5))
 			if Rect2(Vector2.ZERO, size).has_point(p): draw_circle(p, 13, Color(0.10, 0.08, 0.065, 0.80)); draw_texture_rect(Icons.tex("iaxe" if s.res_at(q) == "wood" else "ipick"), Rect2(p - Vector2(10, 10), Vector2(20, 20)), false)

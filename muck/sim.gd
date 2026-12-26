@@ -2,8 +2,10 @@ class_name Sim
 extends RefCounted
 ## All the rules. No drawing in here.
 
-enum {GRASS, WATER, ROCK, TREE, SAND, PATH, BRIDGE}
+enum {GRASS, WATER, ROCK, TREE, SAND, PATH, BRIDGE, DITCH}
 var digs := {}      # tile: dig, fill or bridge
+var beds := {}      # dug and still dry: how full the rain has got it
+var flow_t := 0.0
 var dug := {}       # tile: what it was before it was a river
 const TICK := 0.1
 
@@ -274,7 +276,7 @@ func _grid() -> void:
 	_a.update(); _a.setup(D.S)
 	for y in D.S: for x in D.S:
 		var t := ground(Vector2i(x, y))
-		if t in [WATER, ROCK, TREE]: _a.set_point_solid(Vector2i(x, y))
+		if t in [WATER, ROCK, TREE, DITCH]: _a.set_point_solid(Vector2i(x, y))
 		elif t == PATH: pass
 	for s in sites: _block(s, true)
 	for i in items: if i.t == "trap" and i.seen: _a.set_point_solid(Vector2i(i.pos))
@@ -684,7 +686,7 @@ func step(dt: float) -> void:
 			"witch": Hag.walk(self, u, dt)
 			"guest": Town.walk(self, u, dt)
 			_: _do_beast(u, dt)
-	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt)
+	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt); River.flow(self, dt)
 	_raids(dt)
 	_slow -= dt
 	if _slow <= 0:
@@ -1772,7 +1774,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

@@ -24,6 +24,32 @@ func _init() -> void:
 		s.step(0.1); s.events.clear()
 		for u in s.units: if u.alive and u.inside < 0 and s.ground(Vector2i(u.pos)) == Sim.WATER: bad.append("%s in the water" % u.kind)
 		if s.digs.is_empty(): break
+	# nothing runs into it unless it meets water: the rest waits for the sky
+	var beds := s.beds.size(); var early := s.dug.size() - beds; var joined := River.joined(s).size(); var t0 := s.time; var rained := false
+	for t in s.beds: if s.open(t) and s.ground(t) != Sim.BRIDGE: bad.append("walking in the bed")
+	var c := Sim.new(); if not c.restore(bytes_to_var(var_to_bytes(s.save()))) or c.beds != s.beds: bad.append("save of the bed")
+	for t in 6000:
+		if s.beds.is_empty(): break
+		took += 1; for u in s.folk(): u.food = maxf(u.food, 60); u.water = maxf(u.water, 60)
+		s.step(0.1); s.events.clear(); rained = rained or River.rain(s) > 0.0
+	if beds and (s.beds.size() or not rained and joined == 0): bad.append("rain did not fill it")
+	print("     %d filled by themselves, %d dry, full after %.0f s, rained %s" % [early, beds, s.time - t0, rained])
+	# and one that starts from the lake fills straight away
+	var lake := Vector2i(-1, -1); var shore: Array = []
+	for i in 9000:
+		var q := Vector2i(s.start + Vector2.from_angle(i * 2.4) * 0.5 * sqrt(i)); if s.ground(q) != Sim.WATER or s.dug.has(q): continue
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if shore.is_empty() and range(1, 5).all(func(k): return River.why(s, q + d * k, "dig") == "" and s.res_at(q + d * k) == ""): shore = range(1, 5).map(func(k): return q + d * k)
+		if shore.size(): break
+	if shore.size():
+		shore.reverse()      # from the dry end, so that it is a bed first
+		for t in shore: River.mark(s, t, "dig")
+		if River.joined(s).size() != 4: bad.append("not shown as joined")
+		s.digs.clear(); for t in shore: River.done(s, t, "dig")
+		if s.beds.is_empty(): bad.append("full before it met the lake")
+		var was_t := s.time; for t in 60: if s.beds.size(): River.flow(s, 0.1); s.time += 0.0
+		if s.beds.size(): bad.append("the lake did not run in")
+		s.events.clear()
+	else: bad.append("no lake")
 	var now := reach(s); var wet := s.terrain.count(Sim.WATER) - first.count(Sim.WATER); var over := s.terrain.count(Sim.BRIDGE)
 	for t in was: if not now.has(t) and s.ground(t) != Sim.WATER: bad.append("cut off %s" % t)
 	for b in s.sites: if not now.has(b.door()) and was.has(b.door()): bad.append("no way to the %s" % b.type)

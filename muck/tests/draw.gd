@@ -1,4 +1,7 @@
 extends "res://tests/more.gd"
+func shot(n: String) -> void:
+	if not OS.has_environment("OUT"): return
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [OS.get_environment("OUT"), n, "_f" if finger else ""])
 ## Rivers and bridges, drawn with a real mouse or a real finger
 func drag(a: Vector2, b: Vector2) -> void:
 	var f := get_viewport().get_final_transform(); a = f * a; b = f * b
@@ -25,8 +28,15 @@ func _ready() -> void:
 	m.go(Vector2(c) + Vector2(0.5, 0.5)); await still(); for n in m.hud.news.get_children(): n.free()
 	var f0: Vector2 = m.view.want_focus; await drag(at(Vector2(c) + Vector2(-1.5, 0.5), 0.0), at(Vector2(c) + Vector2(2.5, 0.5), 0.0))
 	ok("drawn %d tiles" % s.digs.size(), s.digs.size() >= 4 and s.digs.keys().all(func(t): return t.y == c.y)); ok("and the view stayed put", f0.distance_to(m.view.want_focus) < 0.05)
-	var one: Vector2i = s.digs.keys()[0]; await tap(at(Vector2(one) + Vector2(0.5, 0.5), 0.0)); ok("a tap takes one off", not s.digs.has(one)); await tap(at(Vector2(one) + Vector2(0.5, 0.5), 0.0)); ok("and puts it back", s.digs.has(one))
-	ok("they dig it", await run(1500, func(): return s.digs.is_empty())); var wet: Array = s.dug.keys().filter(func(t): return s.ground(t) == Sim.WATER); ok("%d wet" % wet.size(), wet.size() >= 3)
+	await rest(20); await shot("r1_drawn"); var one: Vector2i = s.digs.keys()[0]; await tap(at(Vector2(one) + Vector2(0.5, 0.5), 0.0)); ok("a tap takes one off", not s.digs.has(one)); await tap(at(Vector2(one) + Vector2(0.5, 0.5), 0.0)); ok("and puts it back", s.digs.has(one))
+	ok("they dig it", await run(1500, func(): return s.digs.is_empty())); ok("brown until it meets water", s.beds.size() == s.dug.size() or River.fed(s, one)); await rest(4); await shot("r2_bed")
+	var day := s.day()
+	for i in 24:
+		s.time = (day + i) * D.DAY + 18.0
+		if River.rain(s) > 0.9: break
+	m.speed = 0; await rest(4); ok("it rains", River.rain(s) > 0.9 and m.hud.wetter.visible); await shot("r3_rain")
+	for i in 200: River.flow(s, 0.3)
+	await rest(12); ok("the rain fills it", s.beds.is_empty()); await shot("r4_full"); var wet: Array = s.dug.keys().filter(func(t): return s.ground(t) == Sim.WATER); ok("%d wet" % wet.size(), wet.size() >= 3)
 	for u in s.units: if u.pos.distance_to(Vector2(c)) < 6: u.pos = s._free_near(s.start + Vector2(-8, 6))
 	await press("Bridge"); ok("bridges", m.river == "bridge"); for n in m.hud.news.get_children(): n.free()
 	if wet.size(): m.go(Vector2(wet[1]) + Vector2(0.5, 0.5)); await still(); await tap(at(Vector2(wet[1]) + Vector2(0.5, 0.5), 0.0)); ok("one asked for", s.digs.get(wet[1], "") == "bridge"); await run(900, func(): return s.digs.is_empty()); ok("and built", s.ground(wet[1]) == Sim.BRIDGE and s.open(wet[1]))

@@ -4,14 +4,42 @@ const TIME := {"dig": 3.0, "fill": 2.2, "bridge": 3.2}
 const PLANK := 4      # wood in a bridge you ask for
 const FAR := 26       # further round than this is as good as cut off
 static func wet(g: int) -> bool: return g == Sim.WATER or g == Sim.BRIDGE
+const ROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
+## Is there water standing in that tile, under a bridge or not? A bed that has been dug but not filled is in s.beds, with how full the rain has got it
+static func full(s: Sim, t: Vector2i) -> bool: return wet(s.ground(t)) and not s.beds.has(t)
+static func fed(s: Sim, t: Vector2i) -> bool: return ROUND.any(func(d): return full(s, t + d))
+## One shower in every three days, never in winter. How hard it is coming down, 0 to 1
+static func rain(s: Sim) -> float:
+	if s.season() == 3 or s.day() % 3 != absi(hash([s.land, s.day() / 3])) % 3 or s.day() == 0: return 0.0
+	var x := s.frac() * D.DAY - 9.0; return smoothstep(0.0, 2.5, x) * (1.0 - smoothstep(17.0, 20.0, x))
+## Water finds its way along a bed one tile at a time. What nothing runs into has to wait for the sky
+static func flow(s: Sim, dt: float) -> void:
+	if s.beds.is_empty(): return
+	s.flow_t -= dt; if s.flow_t > 0: return
+	s.flow_t = 0.3; var r := rain(s) * 0.3 / 13.0; var now: Array = []
+	for t in s.beds: s.beds[t] += r; if s.beds[t] >= 1.0 or fed(s, t): now.append(t)
+	for t in now:
+		s.beds.erase(t); if s.ground(t) == Sim.DITCH: s.terrain[t.y * D.S + t.x] = Sim.WATER
+		s.ev("dug", {"t": t, "at": Vector2(t) + Vector2(0.5, 0.5), "g": s.ground(t), "run": true, "first": t == now[0]})
+	if now.size() and s.beds.is_empty(): s.note("The river is full." if s.dug.size() > 3 else "There is water in it.", "good", Vector2(now[0]))
+	s._nice_t = -99.0 if now.size() else s._nice_t
+## Which of the tiles drawn or dug will have water run into them, without waiting for rain
+static func joined(s: Sim) -> Dictionary:
+	var o := {}; var q: Array = []; var bed := func(t: Vector2i) -> bool: return s.digs.get(t, "") == "dig" or s.beds.has(t)
+	for t in s.digs.keys() + s.beds.keys(): if bed.call(t) and not o.has(t) and fed(s, t): o[t] = true; q.append(t)
+	while q.size():
+		var t: Vector2i = q.pop_back()
+		for d in ROUND: if not o.has(t + d) and bed.call(t + d): o[t + d] = true; q.append(t + d)
+	return o
 ## Why this cannot be done to that tile. "" when it can
 static func why(s: Sim, t: Vector2i, k: String) -> String:
 	if t.x < 2 or t.y < 2 or t.x > D.S - 3 or t.y > D.S - 3: return "That is the edge of the world"
 	if not s.seen(t): return "Nobody has been there yet"
 	var g := s.ground(t)
-	if k == "bridge": return "" if g == Sim.WATER else "A bridge needs water under it"
-	if k == "fill": return "" if s.dug.has(t) and wet(g) else ("That water was here first" if wet(g) else "There is nothing to fill in")
+	if k == "bridge": return "" if g in [Sim.WATER, Sim.DITCH] else "A bridge needs a river under it"
+	if k == "fill": return "" if s.dug.has(t) and (wet(g) or g == Sim.DITCH) else ("That water was here first" if wet(g) else "There is nothing to fill in")
 	if g == Sim.WATER: return "That is wet already"
+	if g == Sim.DITCH: return "That is dug already"
 	var o := s.at(t)
 	if o: return "The %s is in the way" % Long.title(o.type, o.style).to_lower()
 	if s.plans.any(func(p): return Rect2i(p.tile, Vector2i(D.B[p.type].w, D.B[p.type].h)).has_point(t)): return "Something is to be built there"
@@ -79,15 +107,16 @@ static func cuts(s: Sim, t: Vector2i) -> bool:
 	s._a.set_point_solid(t, was); return bad
 static func done(s: Sim, t: Vector2i, k: String) -> void:
 	var g := s.ground(t); var to := Sim.WATER; s.digs.erase(t)
-	if k == "fill": to = s.dug[t]; s.dug.erase(t)
+	if k == "fill": to = s.dug[t]; s.dug.erase(t); s.beds.erase(t)
 	elif k == "bridge": to = Sim.BRIDGE; s.wood -= PLANK
 	else:
-		if not s.dug.has(t) and not wet(g): s.dug[t] = g; s.count("dug", 1)
+		if not s.dug.has(t) and not wet(g): s.dug[t] = g; s.count("dug", 1); s.beds[t] = 0.0; s.flow_t = maxf(s.flow_t, 0.3)
+		if s.beds.has(t): to = Sim.DITCH
 		if cuts(s, t):
 			to = Sim.BRIDGE
 			if g == Sim.BRIDGE: s.note("They need that bridge. It is the only way across.", "", Vector2(t))
-	s.terrain[t.y * D.S + t.x] = to; s._a.set_point_solid(t, to == Sim.WATER); s.shut.clear(); s._nice_t = -99.0
-	if to == Sim.WATER:
+	s.terrain[t.y * D.S + t.x] = to; s._a.set_point_solid(t, to in [Sim.WATER, Sim.DITCH]); s.shut.clear(); s._nice_t = -99.0
+	if to in [Sim.WATER, Sim.DITCH]:
 		for u in s.units:
 			if not u.alive or u.inside >= 0: continue
 			if Vector2i(u.pos) == t: u.pos = s._free_near(u.pos); u.path = []; u.goal = Vector2i(-1, -1)
@@ -96,5 +125,5 @@ static func done(s: Sim, t: Vector2i, k: String) -> void:
 ## How much of the water near there was put there on purpose, 0 to 1
 static func by(s: Sim, c: Vector2, r := 6.0, full := 10.0) -> float:
 	var n := 0.0
-	for t in s.dug: if c.distance_squared_to(Vector2(t) + Vector2(0.5, 0.5)) < r * r: n += 1.0
+	for t in s.dug: if not s.beds.has(t) and c.distance_squared_to(Vector2(t) + Vector2(0.5, 0.5)) < r * r: n += 1.0
 	return minf(1.0, n / full)

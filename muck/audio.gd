@@ -65,6 +65,9 @@ const TUNES := {-2: "music_cave", -1: "music_nile", 1: "music_wigs", 2: "music_s
 func _tune(n: String) -> void:
 	if loops.has(n): return
 	var p := AudioStreamPlayer.new(); var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; p.stream = s; p.volume_db = -60; add_child(p); p.play(); loops[n] = p
+func rain(dt: float, k: float) -> void:
+	if k > 0.0: _tune("amb_rain")
+	if loops.has("amb_rain"): _to("amb_rain", k, dt, 0.42 * sound)
 func mood(dt: float, night: float, winter: bool, era := 0) -> void:
 	hush = move_toward(hush, 1.0 if mouth.playing else 0.0, dt * 3.0); var music := music * (1.0 - 0.55 * hush)
 	_to("amb_day", 0.0 if winter else 1.0 - night, dt, 0.5 * sound); _to("amb_night", 0.0 if winter else night, dt, 0.5 * sound); _to("amb_winter", 1.0 if winter else 0.0, dt, 0.5 * sound)

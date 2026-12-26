@@ -62,6 +62,7 @@ func _ready() -> void:
 	hud = Hud.new(self); add_child(hud)
 	get_window().size_changed.connect(resize)
 	resize(); audio.fetch(hud.phone); title()
+	if OS.has_feature("web") and JavaScriptBridge.eval("navigator.standalone === true", true): hud.inset = 24.0
 	if OS.has_feature("web"): pad_cb = JavaScriptBridge.create_callback(func(a: Array): pad(str(a[0]), float(a[1]), float(a[2]))); JavaScriptBridge.get_interface("window").muckPad(pad_cb)
 
 func resize() -> void:
@@ -162,7 +163,7 @@ func _process(dt: float) -> void:
 			hud.ending()
 	view.refresh(dt, gs)
 	if screen == "play": hud.refresh(dt); _noises(dt); _nookie(dt)
-	audio.mood(dt, view.night_k(), sim.season() == 3, sim.era if sim.long else 0)
+	audio.mood(dt, view.night_k(), sim.season() == 3, sim.era if sim.long else 0); audio.rain(dt, River.rain(sim) if screen == "play" and speed > 0 else 0.0)
 
 func _keys(dt: float) -> void:
 	if hud.modal: return
@@ -280,7 +281,7 @@ func _event(e: Dictionary) -> void:
 		"placed": audio.play("place")
 		"chop": audio.play("chop" if e.kind == "wood" else "chip", 0.55 * near.call(e.at), 0.1, 0.09)
 		"spade": audio.play("dig" if e.k != "bridge" else "hammer", 0.5 * near.call(e.at), 0.12)
-		"dug": audio.play("glug" if River.wet(e.g) else "stomp", 0.6 * near.call(e.at), 0.1)
+		"dug": if not e.has("run") or e.first: audio.play("glug" if River.full(sim, e.t) else "stomp", 0.6 * near.call(e.at), 0.1)
 		"felled": audio.play("timber" if e.kind == "wood" else "stomp", 0.75 * near.call(e.at), 0.08)
 		"built": audio.play("built", 0.8)
 		"rebuilt": view.remake(e); audio.play("built", 0.45 * near.call(e.at), 0.1, 0.5)

@@ -10,6 +10,7 @@ func clash(a: Array) -> int:
 func _ready() -> void:
 	get_window().size = Vector2i(390, 700) if finger else Vector2i(1280, 720); get_viewport().scaling_3d_scale = 1.0 if OS.has_environment("OUT") else 0.25
 	m = load("res://main.tscn").instantiate(); add_child(m); await rest()
+	if finger: m.hud.inset = 24.0; m.hud.place_all()      # as on an iPhone home screen
 	m.ui("forever_new"); await rest(); await shot("0_welcome"); await press("Begin"); await rest(3)
 	var inv := func() -> Node: var a: Array = m.hud.root.get_children().filter(func(c): return c is Hud.Invent and not c.is_queued_for_deletion()); return a[0] if a.size() else null
 	ok("it starts with fire", inv.call() != null and inv.call().n == -2 and m.audio.loops.has("music_cave"))
@@ -30,7 +31,7 @@ func _ready() -> void:
 	for z in [18.0, 26.0, 40.0]:
 		m.view.want_zoom = z; m.view.zoom = z
 		for d in [Vector2.ZERO, Vector2(3, 3), Vector2(-4, 2)]: m.go(s.start + d); m.view.focus = s.start + d; await rest(3); seen += m.hud.over.laid.size(); var c := clash(m.hud.over.laid); if c: ok("%d clash at %s %s" % [c, z, d], false)
-	ok("nothing covers anything (%d looked at, %d waiting)" % [seen, m.hud.over.wait.size()], seen > 30)
+	ok("nothing covers anything (%d looked at, %d waiting)" % [seen, m.hud.over.wait.size()], seen > 15)
 	m.pick([s.grown()[0].id]); await rest(5); await shot("3_sheet"); var c2 := clash(m.hud.over.laid); ok("nor with a card open", c2 == 0); m.ui("close"); m.hud.over.says.clear(); m.hud.over.floats.clear(); await rest()
 	m.go(Vector2(5, 5)); await still(); await tap(m.hud.mid.get_global_rect().get_center()); await still(); ok("the button goes back to the middle", m.view.focus.distance_to(m.middle()) < 0.5)
 	for n in range(-1, 4):

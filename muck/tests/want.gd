@@ -29,7 +29,7 @@ func _ready() -> void:
 	ok("built free %s %s %s" % [s.plans, s.gold - g, m.placing], s.gold == g and s.wood == w and s.of(kind, false).size() == 1); m.ui("close")
 	for k in ["horse", "stone", "bath", "finder"]: s.dream = {"k": "dairy", "n": 0, "t": 0.0}; s.caller = {"k": k}; m.hud.caller(); await rest(5); await shot("w6_" + k); await press(Dream.words(s).opts[-1][0]); ok("%s answered" % k, s.caller.is_empty()); if m.hud.modal: m.ui("resume")
 	# what it wants to be
-	s.dream = {}; s.jobs_done = 3; m.speed = 0; m.hud.sig = "-"; await rest(20); await press("Choose an ambition"); await rest(3); await shot("w7_choose"); await press("Choose this"); ok("chosen: %s" % s.dream, s.dream.get("k", "") == "dairy"); await rest(20); await shot("w8_goals")
+	s.dream = {}; s.jobs_done = 3; m.speed = 0; m.hud.sig = "-"; await rest(20); await tap(m.hud.goals.get_child(0).get_global_rect().get_center()); await rest(5); await shot("w7_jobs"); await press("Choose an ambition"); await rest(3); await shot("w7_choose"); await press("Choose this"); ok("chosen: %s" % s.dream, s.dream.get("k", "") == "dairy"); await rest(20); await shot("w8_goals")
 	for e in range(-2, 4):
 		s.era = e; m.ui("close"); m.ui("tab", "build"); await rest(5); var wide: Array = m.hud.live.cards.filter(func(c): return c[2].get_child(1).get_minimum_size().x > 110).map(func(c): return c[1]); ok("names fit their cards %s %s" % [e, wide], wide.is_empty()); if e == 1: await shot("w5_cards")
 	s.era = 0; m.ui("close"); m.ui("tab", "build"); await rest(4); ok("its own building is for sale", m.hud.live.cards.any(func(c): return c[1] == "dairy")); m.ui("close")

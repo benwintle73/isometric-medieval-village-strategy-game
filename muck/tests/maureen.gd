@@ -19,7 +19,7 @@ func _ready() -> void:
 		if FileAccess.file_exists("user://muck.save"): DirAccess.remove_absolute("user://muck.save")
 		m = load("res://main.tscn").instantiate(); add_child(m); await rest(); await begin(); var s: Sim = m.sim; var her: U = Maureen.cow(s)
 		ok("%s: she is here, crowned, not a goal met" % how, her != null and her.look == 100 and s.goal_text(["maureen", 1])[1] == 0)
-		await tap(m.hud.goals.get_child(0).get_global_rect().get_center()); await rest(20); ok("tap People and it says why: %s" % [s.growth()], m.hud.tab == "grow" and "Dawn in" in m.hud.live.dawn.text); m.ui("close"); await rest()
+		await tap(m.hud.goals.get_child(0).get_global_rect().get_center()); await rest(5); await tap(m.hud.goals.get_child(1).get_global_rect().get_center()); await rest(20); ok("tap People and it says why: %s" % [s.growth()], m.hud.tab == "grow" and "Dawn in" in m.hud.live.dawn.text); m.ui("close"); await rest()
 		var u: U = s.grown()[0]; u.pos = s.start + Vector2(1, 3); u.inside = -1; her.pos = s.start + Vector2(-3, 4); her.wait = 30.0; m.go(s.start + Vector2(-1, 3)); await still()
 		await tap(at(u.pos, 0.5)); if not u.id in m.picked: m.pick([u.id]); await rest()
 		await tap(at(her.pos, 0.5)); ok("sent for her: %s" % u.task, u.task.get("k", "") == "herd" and u.task.u == her.id)

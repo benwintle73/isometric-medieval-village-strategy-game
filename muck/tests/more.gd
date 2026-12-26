@@ -1,7 +1,7 @@
 extends "res://tests/wed.gd"
 ## Pigs, sheep, stables and kennels, with a real mouse or a real finger
 func open_game() -> Sim:
-	get_window().size = Vector2i(390, 700) if finger else Vector2i(1280, 720); get_viewport().scaling_3d_scale = 0.25
+	get_window().size = Vector2i(390, 700) if finger else Vector2i(1280, 720); get_viewport().scaling_3d_scale = 1.0 if OS.has_environment("OUT") else 0.25
 	if FileAccess.file_exists("user://endless.save"): DirAccess.remove_absolute("user://endless.save")
 	m = load("res://main.tscn").instantiate(); add_child(m); await rest(); await press("Endless"); await rest(20)
 	if m.hud.modal: await press("Begin")

@@ -23,6 +23,7 @@ void fragment() {
 	vec4 s = texture(splat, p / n); vec3 mud = mix(vec3(0.45, 0.33, 0.21), vec3(0.54, 0.41, 0.27), f), hard = mix(vec3(0.60, 0.58, 0.54), vec3(0.42, 0.43, 0.45), clamp(paved - 2.0, 0.0, 1.0)) * (0.92 + 0.16 * f);
 	c = mix(c, mix(mud, hard, clamp(paved, 0.0, 1.0)), k == 1.0 ? 0.0 : max(smoothstep(0.30, 0.65, s.a + (f - 0.5) * 0.2) * 0.9, s.r * 0.75));
 	if (k == 1.0) { c = mix(vec3(0.34, 0.52, 0.55), vec3(0.12, 0.27, 0.36), smoothstep(0.3, 1.0, w) * (0.75 + 0.25 * g)); c += 0.07 * smoothstep(0.80, 0.92, sin(p.y * 6.0 + vn(p * 1.3) * 7.0)) * w; }
+	if (k == 7.0) c = mix(vec3(0.36, 0.25, 0.15), vec3(0.46, 0.33, 0.20), f);      // dug, no water yet
 	if (kind(p) == 6.0) c = mix(vec3(0.62, 0.45, 0.26), vec3(0.42, 0.29, 0.16), step(0.72, fract((p.x + p.y) * 2.5)));
 	if (k == 2.0) c = mix(c, vec3(0.40, 0.39, 0.36), 0.7);
 	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {      // shadows first

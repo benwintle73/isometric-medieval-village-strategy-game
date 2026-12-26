@@ -62,6 +62,7 @@ func _ready() -> void:
 				m.view.show_sim(q); m.view.want_zoom = 15; m.view.zoom = 15; m.view.focus = g; m.view.want_focus = g; m.hud.over.hide()
 				for i in 24: await get_tree().process_frame
 				await shot(s)
+			"which": m.hud.which({"k": "endless", "here": "Year 34, 22 people", "there": "Year 41, 30 people", "ago": 9000}); await shot(s); m.hud.shut()
 			"speed": m.hud.speeds(); await shot(s); m.ui("resume")
 			"whodog": var dg: U = m.sim.pets("dog")[0]; m.picked = [dg.id]; m._reopen(); await shot(s)
 			"bed": m.ui("close"); m.site_id = m.sim.of("flowers")[0].id; m._reopen(); await shot(s)

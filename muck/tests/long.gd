@@ -2,7 +2,7 @@ extends SceneTree
 ## The endless village, played by the bot. R which game, YEARS how long, V=1 for the news
 func _init() -> void:
 	seed(int(OS.get_environment("R")) if OS.has_environment("R") else 1)
-	var s := Sim.new(); s.new_game(3, 100 + randi() % 1000, false, true); var end := float(OS.get_environment("YEARS") if OS.has_environment("YEARS") else "150") / D.AGE
+	Long.hurry = 5.2; var s := Sim.new(); s.new_game(3, 100 + randi() % 1000, false, true); var end := float(OS.get_environment("YEARS") if OS.has_environment("YEARS") else "150") / D.AGE
 	var t := 0; var clock := Time.get_ticks_msec(); var worst := 0; var kinds := {}; var lost := 0; var dry := 0.0; var kept: Array = []
 	while s.time < end and Time.get_ticks_msec() - clock < 52000:
 		if t % 20 == 0 and OS.get_environment("IDLE") == "": s.price = 1; Bot.act(s)

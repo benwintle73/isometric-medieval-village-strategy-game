@@ -563,6 +563,26 @@ func title(cont: bool) -> void:
 	if tall or not phone: logo.position = Vector2((W - lw) * 0.5, H * 0.10); bs.position = Vector2((W - bw.x) * 0.5, minf(H * (0.70 if tall else 0.72), H - bw.y - 24))
 	else: bs.position = Vector2(18 + (lw - bw.x) * 0.5, H - bw.y - 18); logo.position = Vector2(18, maxf(4, (bs.position.y - lw * 0.44) * 0.5))
 
+	cloud_mark()
+
+## Who is logged in, top right of the title
+var mark: Button
+func cloud_mark() -> void:
+	if mark and is_instance_valid(mark): mark.queue_free(); mark = null
+	if main.screen != "title" or not main.cloud.able(): return
+	mark = button(main.cloud.name_ if main.cloud.on() else "Log in", PAPER, func(): main.ui("cloud"), "", 18); root.add_child(mark); if modal: root.move_child(mark, modal.get_index())
+	mark.position = Vector2(W - mark.get_combined_minimum_size().x - 12, 12)
+func cloud_box() -> void:
+	var v := _modal(400, [button("Back", GREEN, func(): shut(), "", 20)]); v.add_child(text(main.cloud.name_, 28, INK, head_font))
+	v.add_child(fold(text("Your villages are kept online. Log in with the same name on your phone, tablet or computer and carry on where you left off.", 17, INK)))
+	v.add_child(button("Log out", PAPER, func(): main.cloud.leave(); shut()))
+## Two different villages under one name: which goes on?
+func which(c: Dictionary) -> void:
+	var ago: int = c.ago; var when := "just now" if ago < 120 else ("%d minutes ago" % (ago / 60) if ago < 7200 else ("%d hours ago" % (ago / 3600) if ago < 172800 else "%d days ago" % (ago / 86400)))
+	var v := _modal(440, []); v.add_child(text("Which village?", 28, INK, head_font))
+	v.add_child(fold(text("You have played on two devices. Pick the one to carry on with. It replaces the other." if c.there != "" else "This village was finished on another device.", 17, INK)))
+	for q in [["This device", c.here, "", true], ["The other device", c.there, ", " + when, false]]:
+		v.add_child(text(q[0], 16, SOFT, bold_font)); v.add_child(button((q[1] if q[1] != "" else "Finished") + q[2], GREEN if q[3] else BLUE, func(): shut(); main.cloud.choose(q[3]), "", 18))
 func campaign(unlocked: int, part := -1) -> void:
 	clear(); size_up()
 	if part < 0: part = 1 if unlocked >= D.PART else 0

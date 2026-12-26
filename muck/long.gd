@@ -5,11 +5,12 @@ const CROWD := 170               # nobody is born past this, so a phone can keep
 const LAND := {"id": "long", "name": "Forever", "seed": 1, "gold": 420, "men": 3, "women": 3, "cows": 5, "tame": 1, "goal": [],
 	"build": ["hut", "well", "coop", "pasture", "field", "bakery", "tower", "church", "wizard"], "have": ["hut", "hut", "well", "coop"], "wild": 1, "raid": ["mix", 150.0, 1]}
 
-const AGES := [
+static var hurry := 1.0      # the tests get through the years faster
+const AGES := [      # eleven seconds to a year: about forty minutes each at the normal speed
 	{"name": "Mud and Thatch", "from": 0},
-	{"name": "Brick and Slate", "from": 40, "say": "Somebody has found out how to bake mud. They are calling it brick and they will not stop talking about it.\n\nThe village is being rebuilt, one house at a time. The wizard has bought a telescope. He says it is for the stars."},
-	{"name": "Steam and Soot", "from": 85, "say": "A man has boiled a kettle so hard that it did some work. Now everybody wants one.\n\nThere will be chimneys. There will be a police station with a clock on it, so that people know exactly how late the police are. Two families can share a house if they do not mind hearing each other."},
-	{"name": "Glass and Concrete", "from": 135, "say": "Welcome to the modern world. It has flat roofs that leak, cars that do not start and bread in bags.\n\nThree families can share a building now. The cows have a solar panel. The wizard has a very large dish and has stopped explaining himself."},
+	{"name": "Brick and Slate", "from": 200, "say": "Somebody has found out how to bake mud. They are calling it brick and they will not stop talking about it.\n\nThe village is being rebuilt, one house at a time. The wizard has bought a telescope. He says it is for the stars."},
+	{"name": "Steam and Soot", "from": 440, "say": "A man has boiled a kettle so hard that it did some work. Now everybody wants one.\n\nThere will be chimneys. There will be a police station with a clock on it, so that people know exactly how late the police are. Two families can share a house if they do not mind hearing each other."},
+	{"name": "Glass and Concrete", "from": 700, "say": "Welcome to the modern world. It has flat roofs that leak, cars that do not start and bread in bags.\n\nThree families can share a building now. The cows have a solar panel. The wizard has a very large dish and has stopped explaining himself."},
 ]
 const NAMES := {
 	"hut": ["Hut", "Brick House", "Terraced House", "Modern Home"], "well": ["Well", "Village Pump", "Water Tank", "Water Tower"], "coop": ["Hen House", "Poultry House", "Egg Shed", "Egg Farm"],
@@ -173,11 +174,11 @@ static func tick(s: Sim) -> void:
 		s.gold = maxi(s.gold, 150); s.note("Two strangers have found an empty village. They have moved in and changed the locks.", "good", s.start)
 	# the years
 	var want := 0
-	for i in AGES.size(): if s.year() >= AGES[i].from: want = i
+	for i in AGES.size(): if s.year() * hurry >= AGES[i].from: want = i
 	if want > s.era: s.era = want; s.ev("age", {"n": want})
 	s.fix_t -= 0.5
 	if s.fix_t <= 0:
-		s.fix_t = 2.5
+		s.fix_t = 25.0 / hurry      # one house at a time
 		var old := s.sites.filter(func(b): return b.done and b.style < s.era and b.type != "field" and not b.type in D.ALWAYS)
 		if old.size():
 			old.sort_custom(func(a, b): return a.mid().distance_squared_to(s.start) < b.mid().distance_squared_to(s.start))

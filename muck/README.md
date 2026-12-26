@@ -7,7 +7,7 @@ Play: https://benwintle73.github.io/isometric-medieval-village-strategy-game/muc
 
 Sixteen missions, in two parts. Chop trees, dig stone, sow in spring, lure cows into a pasture, sell people their own dinner, tax them, train soldiers, wizards and priests, and do not upset the giant.
 
-**Endless** is the other way to play: one village on a bigger map, no missions and no end. Jobs keep arriving (up to three at once), the village grows from a Puddle to a Great City, and every 40 to 50 years the buildings, streets and clothes move on: thatch, then brick and slate, then steam and soot, then glass and concrete. It keeps its own save, next to the campaign. See `long.gd`; the later buildings come from `tools/art/ages.py`.
+**Endless** is the other way to play: one village on a bigger map, no missions and no end. Jobs keep arriving (up to three at once), the village grows from a Puddle to a Great City, and every 200 years or so (about forty minutes at normal speed) the buildings, streets and clothes move on: thatch, then brick and slate, then steam and soot, then glass and concrete. It keeps its own save, next to the campaign. See `long.gd`; the later buildings come from `tools/art/ages.py`.
 
 | | Computer | Phone |
 |---|---|---|
@@ -16,6 +16,8 @@ Sixteen missions, in two parts. Chop trees, dig stone, sow in spring, lure cows 
 | Look around | Right drag or WASD, wheel | Drag, pinch |
 | Pause, speed | Space, 1 to 5 | The arrow, top right: Slowest to Fastest |
 
+**Log in** (top right of the title) takes a made-up name and a password, no email, and keeps both villages and the campaign progress in step between phone, tablet and computer. Nobody has to: without it everything stays on the device, and it carries on without internet. `cloud.gd` is the game's end, `tools/cloud.sql` the other: a Supabase database that hands out nothing except through six functions, passwords only as bcrypt. The key in `cloud.gd` is the publishable one.
+
 ## From source
 
 Open this folder in Godot 4.8. Rules: `defs.gd sim.gd unit.gd site.gd`. Picture: `view.gd puppet.gd body.gd scan.gd shaders/`. Interface: `hud.gd main.gd`.
@@ -23,6 +25,7 @@ Open this folder in Godot 4.8. Rules: `defs.gd sim.gd unit.gd site.gd`. Picture:
     tools/check.sh     every script compiles
     tools/long.sh      the bot plays the endless village through all four ages
     tools/play.sh      a bot plays all sixteen missions (SEED=n another map, IDLE=1 do nothing and lose)
+    tools/cloud.sh     two devices and one login, against a stand-in for the server
     tools/rules.sh     fences hold and couples keep to their own, over long games
     tools/hands.sh     real mouse and finger events through the whole game
     tools/art/         rebuilds the models and textures

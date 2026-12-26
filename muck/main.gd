@@ -8,6 +8,7 @@ var view := View.new()
 var audio := Audio.new()
 var icons := Icons.new()
 var hud: Hud
+var cloud: Cloud
 var speed := 3               # 0 stopped, then a place in PACE
 var last_speed := 3
 var pace := 3                # the one they chose, kept for next time
@@ -53,6 +54,7 @@ func _ready() -> void:
 	if unlocked == D.PART - 1 and not c.has_section_key("me", "parts"): unlocked = D.PART      # there was no telling who had finished the first part, so let them on
 	if OS.has_environment("MUCK_ALL"): unlocked = int(OS.get_environment("MUCK_ALL")) if OS.get_environment("MUCK_ALL") != "1" else D.M.size() - 1
 	add_child(icons); add_child(view); add_child(audio)
+	cloud = Cloud.new(self); add_child(cloud)
 	hud = Hud.new(self); add_child(hud)
 	get_window().size_changed.connect(resize)
 	resize(); audio.fetch(hud.phone); title()
@@ -81,7 +83,8 @@ func save() -> void:
 	if f: f.store_var(sim.save()); f.close()
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: save(); get_tree().quit()
-	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]: save()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]: save(); if cloud: cloud.sync()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and cloud: cloud.sync()
 
 # ------------------------------------------------------------------ screens
 
@@ -99,7 +102,7 @@ func title() -> void:
 	for q in [["wizard", "wizard"], ["soldier", "tower"]]: s.grown().filter(func(u): return u.job == "")[0].job = q[0]
 	for u in s.folk(): u.mood = 90; u.food = 100; u.water = 100
 	s.time = 12.0; s._reveal(s.start, 26)
-	sim = s; view.show_sim(s); hud.title(_has_save()); _title_cam(); speed = 3
+	sim = s; view.show_sim(s); hud.title(_has_save()); _title_cam(); speed = 3; cloud.sync()
 func _title_cam() -> void:
 	view.shift = Vector2(0, -0.02) if hud.tall or not hud.phone else Vector2(-0.26, 0); view.want_zoom = 40.0 if hud.tall else 30.0; view.zoom = view.want_zoom
 
@@ -145,11 +148,12 @@ func _process(dt: float) -> void:
 		if site_id >= 0 and sim.site(site_id) == null: ui("close")
 		view.picked = picked
 		_ghost()
-		save_t -= dt; if save_t <= 0: save_t = 30; save()
+		save_t -= dt; if save_t <= 0: save_t = 30; save(); cloud.nudge()
 		if sim.result != "" and not ended and not sim.free:
 			ended = true; ui("close"); audio.play(sim.result if sim.result == "win" else "lose")
 			if sim.result == "win": unlocked = maxi(unlocked, mini(D.M.size() - 1, sim.mission + 1)); prefs()
 			if _has_save(): DirAccess.remove_absolute(SAVE)
+			cloud.sync()
 			hud.ending()
 	view.refresh(dt, gs)
 	if screen == "play": hud.refresh(dt); _noises(dt); _nookie(dt)
@@ -300,12 +304,14 @@ func ui(what: String, v = null) -> void:
 		"campaign": save(); screen = "campaign"; reset_ui(); hud.campaign(unlocked)
 		"title": title()
 		"continue":
+			if cloud.busy: await cloud.done; if screen != "title" or hud.modal: return
 			var f := FileAccess.open(SAVE, FileAccess.READ); var s := Sim.new()
 			if f and s.restore(f.get_var()): start(s.mission, s)
 			else: hud.title(false)
 		"mission": start(v); hud.letter(v, "begin_now")
 		"begin": start(v); hud.letter(v, "begin_now")
 		"forever":
+			if cloud.busy: await cloud.done; if screen != "title" or hud.modal: return
 			var f := FileAccess.open(SAVE2, FileAccess.READ); var s := Sim.new()
 			if f and s.restore(f.get_var()): start(s.mission, s)
 			else: ui("forever_new")
@@ -315,6 +321,7 @@ func ui(what: String, v = null) -> void:
 		"begin_now": hud.shut(); speed = pace
 		"resume": hud.shut(); if speed == 0: speed = last_speed
 		"menu": hud.menu()
+		"cloud": hud.cloud_box() if cloud.on() else cloud.form()
 		"leave": save(); title()
 		"quit": ui("campaign")
 		"free": sim.free = true; ended = false; hud.shut(); hud.sig = "-"

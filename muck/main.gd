@@ -40,6 +40,8 @@ var fling := Vector2.ZERO
 var slow_t := 0.0
 var eased := false               # it was struggling, so it draws a little less
 var gathering := false
+var river := ""      # dig, bridge or fill, while drawing one
+var stroke := Vector2(-1, -1)
 var noise_t := 2.0
 var last_noise := {}
 var poked := 0
@@ -116,7 +118,7 @@ func start(n: int, s: Sim = null, forever := false) -> void:
 	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever)
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = pace; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)
-func reset_ui() -> void: gathering = false; picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
+func reset_ui() -> void: gathering = false; river = ""; stroke = Vector2(-1, -1); picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
 
 # ------------------------------------------------------------------ every frame
 
@@ -144,7 +146,7 @@ func _process(dt: float) -> void:
 	view.visible = screen != "campaign"
 	if screen == "play":
 		_keys(dt)
-		if pressed and not moved and not held and Time.get_ticks_msec() / 1000.0 - press_t > 0.42 and fingers.size() == 1 and placing == "" and spell == "": held = true; _hold(press_at)
+		if pressed and not moved and not held and Time.get_ticks_msec() / 1000.0 - press_t > 0.42 and fingers.size() == 1 and placing == "" and spell == "" and river == "": held = true; _hold(press_at)
 		if fling.length() > 0.02 and not pressed: view.want_focus += fling * dt; fling = fling.lerp(Vector2.ZERO, minf(1, dt * 6))
 		if picked.any(func(i): return sim.unit(i) == null or not sim.unit(i).alive):
 			picked = picked.filter(func(i): return sim.unit(i) != null and sim.unit(i).alive); _reopen()
@@ -277,6 +279,8 @@ func _event(e: Dictionary) -> void:
 		"season": hud.say(D.SEASONS[e.s] + ".", ""); audio.play("page", 0.8)
 		"placed": audio.play("place")
 		"chop": audio.play("chop" if e.kind == "wood" else "chip", 0.55 * near.call(e.at), 0.1, 0.09)
+		"spade": audio.play("dig" if e.k != "bridge" else "hammer", 0.5 * near.call(e.at), 0.12)
+		"dug": audio.play("glug" if River.wet(e.g) else "stomp", 0.6 * near.call(e.at), 0.1)
 		"felled": audio.play("timber" if e.kind == "wood" else "stomp", 0.75 * near.call(e.at), 0.08)
 		"built": audio.play("built", 0.8)
 		"rebuilt": view.remake(e); audio.play("built", 0.45 * near.call(e.at), 0.1, 0.5)
@@ -416,6 +420,8 @@ func ui(what: String, v = null) -> void:
 				if c: sim.cast(c.id, v, c.pos + (Vector2(1.5, 1.5) if v == "cow" else Vector2.ZERO))
 			else: spell = v; hud.open_aim(v)
 		"gather": reset_ui(); gathering = true; hud.open_gather()
+		"river": reset_ui(); river = v if v is String and v in River.TIME else "dig"; hud.open_river()
+		"river_off": sim.digs.clear(); audio.play("click")
 		"gather_near":
 			var n := sim.mark_near(sim.start, v, 5); audio.play("pick" if n else "bad")
 			if n == 0: hud.say("None in sight. Go and look further off.", "bad")
@@ -497,6 +503,12 @@ func _tap(p: Vector2) -> void:
 		if not touch: _ghost(); ui("confirm")
 	elif spell != "": _aim(p)
 	elif gathering: _mark(p)
+	elif river != "":
+		var t := Vector2i(view.ground_at(p).floor())
+		if sim.digs.has(t): River.mark(sim, t, river, false); audio.play("click")
+		else:
+			var e := River.mark(sim, t, river); audio.play("pick" if e == "" else "bad")
+			if e != "": hud.say(e + ".", "bad")
 	else:
 		var h := under(p)
 		if picked.size() and picked_units().all(func(u): return u.kind == "folk"):      # somebody is chosen, so this is where they go
@@ -512,6 +524,13 @@ func _chase(b: U) -> void:
 	var n := sim.rally(b.id)
 	if n: hud.over.rise(Vector3(b.pos.x, 1.2, b.pos.y), "Get it!", Color(1, 0.55, 0.4)); audio.play("clang", 0.5)
 	else: hud.say("That is a job for soldiers. Build a guard tower." if not b.kind in D.SMALL else "Nobody is near enough to help.", "bad")
+## Drawn with a finger, or with the button held down
+func _draw_river(p: Vector2) -> void:
+	var g := view.ground_at(p); var from := stroke if stroke.x >= 0 else view.ground_at(press_at); stroke = g; var n := 0
+	for i in range(0, int(from.distance_to(g) * 3.0) + 1):
+		var a := Vector2i(from.lerp(g, i / maxf(1.0, floorf(from.distance_to(g) * 3.0))).floor())
+		if not sim.digs.has(a) and River.mark(sim, a, river) == "": n += 1
+	if n: audio.play("pick", 0.35)
 func _mark(p: Vector2) -> void:
 	var h := under(p)
 	if h.has("t"): var on: bool = not sim.marks.has(h.t); sim.mark(h.t, on); audio.play("pick" if on else "click")
@@ -592,7 +611,7 @@ func _tip(dt: float) -> void:
 	var p := get_viewport().get_mouse_position()
 	if spell != "": hud.over.tip = D.SPELL[spell].name; return
 	var us := picked_units().filter(func(u): return u.kind == "folk")
-	if us.is_empty() or gathering: return
+	if us.is_empty() or gathering or river != "": return
 	var h := under(p, true)
 	if h.has("u") and h.u.kind == "folk" and not (us.size() == 1 and sim.courts(us[0], h.u)): hud.over.tip = "Choose %s" % h.u.name; return
 	var g := view.ground_at(p) if not h.has("t") else Vector2(h.t) + Vector2(0.5, 0.5)
@@ -609,7 +628,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.pressed:
 			fingers[e.index] = e.position; fling = Vector2.ZERO
 			if fingers.size() == 1:
-				pressed = true; moved = false; held = false; press_at = e.position; press_t = Time.get_ticks_msec() / 1000.0
+				pressed = true; moved = false; held = false; stroke = Vector2(-1, -1); press_at = e.position; press_t = Time.get_ticks_msec() / 1000.0
 				dragging_ghost = placing != "" and view.on_screen(Vector3(ghost_float.x, 0.5, ghost_float.y)).distance_to(e.position) < 75
 			else: moved = true; dragging_ghost = false; var f := fingers.values(); pinch = f[0].distance_to(f[1])
 		else:
@@ -621,7 +640,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		var was: Vector2 = fingers[e.index]
 		if fingers.size() == 1:
 			if not moved and e.position.distance_to(press_at) > 11: moved = true; was = e.position
-			if moved and dragging_ghost: ghost_float += view.ground_at(e.position) - view.ground_at(was)
+			if moved and river != "": _draw_river(e.position)
+			elif moved and dragging_ghost: ghost_float += view.ground_at(e.position) - view.ground_at(was)
 			elif moved: var f0 := view.want_focus; _pan(was, e.position); fling = fling.lerp((view.want_focus - f0) / maxf(get_process_delta_time(), 0.008), 0.35)
 			fingers[e.index] = e.position
 		else:
@@ -637,7 +657,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if e.pressed: view.want_zoom = clampf(view.want_zoom * (0.9 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.11), 13, 74)
 			MOUSE_BUTTON_LEFT:
-				if e.pressed: pressed = true; moved = false; press_at = e.position; boxing = placing == "" and spell == "" and not gathering
+				if e.pressed: pressed = true; moved = false; stroke = Vector2(-1, -1); press_at = e.position; boxing = placing == "" and spell == "" and not gathering and river == ""
+				elif pressed and moved and river != "": pressed = false; stroke = Vector2(-1, -1)
 				elif pressed:
 					pressed = false; hud.over.frame = Rect2()
 					if not moved or not boxing:
@@ -660,6 +681,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion:
 		if (pressed or panning) and not moved and e.position.distance_to(press_at) > 7: moved = true
 		if panning and moved: _pan(e.position - e.relative, e.position)
+		elif pressed and moved and river != "": _draw_river(e.position)
 		elif pressed and moved and boxing: hud.over.frame = Rect2(press_at, e.position - press_at)
 	elif e is InputEventPanGesture: pad("pan", e.delta.x * 12, e.delta.y * 12)
 	elif e is InputEventMagnifyGesture: view.want_zoom = clampf(view.want_zoom / e.factor, 13, 74)
@@ -672,7 +694,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_EQUAL, KEY_KP_ADD: view.want_zoom = clampf(view.want_zoom * 0.8, 13, 74)
 			KEY_MINUS, KEY_KP_SUBTRACT: view.want_zoom = clampf(view.want_zoom * 1.25, 13, 74)
 			KEY_ESCAPE:
-				if placing != "" or spell != "" or gathering or picked.size() or site_id >= 0 or hud.tab != "": ui("close"); view.show_ghost("", Vector2i.ZERO, true)
+				if placing != "" or spell != "" or gathering or river != "" or picked.size() or site_id >= 0 or hud.tab != "": ui("close"); view.show_ghost("", Vector2i.ZERO, true)
 				else: ui("menu")
 			KEY_B: ui("tab", "build")
 			KEY_M: ui("tab", "map")

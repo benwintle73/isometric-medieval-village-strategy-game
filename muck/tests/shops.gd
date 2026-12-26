@@ -24,6 +24,6 @@ func _init() -> void:
 			strong = maxf(strong, u.fit)
 			if time_bad(s, u): bad += 1
 	buried = s.graves.filter(func(g): return g.get("s", -1) >= 0).size()
-	var fine: bool = n.get("flirt", 0) > 2 and n.get("glam", 0) > 3 and n.get("fish", 0) > 2 and strong > 30 and buried >= 2 and bad == 0 and ["gym", "flex", "salon", "glow", "barber", "trim", "flirt", "coy"].all(func(k): return says.get(k, 0) > 0)
+	var fine: bool = n.get("flirt", 0) > 2 and n.get("glam", 0) > 3 and n.get("fish", 0) > 2 and strong > 30 and buried >= 1 and buried == s.graves.size() and bad == 0 and ["gym", "flex", "salon", "glow", "barber", "trim", "flirt", "coy"].all(func(k): return says.get(k, 0) > 0)
 	print("%s age %d: flirts %d, hair done %d, fish %d, fittest %d, buried %d of %d, daughters flirting %d, couples %d, people %d, %.2f ms/step\n     said %s" % ["ok  " if fine else "FAIL", e, n.get("flirt", 0), n.get("glam", 0), n.get("fish", 0), strong, buried, s.graves.size(), bad, s.folk().filter(func(u): return u.mate >= 0).size() / 2, s.folk().size(), (Time.get_ticks_msec() - t0) / 6000.0, says]); quit(0 if fine else 1)
 func time_bad(s: Sim, u: U) -> bool: return s.time < u.chat and (u.name in D.DAUGHTERS or not u.grown())

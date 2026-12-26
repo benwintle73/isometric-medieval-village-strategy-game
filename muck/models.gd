@@ -49,6 +49,12 @@ static func _barrel(k: Clay, p: Vector3, s := 1.0) -> void:
 static func _make(what: String, i: int) -> ArrayMesh:
 	var k := Clay.new()
 	match what:
+		"plank":      # a bridge, one tile of it
+			for x in [-0.36, 0.36]: k.box(Vector3(x, -0.12, 0), Vector3(0.11, 0.13, 1.10), BEAM, 0.02)
+			for z in 7: k.box(Vector3(sin(z * 2.7) * 0.012, -0.015 + 0.006 * (z % 2), -0.48 + z * 0.16), Vector3(0.94 + 0.03 * sin(z * 1.9), 0.045, 0.145), WOOD.darkened(0.10 + 0.10 * absf(sin(z * 5.1))), 0.015)
+			for x in [-0.45, 0.45]:
+				for z in [-0.42, 0.42]: k.box(Vector3(x, -0.6, z), Vector3(0.075, 1.0, 0.075), BEAM, 0.02)
+				k.box(Vector3(x, 0.36, 0), Vector3(0.06, 0.055, 1.0), WOOD.darkened(0.15), 0.015)
 		"hut":
 			var ro: Color = [STRAW, Color(0.88, 0.68, 0.40), Color(0.83, 0.73, 0.52)][i % 3]
 			var wa: Color = [WALL, Color(0.98, 0.82, 0.70), Color(0.86, 0.90, 0.78)][i % 3]

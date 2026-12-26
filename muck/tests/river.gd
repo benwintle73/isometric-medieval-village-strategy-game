@@ -1,0 +1,38 @@
+extends SceneTree
+## A river through the middle of a living village: everybody can still get everywhere, and it all fills back in. SEED=n
+func reach(s: Sim) -> Dictionary:      # everywhere you can walk from the start
+	var o := {Vector2i(s._free_near(s.start)): true}; var q := o.keys()
+	while q.size():
+		var t: Vector2i = q.pop_back()
+		for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]: if not o.has(t + d) and s.open(t + d) and not s._a.through(t, t + d): o[t + d] = true; q.append(t + d)
+	return o
+func _init() -> void:
+	seed(6); var s := Sim.new(); s.new_game(3, 31 + int(OS.get_environment("SEED")), true, true); s.gold = 99999; for i in 6: s.step(0.1)
+	for i in s.fog.size(): s.fog[i] = 1
+	for k in ["hut", "hut", "hut", "well", "coop", "pasture", "field", "church", "cemetery", "hut", "sty"]:
+		s.wood = 999; s.stone = 999
+		for i in 2600: var t := Vector2i(s.start + Vector2.from_angle(i * 2.4) * 0.5 * sqrt(i)); if s.can_place(k, t) == "": s._put(k, t, true); break
+	for i in 10: s._folk(i % 2 == 0, s._free_near(s.start)).age = 24.0
+	var first := s.terrain.slice(0); var was := reach(s); var no := {}; var asked := 0
+	for row in 2: for x in range(-14, 15):      # two wide, right across, wherever it will go
+		var t := Vector2i(s.start) + Vector2i(x, 2 + row + int(roundf(sin(x * 0.45) * 2.0))); var e := River.mark(s, t, "dig"); if e == "": asked += 1
+		else: no[e] = no.get(e, 0) + 1
+	var took := 0; var bad := []; var ms := Time.get_ticks_msec()
+	for t in 4000:
+		took += 1
+		for u in s.folk(): u.food = maxf(u.food, 60); u.water = maxf(u.water, 60)
+		s.step(0.1); s.events.clear()
+		for u in s.units: if u.alive and u.inside < 0 and s.ground(Vector2i(u.pos)) == Sim.WATER: bad.append("%s in the water" % u.kind)
+		if s.digs.is_empty(): break
+	var now := reach(s); var wet := s.terrain.count(Sim.WATER) - first.count(Sim.WATER); var over := s.terrain.count(Sim.BRIDGE)
+	for t in was: if not now.has(t) and s.ground(t) != Sim.WATER: bad.append("cut off %s" % t)
+	for b in s.sites: if not now.has(b.door()) and was.has(b.door()): bad.append("no way to the %s" % b.type)
+	var b := Sim.new(); if not b.restore(bytes_to_var(var_to_bytes(s.save()))) or b.terrain != s.terrain or b.dug != s.dug: bad.append("save")
+	var here := Vector2(s.start); var nice := 0.0; for h in s.of("hut"): nice = maxf(nice, s.nice(h.id))
+	var left := s.digs.size(); s.digs.clear(); for t in s.dug.keys(): River.mark(s, t, "fill")
+	var back := 0; for t in 4000:
+		back += 1; for u in s.folk(): u.food = maxf(u.food, 60); u.water = maxf(u.water, 60)
+		s.step(0.1); s.events.clear()
+		if s.digs.is_empty(): break
+	for i in first.size(): if s.terrain[i] != first[i] and not first[i] in [Sim.TREE, Sim.ROCK]: bad.append("not filled in: %d" % s.terrain[i])
+	print("%s asked for %d, dug %d wet and %d bridge in %.0f s, %d left, refused %s, huts like it by %.1f, filled in %.0f s, %s, %.2f ms/step" % ["ok  " if bad.is_empty() and left == 0 and wet > 20 and over in range(1, 14) and nice > 0 and s.dug.is_empty() else "FAIL", asked, wet, over, took / 10.0, left, no, nice, back / 10.0, bad.slice(0, 4), (Time.get_ticks_msec() - ms) / float(took + back)]); quit()

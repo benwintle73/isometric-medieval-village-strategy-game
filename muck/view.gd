@@ -101,36 +101,66 @@ func show_sim(s: Sim) -> void:
 func h_at(p: Vector2) -> float:
 	var w := 0.0
 	for o in [Vector2(-0.35, -0.35), Vector2(0.35, -0.35), Vector2(-0.35, 0.35), Vector2(0.35, 0.35)]:
-		if sim.ground(Vector2i((p + o).floor())) == Sim.WATER and sim.in_map(Vector2i((p + o).floor())): w += 0.25
+		if River.wet(sim.ground(Vector2i((p + o).floor()))) and sim.in_map(Vector2i((p + o).floor())): w += 0.25
 	return -0.72 * smoothstep(0.1, 1.0, w)
 
 func _land() -> void:
 	var img := Image.create(D.S, D.S, false, Image.FORMAT_RGBA8)
-	for y in D.S: for x in D.S:
-		var g := sim.ground(Vector2i(x, y))
-		img.set_pixel(x, y, Color(0.9 if g == Sim.PATH else (0.30 if g == Sim.ROCK else 0.0), 1.0 if g in [Sim.SAND, Sim.WATER] else 0.0, 1.0 if g == Sim.WATER else 0.0, 0.0))
+	for y in D.S: for x in D.S: img.set_pixel(x, y, _paint(sim.ground(Vector2i(x, y))))
 	splat_img = img; splat_tex = ImageTexture.create_from_image(img)
 	for m in [ground_mat, water_mat]: m.set_shader_parameter("splat", splat_tex)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := D.S * 2; var pad := 0
-	var hs := PackedFloat32Array(); hs.resize((n + 1) * (n + 1))
+	var n := D.S * 2; hs.resize((n + 1) * (n + 1)); lands.clear(); spans.clear(); lake = null; stale.clear()
 	for y in n + 1: for x in n + 1: hs[y * (n + 1) + x] = h_at(Vector2(x, y) * 0.5)
-	for y in n + 1: for x in n + 1:
-		var l := hs[y * (n + 1) + maxi(x - 1, 0)]; var r := hs[y * (n + 1) + mini(x + 1, n)]
-		var u := hs[maxi(y - 1, 0) * (n + 1) + x]; var d := hs[mini(y + 1, n) * (n + 1) + x]
-		st.set_normal(Vector3(l - r, 1.0, u - d).normalized()); st.add_vertex(Vector3(x * 0.5, hs[y * (n + 1) + x], y * 0.5))
-	for y in n: for x in n:
-		var a := y * (n + 1) + x
-		for i in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]: st.add_index(i)
-	var g := MeshInstance3D.new(); g.mesh = st.commit(); g.material_override = ground_mat; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(g)
+	for y in range(0, D.S, PART): for x in range(0, D.S, PART): _part(Vector2i(x, y) / PART)
+	for i in sim.terrain.size(): if sim.terrain[i] == Sim.BRIDGE: _span(Vector2i(i % D.S, i / D.S))
 	var out := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(300, 300); out.mesh = pm; out.position = Vector3(D.S * 0.5, -0.9, D.S * 0.5); out.material_override = _flat(DARK); world.add_child(out)
-	if sim.terrain.has(Sim.WATER):
-		var w := MeshInstance3D.new(); var wm := PlaneMesh.new(); wm.size = Vector2(D.S, D.S); w.mesh = wm; w.position = Vector3(D.S * 0.5, -0.17, D.S * 0.5); w.material_override = water_mat; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(w)
+	if sim.terrain.has(Sim.WATER) or sim.terrain.has(Sim.BRIDGE): _lake()
+	_scenery()
+const PART := 14
+var hs := PackedFloat32Array()  # the height of the ground, every half a tile
+var lands := {}                 # the ground, in parts
+var stale := {}                 # parts that have been dug since they were made
+var spans := {}                 # bridges
+var lake: MeshInstance3D
+func _paint(g: int) -> Color: return Color(0.9 if g == Sim.PATH else (0.30 if g == Sim.ROCK else 0.0), 1.0 if g == Sim.SAND or River.wet(g) else 0.0, 1.0 if River.wet(g) else 0.0, 0.0)
+func _part(q: Vector2i) -> void:
+	var n := D.S * 2; var a := q * PART * 2; var b := Vector2i(mini(n, a.x + PART * 2), mini(n, a.y + PART * 2)); var w := b.x - a.x + 1
+	var ps := PackedVector3Array(); var ns := PackedVector3Array(); var ix := PackedInt32Array()
+	for y in range(a.y, b.y + 1): for x in range(a.x, b.x + 1):
+		var l := hs[y * (n + 1) + maxi(x - 1, 0)]; var r := hs[y * (n + 1) + mini(x + 1, n)]; var u := hs[maxi(y - 1, 0) * (n + 1) + x]; var d := hs[mini(y + 1, n) * (n + 1) + x]
+		ns.append(Vector3(l - r, 1.0, u - d).normalized()); ps.append(Vector3(x * 0.5, hs[y * (n + 1) + x], y * 0.5))
+	for y in b.y - a.y: for x in b.x - a.x: var i := y * w + x; ix.append_array([i, i + 1, i + w, i + 1, i + w + 1, i + w])
+	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = ps; ar[Mesh.ARRAY_NORMAL] = ns; ar[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	if not lands.has(q): var g := MeshInstance3D.new(); g.material_override = ground_mat; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(g); lands[q] = g
+	lands[q].mesh = m
+## A bridge runs the way people walk over it
+func _span(t: Vector2i) -> void:
+	var on := sim.ground(t) == Sim.BRIDGE
+	if spans.has(t) and not on: spans[t].queue_free(); spans.erase(t)
+	if not on: return
+	if not spans.has(t): var m := MeshInstance3D.new(); m.mesh = Models.get_("plank"); m.position = Vector3(t.x + 0.5, 0, t.y + 0.5); world.add_child(m); spans[t] = m
+	var dry := func(d: Vector2i) -> float: var g := sim.ground(t + d); return 0.0 if g == Sim.WATER else (0.6 if g == Sim.BRIDGE else 1.0)
+	spans[t].rotation.y = PI / 2 if dry.call(Vector2i(1, 0)) + dry.call(Vector2i(-1, 0)) > dry.call(Vector2i(0, 1)) + dry.call(Vector2i(0, -1)) else 0.0
+func _dug(e: Dictionary) -> void:
+	var t: Vector2i = e.t; var n := D.S * 2; var was := splat_img.get_pixel(t.x, t.y); var c := _paint(e.g); c.a = was.a if not River.wet(e.g) else 0.0
+	splat_img.set_pixel(t.x, t.y, c); splat_tex.update(splat_img); if lake == null: _lake()
+	for y in range(t.y * 2 - 1, t.y * 2 + 4): for x in range(t.x * 2 - 1, t.x * 2 + 4): if x >= 0 and y >= 0 and x <= n and y <= n: hs[y * (n + 1) + x] = h_at(Vector2(x, y) * 0.5)
+	for y in [-2, 2]: for x in [-2, 2]: var q: Vector2i = (t + Vector2i(x, y)).clampi(0, D.S - 1) / PART; stale[q] = true
+	if weeds.has(t): for q in weeds[t]: q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3(t.x, -9, t.y)))
+	weeds.erase(t)
+	for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: _span(t + d)
+	burst(Vector3(t.x + 0.5, 0.1, t.y + 0.5), Color(0.45, 0.60, 0.66) if River.wet(e.g) else Color(0.42, 0.32, 0.22), 18, 2.0, 1.0, "dust")
+func _scenery() -> void:
 	# trees, rocks and small green things
 	var put := {}
 	var rg := RandomNumberGenerator.new(); rg.seed = sim.land
 	var kind := FastNoiseLite.new(); kind.frequency = 0.07; kind.seed = sim.land
 	stands.clear(); blocks.clear(); weeds.clear(); var who := {}
+	_grow_all(put, rg, kind, who)
+func _lake() -> void:
+		var w := MeshInstance3D.new(); var wm := PlaneMesh.new(); wm.size = Vector2(D.S, D.S); w.mesh = wm; w.position = Vector3(D.S * 0.5, -0.17, D.S * 0.5); w.material_override = water_mat; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(w)
+func _grow_all(put: Dictionary, rg: RandomNumberGenerator, kind: FastNoiseLite, who: Dictionary) -> void:
 	for y in D.S: for x in D.S:
 		var t := sim.ground(Vector2i(x, y)); var c := Vector3(x + 0.5, 0, y + 0.5); var bk := "%d,%d," % [x / BLOCK, y / BLOCK]; rg.seed = hash([sim.land, x, y])      # so a felled tree does not shuffle the rest
 		if t == Sim.TREE:
@@ -313,6 +343,7 @@ func pos_of(id: int) -> Vector3:
 	var p = puppets.get(id); return p.position if p else Vector3.ZERO
 
 func refresh(dt: float, gs: float) -> void:
+	for q in stale.keys(): stale.erase(q); _part(q); break      # one a frame is plenty
 	_falls(dt * maxf(gs, 0.0))
 	if sim == null: return
 	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
@@ -464,6 +495,8 @@ func event(e: Dictionary) -> void:
 		"chop":
 			if sim.seen(e.t): burst(v3.call(e.at, 0.5), Color(0.72, 0.55, 0.32) if e.kind == "wood" else Color(0.55, 0.54, 0.52), 5, 1.6, 0.6, "dust")
 		"felled": _fell(e)
+		"dug": _dug(e)
+		"spade": burst(v3.call(e.at, 0.15), Color(0.40, 0.29, 0.19) if e.k != "bridge" else Color(0.72, 0.55, 0.32), 5, 1.5, 0.6, "dust")
 		"rock": if builds.has(e.b): builds[e.b]["rock"] = 7.0
 		"built": burst(v3.call(e.at, 0.5), Color(0.95, 0.88, 0.7), 16, 2.0, 1.0, "dust"); if builds.has(e.id): builds[e.id]["pop"] = 1.0
 		"flirt": burst(v3.call(e.at, 1.25), Color(0.90, 0.36, 0.42), 7 if e.keen else 3, 0.6, 1.0, "dot", 0.0)

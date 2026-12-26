@@ -1,0 +1,35 @@
+extends "res://tests/more.gd"
+## Rivers and bridges, drawn with a real mouse or a real finger
+func drag(a: Vector2, b: Vector2) -> void:
+	var f := get_viewport().get_final_transform(); a = f * a; b = f * b
+	for i in 14:
+		var p := a.lerp(b, clampf((i - 1) / 11.0, 0, 1)); var last := i == 13
+		if finger:
+			if i == 0 or last: var e := InputEventScreenTouch.new(); e.index = 0; e.position = p; e.pressed = not last; Input.parse_input_event(e)
+			else: var e := InputEventScreenDrag.new(); e.index = 0; e.position = p; Input.parse_input_event(e)
+		elif i == 0 or last:
+			var h := InputEventMouseMotion.new(); h.position = p; h.global_position = p; Input.parse_input_event(h)
+			var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = p; e.global_position = p; e.pressed = not last; Input.parse_input_event(e)
+		else: var h := InputEventMouseMotion.new(); h.position = p; h.global_position = p; h.button_mask = MOUSE_BUTTON_MASK_LEFT; Input.parse_input_event(h)
+		await rest(2)
+	await rest()
+func _ready() -> void:
+	var s: Sim = await open_game(); var c := Vector2i(-1, -1)
+	for i in 2600:      # a clear strip
+		var q := Vector2i(s.start + Vector2.from_angle(i * 2.4) * 0.5 * sqrt(i)); var good := true
+		for y in range(-1, 2): for x in range(-3, 4): var t := q + Vector2i(x, y); if River.why(s, t, "dig") != "" or s.res_at(t) != "" or s.ground(t) == Sim.WATER: good = false
+		if good: c = q; break
+	ok("room for a river", c.x > 0)
+	for u in s.units: if u.pos.distance_to(Vector2(c)) < 6: u.pos = s._free_near(s.start + Vector2(-8, 6))
+	m.ui("tab", "build"); await rest(); var card = m.hud.root.find_child("River", true, false); ok("the River button is in the Build menu", card != null); await tap(card.get_global_rect().get_center()); await rest(); ok("it opens", m.river == "dig")
+	m.go(Vector2(c) + Vector2(0.5, 0.5)); await still(); for n in m.hud.news.get_children(): n.free()
+	var f0: Vector2 = m.view.want_focus; await drag(at(Vector2(c) + Vector2(-1.5, 0.5), 0.0), at(Vector2(c) + Vector2(2.5, 0.5), 0.0))
+	ok("drawn %d tiles" % s.digs.size(), s.digs.size() >= 4 and s.digs.keys().all(func(t): return t.y == c.y)); ok("and the view stayed put", f0.distance_to(m.view.want_focus) < 0.05)
+	var one: Vector2i = s.digs.keys()[0]; await tap(at(Vector2(one) + Vector2(0.5, 0.5), 0.0)); ok("a tap takes one off", not s.digs.has(one)); await tap(at(Vector2(one) + Vector2(0.5, 0.5), 0.0)); ok("and puts it back", s.digs.has(one))
+	ok("they dig it", await run(1500, func(): return s.digs.is_empty())); var wet: Array = s.dug.keys().filter(func(t): return s.ground(t) == Sim.WATER); ok("%d wet" % wet.size(), wet.size() >= 3)
+	for u in s.units: if u.pos.distance_to(Vector2(c)) < 6: u.pos = s._free_near(s.start + Vector2(-8, 6))
+	await press("Bridge"); ok("bridges", m.river == "bridge"); for n in m.hud.news.get_children(): n.free()
+	if wet.size(): m.go(Vector2(wet[1]) + Vector2(0.5, 0.5)); await still(); await tap(at(Vector2(wet[1]) + Vector2(0.5, 0.5), 0.0)); ok("one asked for", s.digs.get(wet[1], "") == "bridge"); await run(900, func(): return s.digs.is_empty()); ok("and built", s.ground(wet[1]) == Sim.BRIDGE and s.open(wet[1]))
+	await press("Fill in"); ok("filling", m.river == "fill"); m.go(Vector2(c) + Vector2(0.5, 0.5)); await still(); for n in m.hud.news.get_children(): n.free()
+	await drag(at(Vector2(c) + Vector2(-1.5, 0.5), 0.0), at(Vector2(c) + Vector2(2.5, 0.5), 0.0)); await run(1500, func(): return s.digs.is_empty()); ok("all dry again", s.dug.is_empty())
+	print("FAILED %d" % bad if bad else "all good"); get_tree().quit(bad)

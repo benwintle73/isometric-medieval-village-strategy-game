@@ -2,7 +2,9 @@ class_name Sim
 extends RefCounted
 ## All the rules. No drawing in here.
 
-enum {GRASS, WATER, ROCK, TREE, SAND, PATH}
+enum {GRASS, WATER, ROCK, TREE, SAND, PATH, BRIDGE}
+var digs := {}      # tile: dig, fill or bridge
+var dug := {}       # tile: what it was before it was a river
 const TICK := 0.1
 
 var mission := 0
@@ -502,7 +504,7 @@ func near_water() -> bool: return not _shore(start, 22).is_empty()
 func place(type: String, t: Vector2i) -> String:
 	var e := can_place(type, t)
 	if e != "": return e
-	var s := _put(type, t)
+	var s := _put(type, t); River.clear_under(self, Rect2i(s.tile, Vector2i(s.w, s.h)))
 	gold -= price_of(type); wood -= D.B[type].wood; stone -= D.B[type].stone
 	for u in units:
 		if Rect2i(s.tile, Vector2i(s.w, s.h)).has_point(Vector2i(u.pos)) and not type in D.FLAT:
@@ -966,8 +968,9 @@ func _grow(dt: float) -> void:
 			"coop": if b.raw + b.stock < 14 + 8 * b.style: b.raw += dt * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * b.style)
 			"flowers", "garden": if b.raw < 1.0 and s < 3: b.raw = minf(1.0, b.raw + dt / 150.0)
 			"field":
+				var damp := 1.0 + (0.35 * River.by(self, b.mid(), 5.0, 5.0) if dug.size() else 0.0)
 				for i in 16:
-					if b.crop[i] >= 0 and b.crop[i] < 1.0: b.crop[i] = minf(1.0, b.crop[i] + dt / 170.0)
+					if b.crop[i] >= 0 and b.crop[i] < 1.0: b.crop[i] = minf(1.0, b.crop[i] + dt * damp / 170.0)
 			"sty", "fold": Farm.grow(self, b, dt)
 			"pasture":
 				var h := herd(b)
@@ -1138,11 +1141,11 @@ var _nice_t := -99.0
 func nice(home: int) -> float:
 	if absf(time - _nice_t) > 5.0:
 		_nice_t = time; _nice.clear(); var g := sites.filter(func(s): return s.type in D.PRETTY and s.done)
-		if g.size():
+		if g.size() or dug.size():
 			for h in of("hut"):
 				var x := 0.0
 				for s in g: if s.mid().distance_to(h.mid()) < 9.0: x += (9.0 if s.type == "garden" else 3.0) * Flora.level(s.raw, season()) / 4.0
-				_nice[h.id] = minf(18.0, x)
+				_nice[h.id] = minf(18.0, x + 6.0 * River.by(self, h.mid()))
 	return _nice.get(home, 0.0)
 func _best_site(u: U, f: Callable) -> Site:
 	var best: Site = null
@@ -1182,6 +1185,9 @@ func _jobs(u: U) -> Array:
 					for c in cows():
 						if c.home < 0 and c.lure < 0 and not Maureen.is_her(self, c) and c.pos.distance_to(s.mid()) < 13 and seen(Vector2i(c.pos)) and _claims("herd", "u", c.id, u) < 1:
 							o.append({"at": c.pos, "p": -1.0, "t": {"k": "herd", "u": c.id}}); break
+	if not kid and digs.size():
+		var dj := River.job(self, u)
+		if dj.size(): o.append({"at": Vector2(dj.t), "p": 0.5, "t": dj})
 	if not kid and marks.size():
 		var near := marks.keys().filter(func(t): return not _chopped_by_other(t, u))
 		near.sort_custom(func(a, b): return u.pos.distance_squared_to(Vector2(a)) < u.pos.distance_squared_to(Vector2(b)))
@@ -1200,6 +1206,7 @@ func _work(u: U, dt: float) -> void:
 		"propose", "wooed", "wedding": Wed.work(self, u, dt)
 		"ward": Ward.visit(self, u, dt)
 		"bacon", "shear", "coat", "feed": Farm.work(self, u, s, dt)
+		"dig": River.work(self, u, dt, slow)
 		"idle", "guard":
 			if _walk(u, Vector2i(t.at), dt, 0.6 if t.k == "idle" else 0.8): u.wait -= dt
 			u.doing = "Keeping watch" if t.k == "guard" else ("Playing" if not u.grown() else "Taking the air")
@@ -1730,7 +1737,7 @@ var wed := {}       # the wedding being held. See wed.gd
 var woo_t := 0.0
 var pox := 90.0     # until somebody falls ill. See ward.gd
 var star := {}      # Maureen. See maureen.gd
-const KEEP := ["wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["digs", "dug", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

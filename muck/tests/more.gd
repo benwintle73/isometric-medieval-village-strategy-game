@@ -9,7 +9,7 @@ func open_game() -> Sim:
 func clear(p: Vector2, me: U = null) -> void: for q in m.sim.units: if q != me and not q.kind in ["pig", "sheep"] and q.pos.distance_to(p) < 5.0: q.pos = m.sim._free_near(m.sim.start + Vector2(-10, -8)); m.sim._task(q, {}); q.path = []
 func look(b: Site) -> String:
 	clear(b.mid()); for q in m.sim.units: if q.kind in ["pig", "sheep"] and q.home == b.id: q.pos = b.mid() + Vector2(1.5, 1.0); q.wait = 9.0
-	await run(1, func(): return false); m.pick([]); m.ui("close"); m.go(b.mid()); await still(); await tap(at(b.mid() + Vector2(0, 0.3), 0.2)); await rest(20); return m.hud.live.about.text if m.hud.live.has("about") and m.site_id == b.id else "(no panel)"
+	await run(1, func(): return false); m.pick([]); m.ui("close"); m.go(b.mid()); await still(); await tap(at(b.mid() + Vector2(0, 0.3), 0.2)); await rest(20); await get_tree().create_timer(0.4).timeout; return m.hud.live.about.text if m.hud.live.has("about") and m.site_id == b.id else "(no panel)"
 func send(u: U, p: Vector2) -> void:
 	clear(p, u); m.pick([]); u.pos = m.sim._free_near(p + Vector2(1, 4)); m.go(p); await run(1, func(): return false); await still(); m.pick([u.id]); m.ui("close"); m.pick([u.id]); await rest(); for c in m.hud.news.get_children(): c.free()      # a notice up there would take the tap, as it should
 	await tap(at(p, 0.3))

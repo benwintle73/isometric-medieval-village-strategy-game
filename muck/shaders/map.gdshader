@@ -11,7 +11,7 @@ uniform float paved = 0.0;
 float h(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 float kind(vec2 t) { return t.x < 0.0 || t.y < 0.0 || t.x >= n || t.y >= n ? 2.0 : floor(texture(data, (floor(t) + 0.5) / n).r * 255.0 / 20.0 + 0.5); }
-float wet(vec2 p) { return kind(p) == 1.0 ? 1.0 : 0.0; }
+float wet(vec2 p) { float k = kind(p); return k == 1.0 || k == 6.0 ? 1.0 : 0.0; }
 void fragment() {
 	vec2 p = origin + UV * span; vec2 j = p + (vec2(vn(p * 1.9), vn(p * 1.9 + 31.0)) - 0.5) * 0.9; float k = kind(j);
 	float g = vn(p * 0.55), f = vn(p * 6.0);
@@ -23,6 +23,7 @@ void fragment() {
 	vec4 s = texture(splat, p / n); vec3 mud = mix(vec3(0.45, 0.33, 0.21), vec3(0.54, 0.41, 0.27), f), hard = mix(vec3(0.60, 0.58, 0.54), vec3(0.42, 0.43, 0.45), clamp(paved - 2.0, 0.0, 1.0)) * (0.92 + 0.16 * f);
 	c = mix(c, mix(mud, hard, clamp(paved, 0.0, 1.0)), k == 1.0 ? 0.0 : max(smoothstep(0.30, 0.65, s.a + (f - 0.5) * 0.2) * 0.9, s.r * 0.75));
 	if (k == 1.0) { c = mix(vec3(0.34, 0.52, 0.55), vec3(0.12, 0.27, 0.36), smoothstep(0.3, 1.0, w) * (0.75 + 0.25 * g)); c += 0.07 * smoothstep(0.80, 0.92, sin(p.y * 6.0 + vn(p * 1.3) * 7.0)) * w; }
+	if (kind(p) == 6.0) c = mix(vec3(0.62, 0.45, 0.26), vec3(0.42, 0.29, 0.16), step(0.72, fract((p.x + p.y) * 2.5)));
 	if (k == 2.0) c = mix(c, vec3(0.40, 0.39, 0.36), 0.7);
 	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {      // shadows first
 		vec2 t = floor(p) + vec2(float(x), float(y)); float q = kind(t); if (q != 3.0 && q != 2.0) continue;

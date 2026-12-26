@@ -476,20 +476,20 @@ func jobs() -> void:
 		if j.has("at") and j.k != "item": r.add_child(button("Show me", BLUE, func(): main.ui("resume"); main.go(j.at), "", 15, Vector2(10, 5)))
 		r.add_child(button("No thanks", PAPER, func(): main.ui("drop", j.id), "", 15, Vector2(10, 5)))
 	if sim.jobs.is_empty(): v.add_child(fold(text("Nobody wants anything. Enjoy it. It will not last.", 17, INK)))
-	if sim.era < 3: v.add_child(fold(text("The next way of building turns up around year %d." % Long.AGES[sim.era + 1].from, 15, SOFT)))
+	if sim.era < 3: v.add_child(fold(text("The next way of building turns up around year %d." % Long.age(sim.era + 1).from, 15, SOFT)))
 
 func age(n: int) -> void:
 	var v := _modal(520, [button("Marvellous", GREEN, func(): main.ui("resume"), "", 21)])
-	var a := text("Year %d" % sim.year(), 16, SOFT, bold_font); var b := text(Long.AGES[n].name, 32, Color(0.90, 0.76, 0.45), head_font)
+	var a := text("Year %d" % sim.year(), 16, SOFT, bold_font); var b := text(Long.age(n).name, 32, Color(0.90, 0.76, 0.45), head_font)
 	for q in [a, b]: q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(q)
 	var r := box(false, 2); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r)
 	for k in ["hut", "church", "bakery"]: r.add_child(pic(Long.model(k, n), minf(130, W * 0.27)))
-	v.add_child(fold(text(Long.AGES[n].say, 17, INK)))
+	v.add_child(fold(text(Long.age(n).say, 17, INK)))
 
 func welcome() -> void:
 	var v := _modal(540, [button("Begin", GREEN, func(): main.ui("begin_now"), "", 22)])
 	var h := box(false, 12); v.add_child(h); var c := box(true, -2); grow(c); h.add_child(c); c.add_child(text("Endless", 15, SOFT, bold_font)); c.add_child(fold(text("Forever and a Day", 29, INK, head_font))); h.add_child(pic("king", 76))
-	v.add_child(fold(text("To whoever is left,\n\nHere is a field. Put a village in it. Then keep going.\n\nThere are no missions and there is no end. People will turn up wanting things. Do the jobs and they pay you. Turn them down and they sulk. The village grows for as long as you can feed it.\n\nThe years go by as well. Mud turns to brick, brick to steam, and one day somebody will invent the car and block the road with it.\n\nKing Osbert the Loud", 17, INK)))
+	v.add_child(fold(text("To whoever is left,\n\nIt is the days of fur and clubs. Here are two tents and six people. Keep going.\n\nThere are no missions and there is no end. People will turn up wanting things. Do the jobs and they pay you. Turn them down and they sulk. The village grows for as long as you can feed it.\n\nThe years go by as well. Tents turn to pyramids, pyramids to mud, mud to brick, brick to steam, and one day somebody will invent the car and block the road with it.\n\nKing Osbert the Loud", 17, INK)))
 
 func _goals() -> void:
 	if sim.long: _jobs(); return

@@ -39,7 +39,7 @@ func _ready() -> void:
 	m.ui("close"); m.pick([]); m.go(h.mid()); await still(); await tap(at(h.mid(), 0.4)); await rest(20); ok("the hospital says who is in: %s" % m.hud.live.about.text if m.hud.live.has("about") else "no panel", m.site_id == h.id and "is in." in words())
 	ok("seen and cured", await run(500, func(): return ill.ill == "")); ok("Ben cannot have the itch", (func(): Ward.fall(s, man, "itch"); return man.ill == "").call())
 	# better building, now
-	s.era = 1; m.ui("close"); m.go(h.mid()); await still(); await tap(at(h.mid(), 0.4)); await rest(20); var g: int = s.gold; var cost: int = s.upgrade_price(h); await press("Upgrade now "); ok("upgraded for %d" % cost, h.style == 1 and s.gold == g - cost); await rest(20)
+	h.style = 0; s.era = 1; m.ui("close"); m.go(h.mid()); await still(); await tap(at(h.mid(), 0.4)); await rest(20); var g: int = s.gold; var cost: int = s.upgrade_price(h); await press("Upgrade now "); ok("upgraded for %d" % cost, h.style == 1 and s.gold == g - cost); await rest(20)
 	ok("nothing more to upgrade", not m.hud.live.has("up")); s.gold = 0; s.era = 2; ok("no money, no upgrade: %s" % s.upgrade(h.id), h.style == 1)
 	# build one from the menu
 	s.gold = 5000; m.ui("close"); await rest(); await press("Build"); await rest(20); ok("it is in the build menu", m.hud.tab == "build" and D.BUILD.has("hospital")); await get_tree().create_timer(0.3).timeout; print("     ", m.hud.live.get("cards", []).size(), " cards")

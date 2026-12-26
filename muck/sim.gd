@@ -146,7 +146,7 @@ func herd(s: Site) -> Array: return units.filter(func(u): return u.kind == "cow"
 
 func new_game(n: int, sd := -1, is_free := false, forever := false) -> void:
 	mission = n
-	free = is_free; long = forever; D.S = Long.S if long else 56
+	free = is_free; long = forever; era = Long.FIRST if long else 0; D.S = Long.S if long else 56
 	var d := m()
 	rng.seed = d.seed if sd < 0 else sd
 	land = rng.seed if long else int(d.seed)
@@ -459,19 +459,22 @@ func can_place(type: String, t: Vector2i, early := false, clearing := false) -> 
 		if by.size() and not clearing:
 			var shut_: Array = []
 			for y in d.h: for x in d.w: var q := t + Vector2i(x, y); if open(q): shut_.append(q); _a.set_point_solid(q)
-			var stuck: Array = by.filter(func(o): return open(o.door()) and not _reach(Vector2(o.door()), start + Vector2(0, 1)))
+			var stuck: Array = by.filter(func(o): return open(o.door()) and not _by_foot(o.door()))
 			for q in shut_: _a.set_point_solid(q, false)
+			stuck = stuck.filter(func(o): return _by_foot(o.door()))      # unless it was no better before
 			if stuck.size(): return "Nobody could get into the %s" % Long.title(stuck[0].type, stuck[0].style).to_lower()
 	if not type in D.PRETTY and not early and not clearing:      # nobody should ever have to climb a fence
-		var me := Site.new(); me.id = -7; me.type = type; me.tile = t; me.w = d.w; me.h = d.h; var gates: Array = sites.filter(func(o): return o.type in D.PENS and Rect2i(o.tile, Vector2i(o.w, o.h)).grow(4).intersects(Rect2i(t, Vector2i(d.w, d.h)))).map(func(o): return o.door())
+		var me := Site.new(); me.id = -7; me.type = type; me.tile = t; me.w = d.w; me.h = d.h; var gates: Array = sites.filter(func(o): return not o.type in ["field", "flowers", "garden"] and Rect2i(o.tile, Vector2i(o.w, o.h)).grow(4).intersects(Rect2i(t, Vector2i(d.w, d.h)))).map(func(o): return o.door()).filter(func(g): return open(g) and not Rect2i(t, Vector2i(d.w, d.h)).has_point(g))
 		var shut_: Array = []
 		var had: Dictionary = _a.gates.duplicate()
 		if type in D.PENS: _a.fence(me, true); gates.append(me.door())
-		else: for y in d.h: for x in d.w: var q := t + Vector2i(x, y); if open(q): shut_.append(q); _a.set_point_solid(q)
-		var stuck: bool = gates.any(func(g): return not _by_foot(g))
+		else:
+			for y in d.h: for x in d.w: var q := t + Vector2i(x, y); if open(q): shut_.append(q); _a.set_point_solid(q)
+			if type != "field" and open(me.door()): gates.append(me.door())
+		var stuck: Array = gates.filter(func(g): return not _by_foot(g))
 		if type in D.PENS: _a.fence(me, false); _a.gates = had; _a.fenced = had.size() > 0
 		for q in shut_: _a.set_point_solid(q, false)
-		if stuck: return "Nobody could get to the gate"
+		if stuck.any(func(g): return g == me.door() or _by_foot(g)): return "Nobody could get to the %s" % ("gate" if type in D.PENS or stuck.any(func(g): return had.has(g)) else "door")
 	if type == "fishing" and not early and _shore(Vector2(t) + Vector2.ONE).is_empty(): return "Too far from the water"
 	return "" if early or clearing else short(type)
 
@@ -743,18 +746,18 @@ func _do_undertaker(u: U, dt: float) -> void:
 				for g in graves:
 					if g.get("s", -1) >= 0 or g.get("by", -1) >= 0 or time < g.get("no", -1.0) or units.any(func(v): return v != u and v.kind == "undertaker" and v.task.get("g", 0) == g.id): continue
 					if u.pos.distance_to(g.pos) < best: best = u.pos.distance_to(g.pos); u.task = {"g": g.id, "n": 0.0, "got": false}; u.wait = 0
-		if u.task.is_empty() and _beside(u, s, dt, HASTE[era]): u.anim = "idle"; u.face = Vector2(1, 0)
+		if u.task.is_empty() and _beside(u, s, dt, HASTE[Long.k(era)]): u.anim = "idle"; u.face = Vector2(1, 0)
 		return
 	var g: Dictionary = found[0]; t.n += dt
 	if t.n > 120: g["no"] = time + 90; u.task = {}; return      # no way through. Try again later
 	if not t.got:
 		u.doing = "Coming for %s" % g.name; var to := _stand(u.pos, Vector2i(g.pos))
-		if u.pos.distance_to(g.pos) < 1.3 or (to.x >= 0 and _walk(u, to, dt, HASTE[era])):
+		if u.pos.distance_to(g.pos) < 1.3 or (to.x >= 0 and _walk(u, to, dt, HASTE[Long.k(era)])):
 			u.anim = "pick"; u.wait += dt; u.path = []; u.goal = Vector2i(-1, -1)
 			if u.wait > 2.0: t.got = true; g.by = u.id; u.wait = 0
 	else:
 		u.doing = "Taking %s to the cemetery" % g.name
-		if _beside(u, s, dt, HASTE[era]):
+		if _beside(u, s, dt, HASTE[Long.k(era)]):
 			u.doing = "Burying %s" % g.name; u.face = Vector2(1, 0); u.anim = "mine"; u.wait += dt
 			if u.wait > 3.5: g.pos = _plot(s); g.s = s.id; g.by = -1; u.wait = 0; u.task = {}; note("%s has been laid to rest." % g.name, "", s.mid()); ev("buried", {"at": g.pos})
 func _plot(s: Site) -> Vector2:
@@ -792,7 +795,7 @@ func _nightfall() -> void:
 
 func empty_hut() -> Site:
 	for h in of("hut"):
-		if couples_in(h.id) < Long.HOLD[h.style]: return h
+		if couples_in(h.id) < Long.hold(h.style): return h
 	return null
 
 func couples_in(h: int) -> int: return ceili(grown().filter(func(u): return u.home == h and (u.mate >= 0 or u.vow >= 0)).size() * 0.5)
@@ -840,7 +843,7 @@ func growth() -> Array:
 		elif w.age >= 48: o.append([both, "have done their bit", false])
 		elif w.food < 15: o.append([w.name, "is too hungry", false])
 		elif w.mood <= 30: o.append([w.name, "is too fed up. Try cheaper food", false])
-		elif kids_in(w.home) >= 4 * Long.HOLD[h.style]: o.append([both, "have a hut full of children", false])
+		elif kids_in(w.home) >= 4 * Long.hold(h.style): o.append([both, "have a hut full of children", false])
 		elif w.baby > 0: o.append([w.name, "is still getting over the last one. Not until the dawn after next" if w.baby > to_dawn() else "will be ready again by dawn", w.baby <= to_dawn()])
 		else: o.append([both, "may have a baby at dawn", true])
 	var men := grown().filter(func(u): return not u.girl and u.mate < 0); var ladies := grown().filter(func(u): return u.girl and u.mate < 0)
@@ -851,7 +854,7 @@ func to_dawn() -> float: return D.DAY - fposmod(time, D.DAY)
 func _trying(u: U) -> bool:
 	if not u.girl or u.mate < 0 or u.home < 0 or u.baby > 0 or u.age >= 48 or u.mood <= 30 or u.food < 15 or not u.grown(): return false
 	var dad := unit(u.mate)
-	return dad != null and dad.home == u.home and site(u.home) != null and kids_in(u.home) < 4 * Long.HOLD[site(u.home).style] and not crowded()
+	return dad != null and dad.home == u.home and site(u.home) != null and kids_in(u.home) < 4 * Long.hold(site(u.home).style) and not crowded()
 ## Mr Pinch calls
 func _levy() -> void:
 	var l: Array = m().levy; var n: int = day() - m().get("from", 0)
@@ -866,7 +869,7 @@ func _dawn() -> void:
 	for u in folk():
 		if u.girl and u.mate >= 0 and u.home >= 0 and u.baby <= 0 and u.age < 48 and u.mood > 30:
 			var dad := unit(u.mate)
-			if dad == null or dad.home != u.home or u.food < 15 or site(u.home) == null or kids_in(u.home) >= 4 * Long.HOLD[site(u.home).style] or crowded(): continue
+			if dad == null or dad.home != u.home or u.food < 15 or site(u.home) == null or kids_in(u.home) >= 4 * Long.hold(site(u.home).style) or crowded(): continue
 			if rng.randf() < (0.95 if bless > 0 else 0.76):
 				var h := site(u.home); var kids: Array = []; u.baby = 80.0
 				for i in (2 if long and rng.randf() < 0.2 else 1):
@@ -965,7 +968,7 @@ func _grow(dt: float) -> void:
 	for b in sites:
 		if not b.done: continue
 		match b.type:
-			"coop": if b.raw + b.stock < 14 + 8 * b.style: b.raw += dt * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * b.style)
+			"coop": if b.raw + b.stock < 14 + 8 * Long.k(b.style): b.raw += dt * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * Long.k(b.style))
 			"flowers", "garden": if b.raw < 1.0 and s < 3: b.raw = minf(1.0, b.raw + dt / 150.0)
 			"field":
 				var damp := 1.0 + (0.35 * River.by(self, b.mid(), 5.0, 5.0) if dug.size() else 0.0)
@@ -994,6 +997,8 @@ func _walk(u: U, to: Vector2i, dt: float, k := 1.0, close := 0.2) -> bool:
 		var from := Vector2i(u.pos)
 		if _a.is_point_solid(from): u.pos = _free_near(u.pos); from = Vector2i(u.pos)
 		var id := _a.get_id_path(from, to, true)
+		if _a.fenced and u.kind in D.PETS:      # they stop at a fence, unless they were shut in by it
+			for i in range(1, id.size()): if _a.through(id[i - 1], id[i]): if _by_foot(from): id = id.slice(0, i); break
 		u.path = []
 		# turning mid-step would cut a corner, so start square when there is a fence to clip
 		if _a.fenced and id.size() > 1 and id[1].x != from.x and id[1].y != from.y and (_a.through(from, Vector2i(id[1].x, from.y)) or _a.through(from, Vector2i(from.x, id[1].y))): u.path.append(Vector2(from) + Vector2(0.5, 0.5))
@@ -1014,7 +1019,9 @@ func _beside(u: U, s: Site, dt: float, k := 1.0) -> bool:
 	if s.type in D.FLAT: return _walk(u, Vector2i(s.mid()), dt)
 	var t := s.door()
 	if not open(t):
-		for q in [s.tile + Vector2i(-1, 0), s.tile + Vector2i(s.w, 0), s.tile + Vector2i(0, -1)]: if open(q): t = q; break
+		var o: Array = [s.tile + Vector2i(-1, 0), s.tile + Vector2i(s.w, 0), s.tile + Vector2i(0, -1)].filter(func(q): return open(q))
+		if u.goal in o: t = u.goal
+		elif o.size(): t = o[0]; for q in o: if _by_foot(q): t = q; break
 	return _walk(u, t, dt, k)
 
 # ------------------------------------------------------------------ people
@@ -1166,8 +1173,8 @@ func _jobs(u: U) -> Array:
 			if not s.done: continue
 		match s.type:
 			"flowers", "garden": if s.raw < 0.95 and season() < 3 and _claims("tend", "b", s.id, u) < 1: add.call(3.0, s, {"k": "tend", "b": s.id})
-			"fishing": if s.stock < 14 + 6 * s.style and u.age >= 9 and _claims("fish", "b", s.id, u) < 2 and shut.get(s.tile, 0.0) < time: add.call(-7.0 if meals() < 8 else 2.0, s, {"k": "fish", "b": s.id})
-			"coop": if s.raw >= 2 and s.stock < 12 + 8 * s.style and _claims("eggs", "b", s.id, u) < 1: add.call(-8.0 if meals() < 8 else 0.0, s, {"k": "eggs", "b": s.id})
+			"fishing": if s.stock < 14 + 6 * Long.k(s.style) and u.age >= 9 and _claims("fish", "b", s.id, u) < 2 and shut.get(s.tile, 0.0) < time: add.call(-7.0 if meals() < 8 else 2.0, s, {"k": "fish", "b": s.id})
+			"coop": if s.raw >= 2 and s.stock < 12 + 8 * Long.k(s.style) and _claims("eggs", "b", s.id, u) < 1: add.call(-8.0 if meals() < 8 else 0.0, s, {"k": "eggs", "b": s.id})
 			"field":
 				if kid: continue
 				if s.crop.any(func(c): return c >= 1.0):
@@ -1178,7 +1185,7 @@ func _jobs(u: U) -> Array:
 			"sty", "fold": Farm.jobs(self, u, s, add)
 			"pasture":
 				if kid: continue
-				if s.stock < 14 + 6 * s.style:
+				if s.stock < 14 + 6 * Long.k(s.style):
 					for c in herd(s):
 						if c.ready >= 1 and c.calf <= 0 and _claims("milk", "u", c.id, u) < 1: add.call(-4.0, s, {"k": "milk", "b": s.id, "u": c.id}); break
 				if herd(s).size() + _claims_herd(s) < 5:
@@ -1250,7 +1257,7 @@ func _work(u: U, dt: float) -> void:
 			if _beside(u, s, dt):
 				u.anim = "pick"; u.wait += dt * slow
 				if u.wait > 1.8:
-					var n := mini(int(s.raw), 14 + 8 * s.style - s.stock)
+					var n := mini(int(s.raw), 14 + 8 * Long.k(s.style) - s.stock)
 					if n > 0: s.raw -= n; s.stock += n; ev("cluck", {"at": s.mid()}); ev("float", {"at": s.mid(), "text": "+%d eggs" % n})
 					_task(u, {})
 		"milk":
@@ -1264,8 +1271,8 @@ func _work(u: U, dt: float) -> void:
 				u.anim = "pick"; u.face = (c.pos - u.pos).normalized(); c.wait = 1.5; u.wait += dt * slow
 				if u.wait > 2.6:
 					if c.ready >= 1:
-						c.ready = 0; s.stock += 3 + s.style
-						ev("float", {"at": c.pos, "text": "+%d milk" % (3 + s.style)}); say(u, "milk", 0.2)
+						c.ready = 0; s.stock += 3 + Long.k(s.style)
+						ev("float", {"at": c.pos, "text": "+%d milk" % (3 + Long.k(s.style))}); say(u, "milk", 0.2)
 					_task(u, {})
 		"herd":
 			u.doing = "Fetching a cow"
@@ -1275,9 +1282,8 @@ func _work(u: U, dt: float) -> void:
 			if c == null or p == null or c.home >= 0: _task(u, {}); return
 			if c.lure != u.id:
 				if Maureen.is_her(self, c) and star.state != "eggs" and u.pos.distance_to(c.pos) < 2.4: Maureen.bolt(self)
-				elif u.pos.distance_to(c.pos) < 1.3:
+				elif u.pos.distance_to(c.pos) < 1.3 or _walk(u, Vector2i(c.pos), dt, 1.0, 1.2) and u.pos.distance_to(c.pos) < 2.2:      # near enough, when it stands on the corner of its tile
 					c.lure = u.id; say(u, "cow"); ev("moo"); u.goal = Vector2i(-1, -1)
-				else: _walk(u, Vector2i(c.pos), dt, 1.0, 1.2)
 			elif u.pos.distance_to(c.pos) > 3.2: u.anim = "wave"; u.face = (c.pos - u.pos).normalized()
 			elif _walk(u, Vector2i(p.mid()), dt, 0.62) and c.pos.distance_to(p.mid()) < 2.4:
 				if Maureen.is_her(self, c): _task(u, {}); Maureen.fenced(self, c, p); return
@@ -1316,7 +1322,7 @@ func _work(u: U, dt: float) -> void:
 			if _beside(u, s, dt):
 				u.anim = "pick"; u.wait += dt * slow
 				if u.wait > 1.5:
-					u.wait = 0; s.raw -= 1; s.stock += Long.LOAVES[s.style]; count("bread", Long.LOAVES[s.style])
+					u.wait = 0; s.raw -= 1; s.stock += Long.LOAVES[Long.k(s.style)]; count("bread", Long.LOAVES[Long.k(s.style)])
 					if s.stock % 6 == 0: ev("float", {"at": s.mid(), "text": "+6 bread"})
 					if s.stock >= 60: _task(u, {})
 		"eat":
@@ -1370,9 +1376,9 @@ func _work(u: U, dt: float) -> void:
 				u.face = t.way; u.anim = "fish"; u.wait += dt * slow
 				if u.wait > (7.0 if season() < 3 else 12.0):
 					u.wait = 0; t["casts"] = t.get("casts", 0) + 1; ev("splash", {"at": u.pos + t.way * 1.1})
-					if dice.randf() < 0.8: var n := 2 + s.style; s.stock += n; ev("float", {"at": u.pos, "text": "+%d fish" % n}); say(u, "fish", 0.25)
+					if dice.randf() < 0.8: var n := 2 + Long.k(s.style); s.stock += n; ev("float", {"at": u.pos, "text": "+%d fish" % n}); say(u, "fish", 0.25)
 					else: say(u, "fish", 0.6)
-					if t.casts >= 4 or s.stock >= 14 + 6 * s.style: _task(u, {})
+					if t.casts >= 4 or s.stock >= 14 + 6 * Long.k(s.style): _task(u, {})
 			elif t.n > 60: shut[s.tile] = time + 40.0; _task(u, {})
 		"outing":
 			t["n"] = t.get("n", 0.0) + dt; var slot := t.get("slot", -9) as int
@@ -1390,7 +1396,7 @@ func _work(u: U, dt: float) -> void:
 				else: u.doing = "Having their hair done" if s.type == "beauty" else "In the chair"; u.inside = s.id; u.anim = "idle"
 				if t.said <= 0: t.said = 3.5; say(u, {"gym": "gym", "beauty": "salon", "barber": "barber"}[s.type], 0.55)
 				if u.wait > D.OUTING[s.type]:
-					_pay(2 + price + s.style, u.pos); u.out = time + 80; u.mood = minf(100, u.mood + (8 if s.type == "gym" else 18)); u.inside = -1
+					_pay(2 + price + Long.k(s.style), u.pos); u.out = time + 80; u.mood = minf(100, u.mood + (8 if s.type == "gym" else 18)); u.inside = -1
 					if s.type == "gym": u.fit = minf(100, u.fit + 34)
 					else: u.glam = time + 50; ev("glam", {"at": u.pos})
 					_task(u, {"k": "show", "of": "flex" if s.type == "gym" else ("glow" if u.girl else "trim")}); u.flirty = 0
@@ -1452,7 +1458,7 @@ func _finish(s: Site) -> void:
 	ev("built", {"id": s.id, "at": s.mid()}); Farm.open_(self, s)
 	if s.type == "hut":
 		for u in grown(): if u.home < 0 and u.mate >= 0 and s.id == empty_hut_id(s): u.home = s.id; unit(u.mate).home = s.id; break
-func empty_hut_id(s: Site) -> int: return s.id if not grown().any(func(u): return u.home == s.id) or couples_in(s.id) < Long.HOLD[s.style] and s.style > 1 else -1
+func empty_hut_id(s: Site) -> int: return s.id if not grown().any(func(u): return u.home == s.id) or couples_in(s.id) < Long.hold(s.style) and s.style > 1 else -1
 
 # ------------------------------------------------------------------ fighting
 

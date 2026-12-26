@@ -1,7 +1,7 @@
 extends SceneTree
 ## Shops, fishing, flirting and the undertaker, left to a long game for a few minutes. E=age 0-3, SEED=n
 func _init() -> void:
-	seed(4); var e := int(OS.get_environment("E")); var s := Sim.new(); s.new_game(3, 7 + int(OS.get_environment("SEED")), true, true); s.gold = 99999; s.era = e; s.time = Long.AGES[e].from / D.AGE
+	seed(4); var e := int(OS.get_environment("E")); var s := Sim.new(); s.new_game(3, 7 + int(OS.get_environment("SEED")), true, true); s.gold = 99999; s.era = e; s.time = Long.age(e).from / D.AGE
 	for i in 6: s.step(0.1)
 	var put := func(k: String) -> bool:
 		s.wood = 999; s.stone = 999

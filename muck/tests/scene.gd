@@ -19,7 +19,7 @@ func put(k: String) -> Site:
 	for i in 1600: var t := Vector2i(s.start + Vector2.from_angle(i * 2.4) * 0.5 * sqrt(i)); if s.can_place(k, t) == "": var b := s._put(k, t, true); b.style = s.era; return b
 	return null
 func begin() -> void:
-	RenderingServer.render_loop_enabled = false; seed(3); add_child(v); s = Sim.new(); s.new_game(3, 12, true, true); s.gold = 9999; s.era = int(OS.get_environment("E")); s.time = Long.AGES[s.era].from / D.AGE + 4.0; for i in 6: s.step(0.1)
+	RenderingServer.render_loop_enabled = false; seed(3); add_child(v); s = Sim.new(); s.new_game(3, 12, true, true); s.gold = 9999; s.era = int(OS.get_environment("E")); s.time = Long.age(s.era).from / D.AGE + 4.0; for i in 6: s.step(0.1)
 func _ready() -> void:
 	await begin()
 	for k in ["church", "hospital", "hut", "hut", "hut", "well", "coop"]: put(k)

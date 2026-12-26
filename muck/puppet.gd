@@ -33,19 +33,20 @@ var base := 1.0
 var phase := randf() * 7.0
 
 static func signature(u: U) -> String:
-	if D.CREW.has(u.kind): return "%s%d%d" % [u.kind, u.look, era]
-	if u.fine: return "fine%d%d%d" % [u.look, int(u.girl), era]
+	if D.CREW.has(u.kind): return "%s%d%d" % [u.kind, u.look, era + ago]
+	if u.fine: return "fine%d%d%d" % [u.look, int(u.girl), era + ago]
 	if u.coat: return "wool" + _sig(u)
 	return _sig(u)
 static func _sig(u: U) -> String:
 	if u.kind == "sheep": return "sheep%d%d" % [int(u.ready > 0.45 or u.calf > 0), u.look % 3]
 	if u.kind != "folk": return u.kind + str((u.look % 3 if u.look < 100 else 9) if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
-	return "%s%d%s%d%d" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58)]
+	return "%s%d%s%d%d%s" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58), str(ago) if ago else ""]
 
 var horse: Puppet
 var cart: MeshInstance3D
 var prop: MeshInstance3D      # a barbell or a rod
 var dead: MeshInstance3D      # on the undertaker's cart
+static var ago := 0      # before all that: -2 furs, -1 linen
 static var era := 0      # what people are wearing
 func build(u: U) -> void:
 	sig = signature(u); kind = u.kind
@@ -70,6 +71,9 @@ func _crown() -> void:
 	var band := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.125; c.bottom_radius = 0.11; c.height = 0.07; c.radial_segments = 14; c.material = gold; band.mesh = c; hat.add_child(band)
 	for i in 7:
 		var p := MeshInstance3D.new(); var s := CylinderMesh.new(); s.top_radius = 0.0; s.bottom_radius = 0.035; s.height = 0.10; s.radial_segments = 6; s.material = gold; p.mesh = s; p.position = Vector3(cos(i * TAU / 7) * 0.108, 0.075, sin(i * TAU / 7) * 0.108); hat.add_child(p)
+func _collar(c: Color, thick: float) -> void:
+	var top := BoneAttachment3D.new(); top.bone_name = "neck"; body.skel.add_child(top); var co := MeshInstance3D.new(); var ring := TorusMesh.new(); var r: float = body.info.hr[0] / 0.098; ring.inner_radius = 0.048 * r; ring.outer_radius = 0.108 * r; ring.rings = 14; ring.ring_segments = 8
+	var ma := StandardMaterial3D.new(); ma.albedo_color = c; ma.roughness = 1.0; ring.material = ma; co.mesh = ring; co.scale = Vector3(1.0, thick, 1.0); co.position.y = 0.012 * r; top.add_child(co)
 func _person(u: U) -> void:
 	var l := u.look; var old := u.age >= 58; var kid := u.age < D.ADULT; var girl := u.girl
 	var skin: Color = SKIN[l % 5]; var hair: Color = HAIR[(l / 5) % 5]; var main: Color = CLOTH[(l / 25) % 8]; var hose: Color = HOSE[(l / 3) % 4]; var trim := Color(0.62, 0.57, 0.47); var hide := Color(0.27, 0.18, 0.12)
@@ -97,6 +101,18 @@ func _person(u: U) -> void:
 		if on[1] == "hood": on[0] = ""
 	if era > 1 and kind == "folk" and u.job == "": on = on.map(func(a): return {"hood": "", "coif": "fem_bun", "veil": "fem_long", "hat_straw": "cap_felt" if era == 2 else "", "cap_felt": "cap_felt" if era == 2 else ""}.get(a, a))
 	if era > 1 and "" in on and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a.begins_with("cap")): on.append("hair_short" if not girl else "fem_bun")
+	var ruff := Color(0, 0, 0, 0)
+	if ago < 0 and kind in ["folk", "undertaker", "vicar", "doctor"]:
+		var c := ago == -2; var FUR := [Color(0.42, 0.27, 0.15), Color(0.55, 0.38, 0.21), Color(0.30, 0.21, 0.14), Color(0.62, 0.48, 0.31), Color(0.48, 0.29, 0.15)]; var LINEN := [Color(0.88, 0.85, 0.77), Color(0.80, 0.74, 0.62), Color(0.90, 0.88, 0.84), Color(0.74, 0.62, 0.44), Color(0.84, 0.80, 0.70)]
+		var pale := main; main = (FUR if c else LINEN)[(l / 25 + l) % 5]; hose = (FUR[(l / 3) % 5].darkened(0.35) if c else skin.lerp(LINEN[l % 5], 0.25)); trim = Color(0.52, 0.40, 0.26) if c else Color(0.83, 0.62, 0.20); hide = Color(0.24, 0.16, 0.10) if c else Color(0.55, 0.38, 0.20)
+		if u.fine: main = Color(0.86, 0.82, 0.74) if girl else (Color(0.24, 0.17, 0.12) if c else pale.lerp(Color(0.10, 0.22, 0.45), 0.8))
+		elif kind == "undertaker" or kind == "vicar": main = Color(0.10, 0.085, 0.075) if c else Color(0.12, 0.13, 0.17)
+		elif u.job == "soldier": who = "man" if not girl else "woman"; main = Color(0.33, 0.12, 0.08) if c else Color(0.62, 0.30, 0.12)
+		elif u.job == "wizard": main = Color(0.36, 0.31, 0.27) if c else Color(0.13, 0.24, 0.46)
+		if not c and u.age < 58 and kind == "folk": hair = Color(0.06, 0.05, 0.05)
+		on = on.map(func(a): return {"hood": "", "cap_felt": "", "hat_straw": "", "coif": "fem_long", "veil": "fem_long", "hat_wizard": "", "helmet": "", "fem_bun": "fem_long", "hair_short": "hair_long" if c else "hair_short", "beard_short": "beard_full" if c else "", "beard_full": "beard_full" if c else "", "beard_long": "beard_long"}.get(a, a))
+		if kind in ["folk", "doctor"] and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a == "tonsure"): on.append("fem_long" if girl else "hair_long")
+		if not kid and who in ["man", "woman", "stout", "matron", "oldman", "oldwoman"]: ruff = main.darkened(0.30) if c else [Color(0.80, 0.58, 0.18), Color(0.12, 0.38, 0.55), Color(0.70, 0.26, 0.14)][l % 3]
 	body.build("people", who); body.arms_down()
 	for a in on: if a != "": body.wear(a, a.begins_with("fem") or a in ["coif", "veil"])
 	var wool: bool = kind == "folk" and u.coat and not u.fine and u.job == ""
@@ -104,9 +120,8 @@ func _person(u: U) -> void:
 	if hose.is_equal_approx(main): hose = hose.darkened(0.3)
 	body.dye([skin, hair, main, hose, hide, Color(0.62, 0.64, 0.68), Color.WHITE, Color.WHITE, trim])
 	if kind == "zombie": body.mat.set_shader_parameter("glow", 0.8)
-	if wool:      # a great big collar
-		var top := BoneAttachment3D.new(); top.bone_name = "neck"; body.skel.add_child(top); var co := MeshInstance3D.new(); var ring := TorusMesh.new(); var r: float = body.info.hr[0] / 0.098; ring.inner_radius = 0.048 * r; ring.outer_radius = 0.108 * r; ring.rings = 14; ring.ring_segments = 8
-		var ma := StandardMaterial3D.new(); ma.albedo_color = main.lightened(0.16); ma.roughness = 1.0; ring.material = ma; co.mesh = ring; co.scale = Vector3(1.0, 0.85, 1.0); co.position.y = 0.012 * r; top.add_child(co)
+	if wool: _collar(main.lightened(0.16), 0.85)      # a great big one
+	elif ruff.a > 0: _collar(ruff, 0.75 if ago == -2 else 0.30)
 	base = 1.0 + ((l * 7) % 9 - 4) * 0.012
 	var hand := BoneAttachment3D.new(); hand.bone_name = "hand.R"; body.skel.add_child(hand); tool = MeshInstance3D.new(); hand.add_child(tool); _grip()
 	if u.fine and girl:

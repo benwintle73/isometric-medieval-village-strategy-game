@@ -37,6 +37,7 @@ var slow := 0.0
 var leaf := Color(0.25, 0.32, 0.12)
 var grass := Color(0.30, 0.35, 0.15)
 var worn := ""
+var dry := 0.0
 const BLOCK := 14
 var blocks := {}                 # scenery not seen yet, by block
 var hidden := true
@@ -92,7 +93,7 @@ func show_sim(s: Sim) -> void:
 	for i in D.S * D.S: fog_now[i] = 0.0
 	fog_img = Image.create(D.S, D.S, false, Image.FORMAT_L8)
 	fog_tex = ImageTexture.create_from_image(fog_img)
-	Scan.tell("fog_tex", fog_tex); Scan.tell("map_size", float(D.S)); worn = ""; paved = float(s.era)
+	Scan.tell("fog_tex", fog_tex); Scan.tell("map_size", float(D.S)); worn = ""; paved = float(Long.k(s.era))
 	fogging = true
 	_land()
 	_season(1.0)
@@ -209,7 +210,7 @@ func _add(p: Dictionary, k: String, at: Vector3, s: float, rg: RandomNumberGener
 
 ## Feet and buildings kill the grass round them.
 func _wear() -> void:
-	var k := str(mini(sim.era, 1)); for s in sim.sites: k += "%d%s" % [s.id, s.done]
+	var k := str(clampi(sim.era, 0, 1)); for s in sim.sites: k += "%d%s" % [s.id, s.done]
 	if k == worn: return
 	worn = k; var a := PackedFloat32Array(); a.resize(D.S * D.S)
 	for s in sim.sites:
@@ -244,7 +245,7 @@ func _sync_sites() -> void:
 			if not s.done:
 				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(s.w * 0.5, 1.0 if s.type != "field" else 0.25, s.h * 0.5); b.node.add_child(f)
 			elif s.type in ["hut", "bakery"]:
-				var fl: Vector3 = {"hut": [Vector3(-0.44, 2.30, -0.32), Vector3(-0.62, 2.55, 0), Vector3(-0.70, 3.05, 0), Vector3.ZERO], "bakery": [Vector3(0.78, 2.52, 0.52), Vector3(0.78, 2.70, -0.10), Vector3(1.06, 3.15, -0.10), Vector3(0.86, 1.5, -0.5)]}[s.type][s.style]
+				var fl: Vector3 = {"hut": [Vector3(-0.44, 2.30, -0.32), Vector3(-0.62, 2.55, 0), Vector3(-0.70, 3.05, 0), Vector3.ZERO], "bakery": [Vector3(0.78, 2.52, 0.52), Vector3(0.78, 2.70, -0.10), Vector3(1.06, 3.15, -0.10), Vector3(0.86, 1.5, -0.5)]}[s.type][s.style] if s.style >= 0 else Vector3.ZERO
 				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl))
 			elif s.type == "coop":
 				if not hens.any(func(h): return h.s == s.id): for i in 3: _hen(s, i)
@@ -319,7 +320,8 @@ func _season(k: float) -> void:
 	var G := [Color(0.35, 0.38, 0.19), Color(0.39, 0.38, 0.20), Color(0.42, 0.36, 0.18), Color(0.38, 0.35, 0.25)]
 	var nx := (s + 1) % 4; var f := smoothstep(0.75, 1.0, part) * 0.6
 	leaf = leaf.lerp(L[s].lerp(L[nx], f), k); grass = grass.lerp(G[s].lerp(G[nx], f), k); snow = lerpf(snow, 0.92 if s == 3 else 0.0, k)
-	Scan.tell("snow", snow); Scan.tell("leaf_col", leaf); Scan.tell("grass_col", grass)
+	dry = move_toward(dry, 0.55 if sim.era == -1 else 0.0, k * 0.2)      # the pyramid years were hot
+	Scan.tell("snow", snow); Scan.tell("leaf_col", leaf.lerp(Color(0.40, 0.40, 0.17), dry * 0.6)); Scan.tell("grass_col", grass.lerp(Color(0.62, 0.52, 0.30), dry))
 	Scan.leaf.set_shader_parameter("bare", 0.72 if s == 3 else (0.25 if s == 2 and part > 0.7 else 0.0))
 
 func night_k() -> float:
@@ -348,8 +350,8 @@ func refresh(dt: float, gs: float) -> void:
 	if sim == null: return
 	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
 	Scan.tell("wind", clock)
-	Puppet.era = sim.era
-	if paved != sim.era: paved = move_toward(paved, sim.era, dt * maxf(gs, 0.2) * 0.05)
+	Puppet.era = Long.k(sim.era); Puppet.ago = mini(0, sim.era)
+	if paved != Long.k(sim.era): paved = move_toward(paved, Long.k(sim.era), dt * maxf(gs, 0.2) * 0.05)
 	ground_mat.set_shader_parameter("paved", paved)
 	slow -= dt
 	if slow <= 0: slow = 0.25; _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)

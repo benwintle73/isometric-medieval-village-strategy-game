@@ -146,6 +146,7 @@ func _ready() -> void:
 	for i in 120: m.sim.step(0.1)
 	await rest(12); ok("jobs come in: %d" % m.sim.jobs.size(), m.sim.jobs.size() > 0); var first: String = Long.label(m.sim.jobs[0])
 	await press("Year "); ok("year opens the jobs", m.hud.modal != null); await press("No thanks"); ok("job turned down", m.sim.jobs.all(func(j): return Long.label(j) != first)); await press("Back to it"); ok("back", m.hud.modal == null)
+	for b in m.sim.sites: b.style = 0
 	m.sim.era = 1; m.sim.time = 201 / D.AGE; m.sim.fix_t = 1.0; for i in 400: m.sim.step(0.1)
 	ok("not all at once", m.sim.sites.filter(func(b): return b.style == 1).size() in [1, 2]); Long.hurry = 5.0; m.sim.time = 41 / D.AGE; for i in 400: m.sim.step(0.1)
 	await rest(12); ok("rebuilt in brick", m.sim.sites.all(func(b): return b.style == 1) and m.view.builds.values().all(func(b): return b.state == "done1" or b.state == "site1"))

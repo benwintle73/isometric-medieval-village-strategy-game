@@ -7,7 +7,7 @@ const LAND := {"id": "long", "name": "Forever", "seed": 1, "gold": 420, "men": 3
 
 static var hurry := 1.0      # the tests get through the years faster
 const AGES := [      # eleven seconds to a year: about forty minutes each at the normal speed
-	{"name": "Mud and Thatch", "from": 0},
+	{"name": "Mud and Thatch", "from": 65, "say": "The Pharaoh has gone, and he took the good weather with him.\n\nSomebody has put straw on top of a hut. It leaks, it smells and mice live in it. Everybody wants one."},
 	{"name": "Brick and Slate", "from": 200, "say": "Somebody has found out how to bake mud. They are calling it brick and they will not stop talking about it.\n\nThe village is being rebuilt, one house at a time. The wizard has bought a telescope. He says it is for the stars."},
 	{"name": "Steam and Soot", "from": 440, "say": "A man has boiled a kettle so hard that it did some work. Now everybody wants one.\n\nThere will be chimneys. There will be a police station with a clock on it, so that people know exactly how late the police are. Two families can share a house if they do not mind hearing each other."},
 	{"name": "Glass and Concrete", "from": 700, "say": "Welcome to the modern world. It has flat roofs that leak, cars that do not start and bread in bags.\n\nThree families can share a building now. The cows have a solar panel. The wizard has a very large dish and has stopped explaining himself."},
@@ -34,15 +34,36 @@ const SAYS := {
 	"tower": ["", "Trains soldiers. Has a nice little hat on.", "Trains soldiers. There is a clock, so you know how late they are.", "Trains soldiers. There is a car. Nobody has the keys."],
 	"church": ["", "Trains priests. The dead stay where you put them.", "Trains priests. The dead stay down out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace."],
 	"wizard": ["", "Trains wizards. He says the telescope is for the stars.", "Trains wizards. Mind the green bit.", "Trains wizards. They call themselves scientists now. Same hats."]}
+const FIRST := -2                # where it all starts
+const EARLY := [      # before there was anything you would call a village. These go by quickly
+	{"name": "Fur and Clubs", "from": 0, "say": "Ug."},
+	{"name": "Sand and Pyramids", "from": 30, "say": "Somebody has stacked some rocks into a point, and now everybody has to do it.\n\nThe tents are coming down. There will be mud houses, white linen and a great deal of eye make-up. The church is a pyramid. Do not ask how they got the top one up there."}]
+const WAS := {      # what things were called then: caves, then pyramids
+	"hut": ["Hide Tent", "Mud House"], "well": ["Water Hole", "Dipping Well"], "coop": ["Egg Nest", "Goose House"], "pasture": ["Cow Pen", "Cattle Yard"], "bakery": ["Hot Rock", "Bread Oven"], "fishing": ["Fishing Rock", "Reed Hut"],
+	"gym": ["Boulder Gym", "Wrestling Yard"], "beauty": ["Mud Bath", "Perfume House"], "barber": ["Sharp Stone", "Shaving House"], "hospital": ["Medicine Tent", "Healing House"], "stable": ["Horse Shelter", "Chariot House"],
+	"tower": ["Lookout", "Watchtower"], "church": ["Standing Stones", "Pyramid"], "wizard": ["Shaman's Tent", "Star Temple"]}
+const SAID := {
+	"hut": ["One couple, four children and most of a mammoth.", "One couple, four children and a flat roof to sleep on."], "well": ["A hole with water in it. Mind the edge.", "A bucket on a long stick. It took a genius three years."],
+	"coop": ["The birds do not know they live here. Eggs.", "Geese, hens and shouting. Eggs."], "pasture": ["Five cows, some sticks and a lot of hope.", "Five cows. One of them thinks it is a god."], "bakery": ["You put the dough on the rock. You wait. You burn your hand.", "Two loaves from a sheaf, with a little sand in."],
+	"fishing": ["You stand on a rock and shout at the fish.", "Fish, reeds and a crocodile nobody mentions."], "gym": ["They lift the rock. They put the rock down. They come out tougher.", "Oil, sand and grunting. They come out tougher."],
+	"beauty": ["Mud on the face. The men notice.", "Perfume, eyeliner and a cat. The men notice."], "barber": ["A man with a sharp stone and no training. The women notice.", "They shave everything off. The women notice."],
+	"hospital": ["He puts leaves on it. Then he hits it. Then he asks for a chicken.", "They know a great deal about bodies here. Mostly dead ones."], "stable": ["Bigger loads of wood and stone. The horse sleeps by the fire. You do not.", "Bigger loads, and a very fast way to fall off."],
+	"tower": ["Trains soldiers. They have clubs. So do the wolves, probably.", "Trains soldiers. They all stand sideways."], "church": ["Trains priests. Nobody knows what the stones are for. They will not say.", "Trains priests. The dead stay down, with a lot of rock on top."],
+	"wizard": ["Trains wizards. He shakes a bone at it. Quite often it works.", "Trains wizards. He knows when it will flood. It is always today."]}
+static func age(e: int) -> Dictionary: return EARLY[e - FIRST] if e < 0 else AGES[e]
+static func k(style: int) -> int: return maxi(0, style)      # nothing before thatch counts as better or worse than thatch
+static func hold(style: int) -> int: return HOLD[k(style)]
 const HOLD := [1, 1, 2, 3]       # couples under one roof
 const DEAR := [1.0, 1.7, 2.8, 4.5]     # what building costs, age by age
 const LOAVES := [2, 2, 3, 4]
 const RANKS := [[0, "Puddle"], [14, "Hamlet"], [24, "Village"], [40, "Big Village"], [60, "Town"], [85, "Market Town"], [115, "City"], [150, "Great City"]]
 
-static func title(type: String, style: int) -> String: return NAMES[type][style] if style > 0 and NAMES.has(type) else D.B[type].name
-static func words(type: String, style: int) -> String: return SAYS[type][style] if style > 0 and SAYS.has(type) else D.B[type].say
-static func price(type: String, style: int) -> int: return int(D.B[type].cost * (DEAR[style] if not type in D.SAME else 1.0) / 5) * 5
-static func model(type: String, style: int) -> String: return "a%d%s" % [style, type] if style > 0 and type != "field" and not type in D.SAME else type
+static func title(type: String, style: int) -> String: return WAS[type][style - FIRST] if style < 0 and WAS.has(type) else NAMES[type][style] if style > 0 and NAMES.has(type) else D.B[type].name
+static func words(type: String, style: int) -> String: return SAID[type][style - FIRST] if style < 0 and SAID.has(type) else SAYS[type][style] if style > 0 and SAYS.has(type) else D.B[type].say
+static func price(type: String, style: int) -> int: return int(D.B[type].cost * ((DEAR[style] if style >= 0 else [0.6, 0.8][style - FIRST]) if not type in D.SAME else 1.0) / 5) * 5
+static func model(type: String, style: int) -> String:
+	if style < 0 and WAS.has(type): return "gym" if type == "gym" and style == -2 else ("c" if style == -2 else "e") + type
+	return "a%d%s" % [style, type] if style > 0 and type != "field" and not type in D.SAME else type
 static func rank(n: int) -> String:
 	var r := ""
 	for q in RANKS: if n >= q[0]: r = q[1]
@@ -163,6 +184,10 @@ static func _word(s: Sim, j: Dictionary, fee: int) -> Dictionary:
 	elif j.k == "item": tx = tx % j.x
 	elif tx.count("%d") == 2: tx = tx % [j.n, j.n]
 	elif "%d" in tx: tx = tx % j.n
+	if s.era < 0:      # nobody has thought of kings yet
+		var c: bool = s.era == -2
+		j.who = (["Chief Ug", "Mrs Ug", "Old Grunt", "Big Rock (it is a rock)", "The Shaman", "Little Ug"] if c else ["The Pharaoh", "The Pharaoh's Mother", "A Very Old Cat", "The Royal Embalmer", "The Man Who Counts Bricks", "A Priest of the Goose"])[s.rng.randi() % 6]
+		for q in [["The King", "The Chief" if c else "The Pharaoh"], ["the King", "the Chief" if c else "the Pharaoh"]]: tx = tx.replace(q[0], q[1])
 	j.say = tx; return j
 ## A reachable spot out in the wild, r0 to r1 from the middle and clear of any building
 static func _wild(s: Sim, r0: float, r1: float, clear: float) -> Vector2:
@@ -180,12 +205,12 @@ static func tick(s: Sim) -> void:
 			var u := s._folk(girl, s.start + Vector2(1 if girl else 0, 4)); u.age = 19.0; u.mum = -200 - u.id
 		s.gold = maxi(s.gold, 150); s.note("Two strangers have found an empty village. They have moved in and changed the locks.", "good", s.start)
 	# the years
-	var want := 0
-	for i in AGES.size(): if s.year() * hurry >= AGES[i].from: want = i
+	var want := FIRST
+	for i in range(FIRST, AGES.size()): if s.year() * hurry >= age(i).from: want = i
 	if want > s.era: s.era = want; s.ev("age", {"n": want})
 	s.fix_t -= 0.5
 	if s.fix_t <= 0:
-		s.fix_t = 25.0 / hurry      # one house at a time
+		s.fix_t = (18.0 if s.era > 0 else 7.0) / hurry      # one house at a time
 		var old := s.sites.filter(func(b): return b.done and b.style < s.era and b.type != "field" and not b.type in D.SAME)
 		if old.size():
 			old.sort_custom(func(a, b): return a.mid().distance_squared_to(s.start) < b.mid().distance_squared_to(s.start))

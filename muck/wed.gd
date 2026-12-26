@@ -17,7 +17,7 @@ static func tick(s: Sim, dt: float) -> void:
 	if s.woo_t > 0: return
 	s.woo_t = 1.0
 	var huts := 0
-	for h in s.of("hut"): huts += maxi(0, Long.HOLD[h.style] - s.couples_in(h.id))
+	for h in s.of("hut"): huts += maxi(0, Long.hold(h.style) - s.couples_in(h.id))
 	var all := s.grown()
 	for a in all:
 		if a.vow < 0: continue

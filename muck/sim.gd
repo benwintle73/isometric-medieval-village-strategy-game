@@ -1230,6 +1230,7 @@ func _do_folk(u: U, dt: float) -> void:
 		if long and u.hp < 3.0:      # at death's door they still go and look, and nobody goes while they are on the way to it. A hungry village shrinks one at a time, with time to do something about it
 			var way: bool = u.food <= 0 and u.task.get("k", "") == "eat" or u.water <= 0 and u.task.get("k", "") == "drink"
 			if way: u.task["brink"] = u.task.get("brink", 0.0) + dt; if u.task.brink < 45.0: spared[u.id] = time + 1.5      # and a moment to turn round between the drink and the dinner
+			if u.task.get("k", "") == "hide" or _near_beast(u.pos, 9.0): spared[u.id] = time + 6.0      # not while something is after them
 			if time >= famine and spared.get(u.id, 0.0) < time: famine = time + 40.0; note("There is %s. Build more, or make it cheaper." % ("not enough food" if u.food <= 0 else "not enough water in reach"), "bad", u.pos); _hurt(u, 3.0, null, "starved" if u.food <= 0 else "died of thirst")
 		else: _hurt(u, dt * (0.4 if long else 1.1) if u.hp >= 3.0 else 3.0, null, "starved" if u.food <= 0 else "died of thirst")
 		if not u.alive: return
@@ -1257,8 +1258,8 @@ func _do_folk(u: U, dt: float) -> void:
 		u.think = rng.randf_range(0.35, 0.55)
 		if _alarm(u): pass
 		elif u.task.is_empty() or (not u.order and u.task.k in ["idle", "guard"]): _choose(u)
-		elif u.order and (u.water < 7 or u.food < 7) and not u.task.k in ["eat", "drink", "fight", "train"]: u.order = false; _choose(u)
-		elif not u.order and not u.task.k in ["eat", "drink", "sleep"] and (u.water < 22 or u.food < 22): _choose(u)
+		elif u.order and _relief(u, clampf(7.0 + u.pos.distance_to(start) * 0.5, 7.0, 30.0)) and not u.task.k in ["eat", "drink", "train"] and (u.task.k != "fight" or _near_beast(u.pos, 4.5) == null): u.order = false; _choose(u)
+		elif not u.order and not u.task.k in ["eat", "drink", "sleep"] and (u.water < 22 or u.food < 22) and _relief(u, 22.0): _choose(u)
 	if not u.task.is_empty(): _work(u, dt)
 	else: u.anim = "idle"
 
@@ -1274,9 +1275,9 @@ func _alarm(u: U) -> bool:
 	if u.order: return u.task.k == "fight"
 	var fighter: bool = u.job != ""
 	var b := _near_beast(u.pos, {"soldier": 9.0, "wizard": 7.0, "priest": 6.0}.get(u.job, 3.6))
-	if b == null or (b.kind in ["nest", "crypt", "giant", "camp"] and u.pos.distance_to(b.pos) > 4.5): return false
-	if u.job == "priest" and b.kind != "zombie": return false
-	if fighter and u.hold.x >= 0 and u.pos.distance_to(u.hold) > 14 and u.pos.distance_to(b.pos) > 3.0: return false      # on the way home, and not looking for any more
+	if b == null or (b.kind in ["nest", "crypt", "giant", "camp"] and u.pos.distance_to(b.pos) > 4.5) or b.kind == "camp" and u.job != "": return false      # nobody takes on a whole camp unasked
+	if u.job == "priest" and b.kind != "zombie": fighter = false      # he only does the dead. From anything else he runs
+	if fighter and _astray(u, b): return false
 	if fighter:
 		if u.task.get("k", "") != "fight": _task(u, {"k": "fight", "u": b.id}); say(u, "fight", 0.4)
 		return true
@@ -1284,7 +1285,7 @@ func _alarm(u: U) -> bool:
 	if b.kind == "wolf" and u.grown() and u.hp > 25 and Bent.has(u, "brave"): _task(u, {"k": "fight", "u": b.id}); say(u, "fight", 0.4); return true
 	if u.inside < 0:
 		say(u, "raid" if b.kind == "raider" else ("risen" if Dead.risen(b) and b.name != "" else "scared"), 0.7)
-		_task(u, {"k": "hide", "t": 7.0, "b": u.home if u.home >= 0 else (of("hut")[0].id if of("hut").size() else -1)})
+		var roof := _best_site(u, func(s): return s.type == "hut"); _task(u, {"k": "hide", "t": 7.0, "b": roof.id if roof else -1})
 	return true
 
 ## Who is doing what, counted once a step and kept up as they change their minds. Asking everybody every time took most of the day in a big village
@@ -1330,11 +1331,14 @@ func _choose(u: U) -> void:
 		if u.task.is_empty() or u.wait <= 0: _task(u, {"k": "guard", "at": spot}); u.wait = rng.randf_range(4, 9)
 		return
 	if u.age >= 7:
-		var best := {}
-		var bs := 1e9
-		for c in _jobs(u):
-			var d: float = u.pos.distance_to(c.at) + c.p
-			if d < bs: bs = d; best = c
+		var all := _jobs(u); var best := {}; var bs := 1e9
+		for c in all: c["d"] = u.pos.distance_to(c.at) + c.p
+		all.sort_custom(func(a, b): return a.d < b.d)
+		if all.size(): best = all[0]
+		for c in all.slice(0, 6):      # by how far it is to walk, as with the wells
+			if c.d >= bs: break
+			var n := _steps(u, Vector2i(c.at), site(c.t.b) if c.t.has("b") and not c.t.has("u") else null)
+			if n > 0 and n + c.p < bs: bs = n + c.p; best = c
 		if not best.is_empty(): _task(u, best.t); return
 	if (u.task.is_empty() or u.wait <= 0) and u.grown() and u.job == "" and time > u.out:      # an hour to themselves
 		var go := sites.filter(func(s): return D.OUTING.has(s.type) and s.done and s.type != ("barber" if u.girl else "beauty") and s.mid().distance_to(u.pos) < 26 and _claims("outing", "b", s.id, u) < (5 if s.type == "pub" else 3) and (s.type != "pub" or Pub.may(u)))
@@ -1361,13 +1365,25 @@ func nice(home: int) -> float:
 				_nice[h.id] = minf(18.0, x + 6.0 * River.by(self, h.mid()))
 	return _nice.get(home, 0.0)
 func _best_site(u: U, f: Callable) -> Site:
-	var best: Site = null
-	var bd := 1e9
-	for s in sites:
-		if s.done and f.call(s):
-			var d: float = u.pos.distance_to(s.mid())
-			if d < bd: bd = d; best = s
+	var all: Array = []
+	for s in sites: if s.done and f.call(s): all.append([u.pos.distance_to(s.mid()), s])
+	if all.is_empty(): return null
+	all.sort_custom(func(a, b): return a[0] < b[0])
+	var best: Site = all[0][1]; var bd := 1e9; var from := Vector2i(u.pos)
+	for q in all.slice(0, 12):      # by how far it is to walk: the one just over the river may be a hundred steps away
+		if q[0] >= bd: break
+		if from == q[1].door(): return q[1]
+		var n := _steps(u, from, q[1])
+		if n > 0 and n < bd: bd = n; best = q[1]
 	return best
+## How many steps to there, or to the door of that. 0 if there is no telling
+func _steps(u: U, t: Vector2i, s: Site = null) -> int:
+	if s: t = Vector2i(s.mid()) if s.type in D.FLAT else s.door()
+	return _a.get_id_path(Vector2i(u.pos), t).size()
+## Is there anything to be had, if they stop what they are doing? If not they had better go on collecting the eggs
+func _relief(u: U, low: float) -> bool: return u.water < low and sites.any(func(s): return s.type == "well" and s.done) or u.food < low and sites.any(func(s): return s.done and s.stock > _claims("eat", "b", s.id, u))
+## Too far from the post to go looking for trouble, unless it is right here
+func _astray(u: U, b: U) -> bool: return not u.order and u.hold.x >= 0 and u.pos.distance_to(u.hold) > 14 and u.pos.distance_to(b.pos) > 3.0
 
 func _jobs(u: U) -> Array:
 	var o: Array = []
@@ -1701,7 +1717,7 @@ func _fight(u: U, dt: float) -> void:
 		if nx and (u.job != "" or (u.order and nx.kind in D.SMALL)): var o := u.order; u.task = {"k": "fight", "u": nx.id, "all": on}; u.order = o; u.goal = Vector2i(-1, -1)
 		else: _task(u, {})
 		return
-	if not u.order and u.hold.x >= 0 and u.pos.distance_to(u.hold) > 14 and u.pos.distance_to(b.pos) > 3.0: _task(u, {}); return
+	if _astray(u, b): _task(u, {}); return
 	_attack(u, b, dt, {"wizard": 5.0, "priest": 4.0}.get(u.job, 1.0))
 
 func _attack(u: U, b: U, dt: float, reach := 1.0) -> void:

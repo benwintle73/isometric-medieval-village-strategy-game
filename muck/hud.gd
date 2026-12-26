@@ -256,8 +256,8 @@ func open_who(ids: Array) -> void:
 		var v := _open(520, "who"); var n := {}
 		for u in us: var j: String = u.job if u.job != "" else "villager"; n[j] = n.get(j, 0) + 1
 		var words := []; for j in n: words.append("%d %s%s" % [n[j], j, "s" if n[j] > 1 else ""])
-		_head(v, ", ".join(words).capitalize() if words.size() == 1 else ", ".join(words), "Tap where they should go, or what they should hit." if main.touch else "Right-click where they should go, or what they should hit.")
-		_spells(v, us); _place_sheet(); return
+		_head(v, ", ".join(words).capitalize() if words.size() == 1 else ", ".join(words), "%s where they should go, or what they should do." % ("Tap" if main.touch else "Click"))
+		_spells(v, us); _tell(v, us); _place_sheet(); return
 	var u: U = us[0]
 	var v := _open(540, "who"); var h := box(false, 10); v.add_child(h)
 	var fr := PanelContainer.new(); fr.add_theme_stylebox_override("panel", round_(Color(0.27, 0.25, 0.21), 16, 2, Vector2(2, 2))); fr.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(fr); Icons.portrait(u); var pt := pic(Icons.me.face.get_texture(), 84); fr.add_child(pt)
@@ -267,10 +267,42 @@ func open_who(ids: Array) -> void:
 		var g := box(false, 10); v.add_child(g); _need(g, "food", "iegg", GOLD); _need(g, "water", "idrop", BLUE); _need(g, "hp", "iheart", RED)
 		if u.job in ["wizard", "priest"]: _need(g, "mana", "istar", PLUM)
 		_spells(v, us)
-		live["tip"] = fold(text(("Tap" if main.touch else "Right-click") + " a place, a cow, a beast or a building to give an order." if u.grown() else "Too small to work. Wait until 14.", 14, SOFT)); v.add_child(live.tip)
+		_tell(v, us)
+		live["tip"] = fold(text(("Tap" if main.touch else "Click") + " a place, a cow, a beast or a building to give an order." if u.grown() else "Too small to work. Wait until 14.", 14, SOFT)); v.add_child(live.tip)
 	else:
 		c.add_child(text(u.name if u.name != "" else D.UNIT[u.kind].name, 23, INK, head_font)); live["about"] = fold(text("", 15, SOFT)); c.add_child(live.about); h.add_child(_x())
-		if u.kind in D.PETS: v.add_child(fold(text("Choose somebody, then %s %s. It cheers them up." % ["tap" if main.touch else "right-click", u.name], 14, SOFT)))
+		if u.kind in D.PETS: v.add_child(fold(text("Choose somebody, then %s %s. It cheers them up." % ["tap" if main.touch else "click", u.name], 14, SOFT)))
+	_place_sheet()
+
+## Orders that need no aiming
+func _tell(v: Control, us: Array) -> void:
+	if not us.any(func(u): return u.grown()): return
+	var r := HFlowContainer.new(); r.add_theme_constant_override("h_separation", 7); r.add_theme_constant_override("v_separation", 6); v.add_child(r)
+	var all: Array = [["One more", "more", null, "ifolk", GOLD]]
+	if us.all(func(u): return u.job != ""): all += [["War", "tab", "army", "isword", RED], ["Come home", "home", null, "", PAPER]]
+	else: all += [["Chop", "do", "wood", "iaxe", GREEN], ["Dig", "do", "stone", "ipick", GREEN], ["Rest", "do", "rest", "iheart", PAPER]]
+	for q in all: r.add_child(button(q[0], q[4], func(): main.ui(q[1], q[2]), q[3], 16, Vector2(10, 8)))
+
+func open_army() -> void:
+	var a := sim.army(); var v := _open(520, "army"); var n := {}
+	for u in a: n[u.job] = n.get(u.job, 0) + 1
+	var words := []; for j in n: words.append("%d %s%s" % [n[j], j, "s" if n[j] > 1 else ""])
+	_head(v, "Army", ", ".join(words) if words.size() else "Nobody who can fight yet.")
+	var can: Array = sim.of("tower")
+	if a.size():
+		var th := sim.threats()
+		for q in th.slice(0, 3 if phone else 4):
+			var b: U = q[0]; var r := box(false, 8); v.add_child(r); Icons.portrait(b)
+			var c := box(true, -3); grow(c); r.add_child(c); var nm: String = D.UNIT[b.kind].name
+			c.add_child(text(nm if q[1] == 1 else "%d %s" % [q[1], {"wolf": "Wolves"}.get(b.kind, nm + "s")], 18, INK, head_font)); c.add_child(text("On the doorstep" if q[2] < 9 else ("Close by" if q[2] < 18 else "A good walk away"), 14, SOFT))
+			r.add_child(button("Attack", RED, func(): main.ui("war", b.id), "isword", 18, Vector2(14, 9)))
+		if th.is_empty(): v.add_child(fold(text("Nothing to fight that anybody knows of. Send them to look.", 16, INK)))
+	else: v.add_child(fold(text("Soldiers come from a guard tower. They cost %d gold each." % D.TRAIN.tower[1], 16, INK)))
+	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 7); f.add_theme_constant_override("v_separation", 6); v.add_child(f); var all: Array = []
+	if a.size(): all += [["Send them somewhere", "point", null, "", GOLD], ["Explore", "scout", null, "ieye", BLUE], ["Come home", "home", null, "", PAPER]]
+	if can.size(): all.append(["Train a soldier  %d" % D.TRAIN.tower[1], "train", can[0].id, "icoin", GREEN])
+	elif "tower" in sim.m().build or sim.free: all.append(["Build a guard tower", "place", "tower", "ihammer", GREEN])
+	for q in all: f.add_child(button(q[0], q[4], func(): main.ui(q[1], q[2]); if q[1] == "train": main.ui("tab", "army"), q[3], 16, Vector2(12, 8)))
 	_place_sheet()
 
 func _spells(v: Control, us: Array) -> void:
@@ -539,8 +571,8 @@ func sure() -> void:
 	v.add_child(text("Start a new village?", 25, INK, head_font)); v.add_child(fold(text("This one, all %d people and %d years of it, will be gone for good." % [sim.folk().size(), sim.year()], 17, INK)))
 func help() -> void:
 	var v := _modal(560, [button("Got it", GREEN, func(): menu(), "", 21)]); v.add_child(text("How to play", 28, INK, head_font))
-	var a := ["Tap a villager, then tap where to go or what to do. Hold on a second villager to add them.", "Drag to look around. Pinch to zoom."] if main.touch else ["Left-click to choose, or drag a box. Right-click to give the order.", "Drag with the right button, or use W A S D, to look around. Wheel to zoom. Space pauses."]
-	for s in a + ["Building takes wood and stone. Under Build, choose Chop and dig, then %s trees and rocks. Put a building on top of trees and they clear the ground first." % ("tap" if main.touch else "click"), "%s a wolf and the nearest people go for it." % ("Tap" if main.touch else "Click"), "People feed themselves, if there is food to buy and they can reach it. Every meal and every drink pays you.", "A couple with a hut to themselves has babies, at dawn. Children work from 7 and marry from 18.", "Fields must be sown every spring, and only when you say so. Winter kills what is left standing.", "Two cows in a pasture make a calf. Not in winter.", "Soldiers fight anything that comes close. Send them after the rest yourself."]:
+	var a := ["Tap a villager, then tap where to go or what to do. Hold on a second villager to add them.", "Drag to look around. Pinch to zoom."] if main.touch else ["Click a villager, then click where to go or what to do. Hold Shift and click, or drag a box, to choose more. Esc lets them go.", "On a trackpad, slide two fingers to look around and pinch to zoom. With a mouse, drag with the right button and use the wheel. W A S D and + and - work too. Space pauses."]
+	for s in a + ["Building takes wood and stone. Under Build, choose Chop and dig, then %s trees and rocks. Put a building on top of trees and they clear the ground first." % ("tap" if main.touch else "click"), "%s a wolf and the nearest people go for it." % ("Tap" if main.touch else "Click"), "People feed themselves, if there is food to buy and they can reach it. Every meal and every drink pays you.", "A couple with a hut to themselves has babies, at dawn. Children work from 7 and marry from 18.", "Fields must be sown every spring, and only when you say so. Winter kills what is left standing.", "Two cows in a pasture make a calf. Not in winter.", "Soldiers fight anything that comes close. Under Army, press Attack to send them after the rest."]:
 		var r := box(false, 8); v.add_child(r); r.add_child(text("•", 17, BRASS, head_font)); r.add_child(grow(fold(text(s, 16, INK))))
 
 func ending() -> void:
@@ -788,6 +820,7 @@ class Over extends Control:
 	var says := {}
 	var floats: Array = []
 	var frame := Rect2()
+	var tip := ""
 	func _init() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func say(id: int, s: String, long := 0.0) -> void: says[id] = [s, maxf(3.0 + s.length() * 0.09, long + 2.0)]      # time to read it, and then some
 	func rise(p: Vector3, s: String, c := Color(1, 0.90, 0.45), life := 1.8) -> void:
@@ -825,6 +858,9 @@ class Over extends Control:
 					for q in taken: if q.grow(2).intersects(r): r.position.y = q.position.y - r.size.y - 3
 				taken.append(r); draw_style_box(Hud.round_(Color(0.10, 0.08, 0.065, 0.90 * a), 12), r); if foot == r.end.y: draw_colored_polygon(PackedVector2Array([Vector2(p.x - 6, r.end.y - 0.5), Vector2(p.x + 6, r.end.y - 0.5), Vector2(p.x, r.end.y + 8)]), Color(0.10, 0.08, 0.065, 0.90 * a))
 				draw_string(hud.bold_font, r.position + Vector2(10, 19), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Hud.INK, a))
+		if tip != "" and hud.modal == null:
+			var tw := hud.bold_font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x; var tp := get_local_mouse_position() + Vector2(16, 14); tp.x = minf(tp.x, size.x - tw - 20)
+			draw_style_box(Hud.round_(Color(0.10, 0.08, 0.065, 0.92), 9), Rect2(tp, Vector2(tw + 16, 24))); draw_string(hud.bold_font, tp + Vector2(8, 17), tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Hud.INK)
 		for f in floats:
 			var p := v.on_screen(f[0]); var sz := 24 if f[4] < 0.5 else 18; var w := fo.get_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var a := clampf(f[2] * 2.0, 0, 1)
 			draw_string_outline(fo, p - Vector2(w * 0.5, 0), f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 5, Color(0.06, 0.04, 0.03, a)); draw_string(fo, p - Vector2(w * 0.5, 0), f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(f[3], a))

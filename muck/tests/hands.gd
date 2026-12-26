@@ -52,6 +52,16 @@ func _ready() -> void:
 	ok("every line is recorded %s" % [mute], mute.is_empty())
 	await still(); var q := at(m.sim.start + Vector2(-1, 1))
 	await tap(q, true); ok("walk order: %s" % u.task, u.task.get("k", "") == "move")
+	m.sim._task(u, {}); await still(); await tap(at(m.sim.start + Vector2(0, 2)))
+	ok("one click sends them: %s" % u.task, u.task.get("k", "") == "move" and u.id in m.picked)
+	if not finger: await get_tree().create_timer(0.3).timeout; ok("the pointer says what: %s" % m.hud.over.tip, m.hud.over.tip != "")
+	await press("One more"); ok("one more", m.picked.size() == 2); await press("Chop"); ok("both told to chop", m.picked_units().all(func(v): return v.task.get("k", "") == "chop"))
+	for v in m.picked_units(): m.sim._task(v, {})
+	var f0: Vector2 = m.view.want_focus; m.ui("close"); await rest()
+	if not finger:
+		var pg := InputEventPanGesture.new(); pg.position = Vector2(640, 300); pg.delta = Vector2(6, 0); Input.parse_input_event(pg); await rest(); ok("two fingers look around", m.view.want_focus.distance_to(f0) > 0.5)
+		var z0: float = m.view.want_zoom; m.pad("zoom", 1.2, 0); ok("a pinch zooms", m.view.want_zoom > z0); m.view.want_zoom = z0; m.view.want_focus = f0; m.ui("tab", "build"); await rest()
+		var row: ScrollContainer = m.hud.sheet.find_children("*", "ScrollContainer", true, false)[0]; var hm := InputEventMouseMotion.new(); hm.position = row.get_global_rect().get_center(); hm.global_position = hm.position; Input.parse_input_event(hm); await rest(); m.pad("pan", 60, 0); await rest(); ok("and slide a list: %d" % row.scroll_horizontal, row.scroll_horizontal > 0 and m.view.want_focus == f0); m.ui("close"); await rest()
 	m.ui("close"); await rest()
 	var n: int = m.sim.sites.size(); await press("Build"); await press("Hen House"); var free: Vector2 = m._spot_for("coop"); await still()
 	if not finger: var h := InputEventMouseMotion.new(); h.position = at(free); h.global_position = h.position; Input.parse_input_event(h); await rest()
@@ -116,6 +126,19 @@ func _ready() -> void:
 	await get_tree().create_timer(1.5).timeout; ok("the undertaker fetched and buried him", arms and lies.s == cem.id and Rect2(cem.tile, Vector2(4, 3)).has_point(lies.pos) and m.view.graves_n[lies.id][1].begins_with("tomb"))
 	m.pick_site(cem); await get_tree().create_timer(1.5).timeout; ok("the cemetery says who: %s" % m.hud.live.about.text, poor.name in m.hud.live.about.text)
 	m.ui("close"); m.ui("speed"); await rest(); await press("Slow"); ok("slower: %.1f" % m.PACE[m.speed], m.pace == 2 and m.speed == 2 and m.hud.modal == null); m.ui("menu"); await rest(); await press("Speed: slow"); await press("Normal"); ok("normal again", m.speed == 3); m.speed = 0
+	m.ui("close"); await rest()
+	await press("Army"); ok("army opens empty", m.hud.tab == "army")
+	var lads: Array = m.sim.grown().slice(0, 3); for v in lads: v.job = "soldier"; v.hp = v.top(); v.pos = m.sim._free_near(m.sim.start)
+	var wolves := [m.sim._spawn("wolf", m.sim._free_near(m.sim.start + Vector2(7, 5))), m.sim._spawn("wolf", m.sim._free_near(m.sim.start + Vector2(8, 6)))]
+	for v in wolves: v.hold = v.pos; m.sim._reveal(v.pos, 4)
+	m.ui("tab", "army"); await rest(); await press("Attack"); ok("sent to war", lads.all(func(v): return v.task.get("k", "") == "fight" and v.task.get("all", false)))
+	for i in 900: m.sim.step(0.1); if wolves.all(func(v): return not v.alive): break
+	ok("both wolves dealt with", wolves.all(func(v): return not v.alive)); m.sim.events.clear()
+	await press("Army"); await press("Explore"); ok("off exploring", lads.any(func(v): return v.task.get("k", "") == "move")); await press("Army"); await press("Send them somewhere"); ok("all chosen", m.picked.size() == 3); await press("Come home")
+	for v in lads: v.job = ""; v.hold = Vector2(-1, -1); v.food = 90; v.water = 90; m.sim._task(v, {})
+	var hq: Site = m.sim.of("hut")[0]; var near_ := 0; var door := 0
+	for y in range(-1, hq.h + 1): for x in range(-1, hq.w + 1): var e2: String = m.sim.can_place("flowers", hq.tile + Vector2i(x, y)); near_ += int(e2 == "" or e2.begins_with("That needs") or e2.begins_with("That costs")); door += int(e2.begins_with("That is the way"))
+	ok("flowers against the wall: %d, not on the step" % near_, near_ > 3 and door == 1)
 	m.ui("close"); m.ui("tab", "money"); await rest(); await press("Dear"); ok("price set", m.sim.price == 2); m.ui("close")
 	m.speed = 1; var g: int = m.sim.gold; m.ui("menu"); await rest(); await press("Save and leave"); ok("title again", m.screen == "title")
 	await press("Continue"); ok("same village back: %d %d, %d %d" % [m.sim.gold, g, m.sim.sites.size(), n + 1], m.screen == "play" and absi(m.sim.gold - g) < 60 and m.sim.sites.size() == n + 1)

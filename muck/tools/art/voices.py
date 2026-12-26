@@ -4,7 +4,7 @@ import sys,re,os,json,struct,subprocess,hashlib
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')
 src=open(R+'/defs.gd').read(); src=src[src.index('const TALK'):]; src=src[:src.index('\n}')]
 TALK={k:json.loads('['+v+']') for k,v in re.findall(r'"(\w+)": \[(.*)\]',src)}
-ADULT=['love','baby','milk','fight','soldier','wizard','priest','select','pester','idle','idle_m','idle_f','chop','mine','pardon','nookie','gym','flex_m','flex_f','salon_f','glow_f','barber_m','trim_m','flirt_m','flirt_f','coy_m','coy_f','fish']+[f'n{i}_{s}' for i in range(5) for s in 'mf']   # never said by a child
+ADULT=['love','baby','milk','fight','soldier','wizard','priest','select','pester','idle','idle_m','idle_f','chop','mine','pardon','nookie','gym','flex_m','flex_f','salon_f','glow_f','barber_m','trim_m','flirt_m','flirt_f','coy_m','coy_f','fish','ward','pig','sheep','coat','sick_leg','sick_belly','sick_rash','sick_flu','sick_itch','doc_leg','doc_belly','doc_rash','doc_flu','doc_itch','doc_hurt','vicar','guest','vow_m','vow_f','propose_m','yes_f','no_f','won_m','lost_m']+[f'n{i}_{s}' for i in range(5) for s in 'mf']   # never said by a child
 N=int(os.environ.get('CAST','6')); CAST=[f'man{i}' for i in range(N)]+[f'girl{i}' for i in range(N)]+['kid0','kid1']
 def jobs():
     for v in CAST:

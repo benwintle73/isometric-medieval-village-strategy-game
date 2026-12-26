@@ -90,7 +90,7 @@ const GIRLS := ["Wilhelmina", "Persephone", "Anastasia", "Guinevere", "Gwendolyn
 const COUPLES := [["Ben", "Sonia"], ["Nathan", "Hayley"]]      # found every village. They are for each other and nobody else, ever
 const DAUGHTERS := ["Ruby", "Ella", "Tahlia", "Jazmin"]          # the first girls born. Grown up, they may settle down with anyone not spoken for. The rude jokes leave them out
 
-const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4", "gym", "flex", "salon", "glow", "barber", "trim", "flirt", "coy"]     # not in front of the children
+const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4", "gym", "flex", "salon", "glow", "barber", "trim", "flirt", "coy", "ward", "pig", "sheep", "coat", "sick_leg", "sick_belly", "sick_rash", "sick_flu", "sick_itch", "doc_leg", "doc_belly", "doc_rash", "doc_flu", "doc_itch", "doc_hurt", "vicar", "vow", "guest", "propose", "yes", "no", "won", "lost"]     # not in front of the children
 const TALK := {
 	"nookie": ["Hey heyyy!", "Wahey!", "Oi oi!", "Ooh, you devil!", "Mind the candle!", "Not with the cow watching!"],
 	# how it went, from "is that it?" to the whole valley knowing. His and hers
@@ -133,6 +133,30 @@ const TALK := {
 	"flex_f": ["Go on, feel that arm. I could carry you home.", "Look out, boys. I can open my own jars.", "I could pick up that cow. I won't. But I could."],
 	"salon_f": ["No! She never! With him?", "Don't tell a soul. I've only told nine people.", "And I said to her, is that your nose, or can you smell something?", "Ooh, do mine like hers. But better than hers.", "He said he was chopping wood. There was no wood, Sandra!", "Ha ha ha! Stop it, my face has to set!", "Ooh, that tickles! Do it again."],
 	"glow_f": ["Don't touch the hair. You may look.", "Ooh, I feel ten years younger. Tell everyone.", "Is everybody looking? Good."],
+	"ward": ["Is that saw clean?", "The doctor says I'll live. He sounded surprised.", "They've sewn me up with wool. It itches.", "I only came in for a splinter."],
+	"sick_leg": ["My leg! It's never pointed that way before!"],
+	"sick_belly": ["Ooh, my belly. It's like I've swallowed a hedgehog."],
+	"sick_rash": ["It's spreading! It's got as far as my elbows!"],
+	"sick_flu": ["Aah, aah, choo! Sorry. Was that your soup?"],
+	"sick_itch": ["It itches. No, I'm not saying where.", "I got it off a toilet seat, doctor. We haven't got a toilet."],
+	"doc_leg": ["It's broken, all right. Legs don't bend there.", "Good news. You've got another one."],
+	"doc_belly": ["It's your appendix. Nobody knows what it's for. Bite on this.", "You'll feel a small pinch. Then a very large one."],
+	"doc_rash": ["That's a nasty rash. Don't touch it. Don't touch me, either.", "Have you been rolling in nettles? Be honest."],
+	"doc_flu": ["Open wide. Wider. Good grief, close it.", "Plenty of rest, and stop sneezing on my sandwich."],
+	"doc_itch": ["Right. Who have you been kissing?", "Cream, twice a day. And stay out of the hayloft."],
+	"doc_hurt": ["Who did this? Was it the wolf? It's usually the wolf.", "Hold still. I've only done this on a turnip."],
+	"propose_m": ["Marry me! I've got a cow. Well, half a cow.", "Will you marry me? Quick, my knee's in something.", "I love you more than pie. Marry me!", "Be my wife! I've washed and everything."],
+	"yes_f": ["Yes! Yes! Oh, get up, you daft lump!", "Oh, go on, then. Yes!", "Yes! I thought you'd never ask. I'd nearly asked your brother."],
+	"no_f": ["No. But I'll keep the ring.", "Marry you? I've seen you eat soup.", "Not today, love. Ask me again when you've had a wash.", "No! Ha! Oh, you were serious."],
+	"won_m": ["She said yes! She said yes! Woohoo!", "Yes! Did you hear that? She said yes!"],
+	"lost_m": ["Right. I'll just stay down here, then.", "That's all right. It was the cow's idea."],
+	"vicar": ["Do you take this one? Speak up, the goat's asleep.", "You may now kiss. That's enough. That's enough!", "If anybody objects, say so now, or forever hold your pig."],
+	"vow_m": ["I do. I think. Yes, I do.", "I do! Where's the cake?"],
+	"vow_f": ["I do. Somebody has to.", "I do. But he's having a bath first."],
+	"guest": ["Ooh, don't they look lovely?", "I give it a week.", "Throw the rice, not the pan!", "I always cry at weddings. It's the cooking."],
+	"pig": ["Morning, handsome. Not you. The pig.", "He's eaten my lunch. And the bag.", "Don't look at me like that. You're bacon."],
+	"sheep": ["Hold still, love. Just a trim.", "Baa yourself.", "That's a jumper, that is. It just doesn't know it yet."],
+	"coat": ["It's itchy, but it's mine.", "Warm as toast, and I smell of sheep."],
 	"barber_m": ["Just a trim. No, a trim. A trim!", "A little off the top. Not the ear!", "Something for the weekend? It's only Tuesday."],
 	"trim_m": ["Smell that. That's proper soap, that is.", "My head's cold, but I look magnificent.", "My mother wouldn't know me. Nor would the dog."],
 	"flirt_m": ["Well, hello. Have you done something to your hair?", "Did it hurt? When you fell off that cow?", "I've got my own turnips, you know.", "You smell lovely. Is that soap?", "Cor! Hello, gorgeous."],

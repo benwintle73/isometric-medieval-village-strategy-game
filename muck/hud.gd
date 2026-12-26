@@ -903,8 +903,8 @@ class Logo extends Control:
 		draw_string(f, o + Vector2(0, sz * 0.022), s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c.darkened(0.62)); draw_string(f, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
 	func _draw() -> void:
 		var k := size.x / 620.0; var c := Color(0.92, 0.80, 0.56)
-		var fit := 560.0 / hud.logo_font.get_string_size("Muck & Magic", HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x
-		word("Muck & Magic", Vector2(310, 100) * k, int(100 * fit * k), c)
+		var fit := 560.0 / hud.logo_font.get_string_size("Village Havoc", HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x
+		word("Village Havoc", Vector2(310, 100) * k, int(100 * fit * k), c)
 		draw_line(Vector2(110, 168) * k, Vector2(510, 168) * k, Color(c, 0.55), 1.5, true); draw_colored_polygon(PackedVector2Array([Vector2(302, 168) * k, Vector2(310, 161) * k, Vector2(318, 168) * k, Vector2(310, 175) * k]), c)
 		var s := "A village. Try not to lose it."; var z := maxi(17, int(23 * k)); var w := hud.body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
 		draw_string_outline(hud.body_font, Vector2(310 * k - w * 0.5, 206 * k), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 8, Color(0.03, 0.02, 0.015, 0.5)); draw_string(hud.body_font, Vector2(310 * k - w * 0.5, 206 * k), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Hud.INK)

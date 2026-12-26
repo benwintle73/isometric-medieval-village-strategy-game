@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="Muck & Magic"
+config/name="Village Havoc"
 run/main_scene="res://main.tscn"
 config/icon="res://assets/icon.png"
 config/features=PackedStringArray("4.8", "GL Compatibility")

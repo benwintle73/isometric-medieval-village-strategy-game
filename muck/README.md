@@ -1,4 +1,4 @@
-# Muck & Magic
+# Village Havoc
 
 A mission-based medieval village game: couples, cows, wheat, wolves, and a king who writes letters.
 Inspired by the village games of the late nineties. Names, writing, code and art here are its own.
@@ -43,6 +43,6 @@ Jobs and goals fold away behind one button and notices take turns along the bott
 Everybody has a nature, written on their card, and it shows in what they do. A hedge witch calls with an offer, strangers come to the shops, rumours get about, and the village can choose to be a Royal Dairy, a Market Town or a Refuge for Witches.
 Every cemetery brings an undertaker, who fetches the dead and buries them: farm cart, glass carriage, motor hearse, modern hearse, one for each age.
 The gym makes people stronger and the beauty studio and the barber make them irresistible, so they flirt in passing. A fishing hut by the water brings in food all year. Buildings, hearses and barbells come from `tools/art/town.py`; `tools/shops.sh` tries them all in all four ages.
-The icon (`assets/icon.png`) was painted with a Dreamshaper LCM model from a description, nobody's real face, then finished by hand.
+The icon (`assets/icon.png`, `web/fav.png`) and the two loading pictures (`web/load1.jpg`, `web/load2.jpg`) were supplied for the game. After a web export copy those three from `web/` next to index.html. The folder and the saves keep the first name, `muck`, so nobody loses a village.
 Baby, rooster, cow, hen, dog, cat, snores, sneezes, laughs, birds and crickets: real CC0 recordings, by way of ESC-50, `tools/art/field.py`.
 Fonts: Alegreya and Grenze Gotisch, SIL Open Font Licence, text in `assets/fonts/OFL.txt`.

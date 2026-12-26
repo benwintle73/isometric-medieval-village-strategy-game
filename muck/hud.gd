@@ -502,6 +502,7 @@ func _live() -> void:
 					"field": a = _field_word(s)
 					"folly": a = Folly.about(s)
 					"sty", "fold", "stable", "kennel": a = Farm.about(sim, s)
+					"playground": a = Playground.about(sim, s)
 					"fishing": a = "%d fish ready to eat." % s.stock
 					"hospital":
 						var q := Ward.queue(sim, s.id); var doc := Ward.doctor(sim, s.id); var bed: Array = q.filter(func(v): return v.inside == s.id).map(func(v): return v.name)

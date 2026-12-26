@@ -1,7 +1,7 @@
 class_name Home
 ## A couple puts a bit by every day. First they build a room on the side, and then they go up a floor. Some get there sooner: some always do
 static func hold(h: Site) -> int: return Long.hold(h.style) + h.size
-static func model(b: Site) -> String: return Long.model(b.type, b.style) + (["", "r", "s"][b.size] if b.type == "hut" else "")
+static func model(b: Site) -> String: return ("y" if b.type == "playground" and b.done else "") + Long.model(b.type, b.style) + (["", "r", "s"][b.size] if b.type == "hut" else "")
 static func cost(h: Site) -> int: return int([45, 100, 0][h.size] * Long.DEAR[Long.k(h.style)])
 static func chip(h: Site) -> int: return mini(int(20 * Long.DEAR[Long.k(h.style)]), maxi(0, cost(h) - int(h.purse)))
 static func pair(s: Sim, h: Site) -> Array:

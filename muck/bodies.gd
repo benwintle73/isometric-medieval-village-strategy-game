@@ -18,7 +18,7 @@ static func shape(u: U) -> Array:
 	if u.kind == "folk": k = 1.0 if u.age >= D.ADULT else 0.7
 	elif u.calf > 0 and not u.kind in D.BEASTS: k = 0.6
 	return q if k == 1.0 else [q[0] * k, q[1] * k, q[2] * k]
-static func solid(u: U) -> bool: return u.alive and u.inside < 0 and SHAPE.has(u.kind)
+static func solid(u: U) -> bool: return u.alive and u.inside < 0 and u.anim != "ride" and SHAPE.has(u.kind)
 func at(u: U) -> Vector2: return u.pos + off.get(u.id, Vector2.ZERO)
 ## The point of its middle line that is nearest to p
 func near(o: U, q: Array, p: Vector2) -> Vector2:

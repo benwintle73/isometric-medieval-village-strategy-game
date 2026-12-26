@@ -325,6 +325,8 @@ func _event(e: Dictionary) -> void:
 				var long: float = audio.voice(u.id, e.girl, e.kid, e.text, 1.0 if mine else (0.95 if must else 0.85) * maxf(0.5, near.call(u.pos)), mine or must)
 				hud.over.say(e.id, e.text, long); sim.heard(e.text); _spoke(u, e, long); if must: scene_t = long
 		"note": hud.say(e.text, e.kind, e.at); if e.kind == "bad": audio.play("bad", 0.6, 0.02, 1.0)
+		"giggle":
+			if randf() < 0.7 and get_viewport().get_visible_rect().grow(60).has_point(view.on_screen(Vector3(e.at.x, 0.6, e.at.y))): audio.play("giggle%d" % (randi() % 3 + (3 if e.girl else 0)), (0.30 if audio.mouth.playing else 0.55) * near.call(e.at), 0.07, 1.6)
 		"pay": audio.play("coin", 0.4 * near.call(e.at), 0.1, 0.12); hud.over.rise(Vector3(e.at.x, 1.3, e.at.y), "+%d" % e.n)
 		"float": hud.over.rise(Vector3(e.at.x, 1.4, e.at.y), e.text)
 		"coin": audio.play("coin")

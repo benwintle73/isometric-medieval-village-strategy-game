@@ -83,6 +83,6 @@ static func work(s: Sim, u: U, dt: float) -> void:
 		if not t.has("spot"): s._task(u, {}); return
 	if not t.has("in") and not s._walk(u, t.spot, dt): return
 	if not t.has("in"): t["in"] = true; t["said"] = s.dice.randf_range(0.5, 4.0); u.path = []
-	u.face = (c - u.pos).normalized(); u.anim = {"hunt": "hunt" if fmod(t.n, 6.0) < 3.5 else "cheer", "flirt": "flirt" if u.grown() and not u.name in D.DAUGHTERS else "cheer"}.get(f.how, f.how); u.mood = minf(100, u.mood + dt * 1.6)
+	u.face = (c - u.pos).normalized(); u.anim = {"hunt": "hunt" if fmod(t.n, 6.0) < 3.5 else "cheer", "flirt": "flirt" if u.grown() and not u.name in D.KIN else "cheer"}.get(f.how, f.how); u.mood = minf(100, u.mood + dt * 1.6)
 	t.said -= dt
 	if t.said <= 0: t.said = s.dice.randf_range(5.0, 9.0); s.say(u, key(s), 0.6)

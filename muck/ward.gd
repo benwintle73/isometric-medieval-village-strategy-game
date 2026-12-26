@@ -8,7 +8,7 @@ static func fall(s: Sim, u: U, k: String, quiet := false) -> void:
 	if u.ill != "" or not u.alive or k == "itch" and not may_itch(u): return
 	u.ill = k; u.ill_t = 0.0
 	if not quiet: s.note(NEWS[k] % u.name + (" A hospital would help." if s.of("hospital").is_empty() else ""), "bad", u.pos)
-static func may_itch(u: U) -> bool: return u.grown() and not u.name in D.DAUGHTERS and not Sim.spoken_for(u)
+static func may_itch(u: U) -> bool: return u.grown() and not u.name in D.KIN and not Sim.spoken_for(u)
 static func ill(s: Sim) -> Array: return s.units.filter(func(u): return u.kind == "folk" and u.alive and u.ill != "")
 
 ## About once a second

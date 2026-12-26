@@ -45,7 +45,7 @@ func _ready() -> void:
 	var mute := []
 	for k in D.TALK:
 		for l in D.TALK[k]:
-			for w in (["kid0", "kid1"] if k == "kid" else ["man0", "man1", "man2", "girl0", "girl1", "girl2"]):
+			for w in (["kid0", "kid1"] if k in ["kid", "play", "swing", "seesaw", "slide"] else ["man0", "man1", "man2", "girl0", "girl1", "girl2"]):
 				if (k.ends_with("_m") and w.begins_with("girl")) or (k.ends_with("_f") and w.begins_with("man")): continue
 				if not m.audio.words[w].has(l): mute.append([w, l])
 	for k in Era.TALK:

@@ -32,6 +32,8 @@ var speed := 0.0
 var tool: MeshInstance3D
 var held := "?"
 var base := 1.0
+var ride: Array = []         # on a swing or some such: see Playground.seat
+func hip() -> float: return body.joint(0).y * rig.scale.y * 0.90      # how high they sit above their own feet
 var phase := randf() * 7.0
 var way := Vector2(0, 1)      # which way it is going, as it sees it itself. Not always forwards: people step aside
 var mix := 1.0                # 0 as it starts or stops walking, 1 when it is well into it
@@ -194,10 +196,11 @@ func animate(u: U, dt: float, gs: float) -> void:
 	t += dt * gs
 	strike = maxf(0, strike - dt * 2.6 * maxf(gs, 1.0)); pop = maxf(0, pop - dt * 5)
 	yaw = lerp_angle(yaw, atan2(u.face.x, u.face.y), 1.0 - exp(-dt * 9.0 * maxf(gs, 0.3))); rotation.y = yaw
+	if ride.size(): yaw = lerp_angle(yaw, ride[1], 1.0 - exp(-dt * 12.0 * maxf(gs, 0.3))); rotation.y = yaw
 	body.mat.set_shader_parameter("hurt", pop)
 	var gone := 0.0 if was == Vector3.INF else Vector2(position.x - was.x, position.z - was.z).length(); was = position
 	if dt > 0: speed = lerpf(speed, minf(gone / dt, 8.0), 1.0 - exp(-dt * 10.0))
-	var walk := u.anim == "walk"
+	var walk: bool = u.anim == "walk" or ride.size() > 0 and ride[3] == "walk"
 	if not walk and u.anim in ["idle", "graze", "flirt", "talk"]: walk = speed > 0.22 * maxf(gs, 0.2)      # nudged aside. They take a step, they do not slide
 	if gone > 0.0005 and gone < 1.0 and kind != "undertaker":
 		var d := Vector2(position.x - was_.x, position.z - was_.z).normalized().rotated(yaw)
@@ -271,6 +274,7 @@ func animate(u: U, dt: float, gs: float) -> void:
 			var k := 0.5 + 0.5 * sin(t * 2.2); b.lift = Vector3(0, -0.245, 0); b.rot("hips", Vector3(0.02, 0, 0)); b.rot("spine", Vector3(0.05, 0, 0)); b.rot("chest", Vector3(-0.04, 0, 0)); b.rot("neck", Vector3(-0.12, 0, 0)); b.rot("head", Vector3(-0.28 - 0.05 * k, 0, 0.08 * sin(t * 1.4)))
 			b.rot("thigh.L", Vector3(-1.52, 0.05, 0.05)); b.rot("shin.L", Vector3(1.50, 0, 0)); b.rot("foot.L", Vector3(0.0, 0, 0)); b.rot("thigh.R", Vector3(-0.02, 0, -0.04)); b.rot("shin.R", Vector3(1.55, 0, 0)); b.rot("foot.R", Vector3(0.75, 0, 0))
 			b.rot("uarm.R", Vector3(-1.25 - 0.08 * k, 0, 0.12)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-0.55, 0, -0.25)); b.rot("farm.L", Vector3(-1.75, 0, -0.5)); _prop("posy", Vector3(-0.07, 0.56, 0.46), 0.5)
+		"ride": if ride.size(): _ride(sz)
 		"cheer":
 			var k := absf(sin(t * 6.0)); b.lift.y = 0.10 * k
 			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-2.75 + 0.25 * sin(t * 9.0 + o), 0, o * 0.35)); b.rot("farm." + q, Vector3(-0.25 - 0.2 * k, 0, 0)); b.rot("shin." + q, Vector3(0.35 * (1.0 - k), 0, 0)); b.rot("thigh." + q, Vector3(-0.18 * (1.0 - k), 0, 0.06 * o))
@@ -320,6 +324,25 @@ func animate(u: U, dt: float, gs: float) -> void:
 	elif u.carry > 0: tl = "wheat"; b.rot("uarm.R", Vector3(-0.55, 0, -0.05)); b.rot("farm.R", Vector3(-1.05, 0, 0.45)); b.rot("uarm.L", Vector3(-0.55, 0, 0.05)); b.rot("farm.L", Vector3(-1.05, 0, -0.45))
 	b.pose(1.0 - exp(-dt * 16.0 * maxf(gs, 1.0)) if dt > 0 else 1.0)
 	_tool(tl)
+
+## At the playground. Sitting down, hands on the ropes, legs out in front on the way up and tucked under on the way back
+func _ride(sz: float) -> void:
+	var b := body; var k: float = ride[4]
+	match ride[3]:
+		"swing", "seesaw", "whee":
+			var sw: bool = ride[3] == "swing"; var wh: bool = ride[3] == "whee"; var out: float = (0.5 + 0.5 * k) if sw else (0.75 if wh else 0.25 + 0.2 * maxf(0, k))
+			var sit := Basis.from_euler(Vector3(ride[2], 0, 0)); rig.rotation = Vector3(ride[2], 0, 0); rig.position = Vector3(0, hip(), 0) - sit * Vector3(0, hip(), 0)      # it leans about the seat, not the feet
+			b.lift = Vector3.ZERO; b.rot("hips", Vector3.ZERO); b.rot("spine", Vector3(-0.20 * out + 0.12, 0, 0)); b.rot("chest", Vector3(0.05 - 0.10 * out, 0, 0)); b.rot("head", Vector3(-0.10 - 0.15 * out, 0.15 * sin(t * 2.0 + phase), 0))
+			for q in ["L", "R"]:
+				var o := 1.0 if q == "L" else -1.0; b.rot("thigh." + q, Vector3(-1.45, 0.08 * o if not ride[3] == "seesaw" else 0.30 * o, 0)); b.rot("shin." + q, Vector3(lerpf(1.55, 0.25, out), 0, 0)); b.rot("foot." + q, Vector3(0.25, 0, 0))
+				if sw: b.rot("uarm." + q, Vector3(-1.20, 0, 0.10 * o)); b.rot("farm." + q, Vector3(-1.25, 0, 0.10 * o))
+				elif wh: b.rot("uarm." + q, Vector3(-2.75 + 0.2 * sin(t * 11.0 + o), 0, 0.40 * o)); b.rot("farm." + q, Vector3(-0.2, 0, 0))
+				else: b.rot("uarm." + q, Vector3(-0.85, 0, -0.12 * o)); b.rot("farm." + q, Vector3(-0.45, 0, 0))
+		"climb":
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; var c := 0.5 + 0.5 * sin(k * 14.0) * o; b.rot("thigh." + q, Vector3(-1.1 * c, 0, 0)); b.rot("shin." + q, Vector3(1.3 * c, 0, 0)); b.rot("uarm." + q, Vector3(-1.5 - 0.7 * (1.0 - c), 0, 0)); b.rot("farm." + q, Vector3(-0.6, 0, 0))
+		"cheer":
+			var j := absf(sin(t * 7.0)); b.lift.y = 0.10 * j
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-2.75, 0, o * 0.35)); b.rot("farm." + q, Vector3(-0.25, 0, 0))
 
 ## You can see what is wrong with them
 func _poorly(k: String, walk: bool, s: float) -> void:

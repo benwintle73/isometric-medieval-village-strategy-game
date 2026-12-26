@@ -44,14 +44,14 @@ func fetch(small: bool) -> void:
 			var got := JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices); JavaScriptBridge.eval("window.muckVoices=null", true); _hear(got); return
 var cast := 6            # how many men, and as many women
 var reel := 0            # where in the tape the sound starts
-const VOICES := 10       # add one when the recordings change, so nobody keeps the old ones
+const VOICES := 11       # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
 	tape = b; reel = 4 + n; lead = b.slice(reel, reel + int(head.lead))      # not a copy of it: that is another 40 MB on a phone
 	words = head.say; for w in words: for l in words[w]: Sim.spoken[l] = true
 	cast = words.keys().filter(func(k): return k.begins_with("man")).size()
-func who(id: int, girl: bool, kid: bool) -> String: return ("kid%d" % (id % 2)) if kid else (("girl%d" if girl else "man%d") % ((id / 2) % cast))
+func who(id: int, girl: bool, kid: bool) -> String: return ("kid%d" % int(girl)) if kid else (("girl%d" if girl else "man%d") % ((id / 2) % cast))
 func voice(id: int, girl: bool, kid: bool, tx: String, v := 1.0, first := false) -> float:
 	var me := who(id, girl, kid)
 	if sound <= 0 or v < 0.06 or not words.has(me) or not words[me].has(tx): return 0.0

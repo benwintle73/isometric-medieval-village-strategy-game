@@ -90,7 +90,7 @@ func say(u: U, key: String, chance := 1.0, must := false) -> void:
 	if rng.randf() >= chance: return
 	var kid: bool = u.kind == "folk" and not u.grown()
 	if kid and key in D.GROWN: key = "kid"
-	var prim: bool = u.name in D.DAUGHTERS
+	var prim: bool = u.name in D.KIN
 	if u.kind == "folk" and not kid:
 		if u.merry > 0 and key in ["idle", "select", "order", "cold", "dear"] and rng.randf() < 0.7: key = "tipsy"
 		elif feast.size() and key in ["idle", "select", "cold", "dear"] and rng.randf() < 0.5: var fk := Feast.key(self); if fk != "" and not (prim and fk == "valentine"): key = fk
@@ -423,6 +423,8 @@ func _folk(girl: bool, p: Vector2) -> U:
 	var used := folk().map(func(v): return v.name)
 	var pool: Array = (D.GIRLS if girl else D.BOYS).filter(func(n): return not n in used)
 	u.name = pool[rng.randi() % pool.size()] if pool.size() else (D.GIRLS if girl else D.BOYS)[rng.randi() % 20]
+	var ours: Array = (D.LASSES if girl else D.LADS).filter(func(n): return not n in used)
+	if ours.size() and dice.randf() < 0.3: u.name = ours[dice.randi() % ours.size()]
 	u.look = rng.randi() % 1000
 	u.food = rng.randf_range(65, 95); u.water = rng.randf_range(65, 95)
 	return u
@@ -828,7 +830,7 @@ func step(dt: float) -> void:
 	if day() / D.DAYS != s0: _new_season()
 	if night() and not n0: _nightfall()
 	if fposmod((time - dt) / D.DAY, 1.0) < 0.84 and frac() >= 0.84:
-		for u in folk(): if _trying(u) and not u.name in D.DAUGHTERS: ev("nookie", {"b": u.home, "at": site(u.home).mid(), "dad": u.mate, "mum": u.id})
+		for u in folk(): if _trying(u) and not u.name in D.KIN: ev("nookie", {"b": u.home, "at": site(u.home).mid(), "dad": u.mate, "mum": u.id})
 	if day() != d0: _dawn()
 	Feast.step(self, dt); War.step(self, dt); Dead.step(self)
 	_count_up()
@@ -870,7 +872,7 @@ func _mingle(dt: float) -> void:
 	_mix -= dt
 	if _mix > 0 or night(): return
 	_mix = 0.6
-	var all := units.filter(func(u): return u.kind == "folk" and u.alive and u.grown() and u.inside < 0 and u.job == "" and not u.order and minf(u.food, u.water) > 15 and time > u.flirty and time > u.chat and not u.name in D.DAUGHTERS and u.task.get("k", "") in ["", "idle", "smell", "show", "outing", "haul", "eggs", "drink", "eat"] and not u.task.has("in") and not (u.task.get("k", "") == "show" and u.wait < 3.0))
+	var all := units.filter(func(u): return u.kind == "folk" and u.alive and u.grown() and u.inside < 0 and u.job == "" and not u.order and minf(u.food, u.water) > 15 and time > u.flirty and time > u.chat and not u.name in D.KIN and u.task.get("k", "") in ["", "idle", "smell", "show", "outing", "haul", "eggs", "drink", "eat"] and not u.task.has("in") and not (u.task.get("k", "") == "show" and u.wait < 3.0))
 	for a in all:
 		if a.girl or time < a.chat: continue
 		for b in all:
@@ -1011,7 +1013,7 @@ func _pair(a: U, b: U, church := false, quiet := false) -> bool:
 	a.mate = b.id; b.mate = a.id; a.vow = -1; b.vow = -1; count("weds", 1)
 	if church: return true
 	ev("hearts", {"at": b.pos, "id": b.id})
-	if not a.name in D.DAUGHTERS and not b.name in D.DAUGHTERS:
+	if not a.name in D.KIN and not b.name in D.KIN:
 		say(b, "love"); ev("nookie", {"b": h.id, "at": h.mid(), "dad": a.id, "mum": b.id})
 	if not quiet: note("%s and %s have set up home together." % [a.name, b.name], "good", h.mid())
 	return true
@@ -1068,9 +1070,10 @@ func _dawn() -> void:
 				var h := site(u.home); var kids: Array = []; u.baby = 80.0; few += 1
 				for i in (2 if long and rng.randf() < 0.2 else 1):
 					var b := _folk(rng.randf() < 0.5, Vector2(h.door()) + Vector2(0.5, 0.5)); kids.append(b)
-					if b.girl:
-						var free_names := D.DAUGHTERS.filter(func(n): return not n in named)
-						if free_names.size(): b.name = free_names[0]; named.append(b.name)
+					var here := folk().map(func(v): return v.name if v != b else ""); var left := func(l: Array) -> Array: return l.filter(func(n): return not n in named and not n in here)
+					var one: Array = left.call(D.DAUGHTERS); var two_: Array = left.call(D.FRIENDS)
+					var next_: Array = left.call(D.PALS) if not b.girl else (two_ if one.is_empty() or two_.size() and named.filter(func(n): return n in D.DAUGHTERS).size() > named.filter(func(n): return n in D.FRIENDS).size() else one)
+					if next_.size(): b.name = next_[0]; named.append(b.name)
 					b.age = 0.5; b.mum = u.id; b.dad = u.mate; b.home = u.home; b.hp = b.top(); born += 1
 				var b: U = kids[0]
 				if kids.size() > 1: note("%s has had twins! %s and %s. Nobody will sleep again." % [u.name, b.name, kids[1].name], "good", b.pos)
@@ -1376,6 +1379,7 @@ func _choose(u: U) -> void:
 		if u.job == "soldier" and u.hold.x < 0: spot = _free_near(spot + Vector2(rng.randf_range(-4, 4), rng.randf_range(-3, 4)))
 		if u.task.is_empty() or u.wait <= 0: _task(u, {"k": "guard", "at": spot}); u.wait = rng.randf_range(4, 9)
 		return
+	if not u.grown() and dice.randf() < 0.7 and Playground.go(self, u): return
 	if u.age >= 7:
 		var all := _jobs(u); var best := {}; var bs := 1e9
 		for c in all: c["d"] = u.pos.distance_to(c.at) + c.p
@@ -1482,6 +1486,7 @@ func _work(u: U, dt: float) -> void:
 	var slow := (1.0 if u.mood > 25 else 0.6) * (0.55 if u.ill != "" else 1.0) * Bent.pace(u, t.k)
 	match t.k:
 		"feast": Feast.work(self, u, dt)
+		"play": Playground.work(self, u, s, dt)
 		"merry": Pub.work(self, u, dt)
 		"propose", "wooed", "wedding": Wed.work(self, u, dt)
 		"ward": Ward.visit(self, u, dt)

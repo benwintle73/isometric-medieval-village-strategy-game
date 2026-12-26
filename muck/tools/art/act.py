@@ -32,6 +32,7 @@ AGE={'c':"Speaking like a caveman: slow, blunt, grunting and simple.",'p':"A wea
 HOW.update({'risen':"Shocked to see a dead relative walking, comic.",'raid':"Raising the alarm, shouting to the neighbours, comic."})
 HOW.update({'pub':"Leaning on the bar in a noisy pub, one drink in, dry and jolly, comic.",'tipsy':"Merrily tipsy, slurring a little, swaying, far too friendly, very funny.",'xmas':"Christmas morning, jolly and loud, comic.",'newyear':"Shouting happily over fireworks at New Year, comic.",'easter':"Easter morning, cheerful and puzzled, comic.",'paddy':"A warm, lively Irish accent, telling a joke on Saint Patrick's day, sing-song and cheeky.",'spook':"Halloween, putting on a spooky voice and then giving up, comic.",'valentine':"Romantic and hopeless, soft, nervous, comic.",'harvest':"Proud and merry at a harvest festival, country voice, comic.",'summer':"Out of breath from dancing on midsummer's day, laughing, comic."})
 HOW['feast']="At a noisy feast, merry and loud, comic."
+HOW.update({'swing':"On a swing, going higher and higher, squealing with laughter, shouting.",'seesaw':"Bouncing up and down on a seesaw, giggling, cheeky, breathless.",'slide':"Just come down a slide at top speed, laughing, thrilled, shouting.",'play':"Playing with friends, silly, giggling, showing off."})
 def how(k): return HOW.get(k,OTHER) if k[1]!='_' else AGE[k[0]]+' '+HOW.get(k[2:],OTHER)
 def key(l): return next(k for k,ls in V.TALK.items() if l in ls)
 if __name__=='__main__':

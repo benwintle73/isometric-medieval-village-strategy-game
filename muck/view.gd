@@ -270,6 +270,7 @@ func _sync_sites() -> void:
 				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl + Vector3(0, [0.0, 0.0, 0.85][s.size], 0)))
 			elif s.type == "coop":
 				if not hens.any(func(h): return h.s == s.id): for i in 3: _hen(s, i)
+			b.erase("fun"); if s.type == "playground" and s.done: b["fun"] = Playground.fit(s, b.node)
 			if s.type in D.PRETTY and s.done: var fl := MeshInstance3D.new(); b.node.add_child(fl); b["flora"] = fl; b["lv"] = -1
 			if s.type == "field": var sh := MeshInstance3D.new(); b.node.add_child(sh); sh.position = Vector3(1.6, 0.05, 1.55); b["sheaf"] = sh; b["sn"] = -1
 		if not s.done: b.mesh.scale.y = maxf(0.03, s.work / maxf(0.1, D.B[s.type].work))
@@ -447,6 +448,9 @@ func refresh(dt: float, gs: float) -> void:
 	slow -= dt
 	if slow <= 0: slow = 0.25; _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)
 	_light(); _fog(dt)
+	var riding := {}      # who is on what in the playgrounds
+	for u in sim.units: if u.anim == "ride" and u.alive and u.task.has("on"): riding.get_or_add(u.task.b, {})[int(u.task.slot)] = u.task
+	for id in builds: if builds[id].has("fun"): Playground.sway(builds[id].fun, riding.get(id, {}), sim.time, dt * maxf(gs, 0.0))
 	var live := {}; var smooth: bool = sim.time - olds_t < Sim.TICK * 1.5 and sim.time >= olds_t
 	for u in sim.units:
 		if not u.alive: continue
@@ -464,6 +468,10 @@ func refresh(dt: float, gs: float) -> void:
 		var to := Vector3(u.pos.x, 0, u.pos.y)
 		var now: Vector2 = sim.bodies.at(u); to = Vector3(now.x, 0, now.y)
 		if smooth and olds.has(u.id) and olds[u.id].distance_squared_to(now) < 1.5: var g := olds[u.id].lerp(now, between) as Vector2; to = Vector3(g.x, 0, g.y)
+		p.ride = []
+		if u.anim == "ride" and u.task.has("on") and builds.has(u.task.b) and builds[u.task.b].has("fun"):
+			var b: Dictionary = builds[u.task.b]; var q := Playground.seat(b.fun, u.task, sim.time); p.ride = q; var k := smoothstep(0.0, 1.0, clampf(minf(sim.time - u.task.on, u.task.off - sim.time) / 0.5, 0.0, 1.0))
+			to = Vector3(u.pos.x, 0, u.pos.y).lerp(b.node.position + q[0] - Vector3(0, p.hip(), 0) * (1.0 if q[3] in ["swing", "seesaw", "whee"] else 0.0), k) + Vector3(0, 0.35 * sin(PI * k), 0)
 		p.position = to if p.position.distance_to(to) > 3 else p.position.lerp(to, 1.0 - exp(-dt * 45.0))
 		p.visible = u.inside < 0 and (u.kind == "folk" or sim.seen(Vector2i(u.pos)))
 		p.due += dt

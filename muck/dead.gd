@@ -11,7 +11,7 @@ static func step(s: Sim) -> void:
 		if s.day() % 8 == 1: up(s)
 static func up(s: Sim) -> void:
 	var n := clampi(2 + s.folk().size() / 16, 2, 8); if s.of("church").size(): n = ceili(n * 0.5)
-	var who := s.graves.filter(func(g): return g.has("name") and g.get("by", -1) < 0 and not g.name in D.DAUGHTERS and not D.COUPLES.any(func(c): return g.name in c)); who.shuffle(); var names: Array = []
+	var who := s.graves.filter(func(g): return g.has("name") and g.get("by", -1) < 0 and not g.name in D.KIN and not D.COUPLES.any(func(c): return g.name in c)); who.shuffle(); var names: Array = []
 	for i in n:
 		var g: Dictionary = who[i] if i < who.size() else {}
 		var p: Vector2 = s._free_near(g.pos + Vector2(0, 0.8)) if g.size() else s._free_near(s.start + Vector2.from_angle(s.dice.randf() * TAU) * 11.0)
@@ -45,6 +45,6 @@ static func work(s: Sim, b: U, dt: float) -> bool:
 	if b.wait > 5.0:      # knock, knock
 		b.wait = -12.0
 		for u in s.grown():
-			if u.inside == h.id and u.job == "" and not u.name in D.DAUGHTERS and u.hp > 35:
+			if u.inside == h.id and u.job == "" and not u.name in D.KIN and u.hp > 35:
 				u.inside = -1; u.pos = s._free_near(Vector2(h.door()) + Vector2(0.5, 0.5)); s._task(u, {"k": "fight", "u": b.id}, true); s.say(u, "risen", 1.0, true); break
 	return true

@@ -1,6 +1,6 @@
 class_name Pub
 ## A drink, and what comes of it. U.merry is how many seconds of it are left
-static func may(u: U) -> bool: return u.grown() and not u.name in D.DAUGHTERS
+static func may(u: U) -> bool: return u.grown() and not u.name in D.KIN
 static func drink(s: Sim, u: U, dt: float) -> void:
 	u.doing = "Having a drink"; u.anim = "drink"; u.face = Vector2(0, 1); u.water = minf(100, u.water + dt * 6.0)
 static func out(s: Sim, u: U) -> void:

@@ -454,7 +454,7 @@ func _live() -> void:
 					"cemetery":
 						var lie: Array = sim.graves.filter(func(g): return g.get("s", -1) == s.id); lie.reverse()
 						a = "Nobody yet. Give it time." if lie.is_empty() else "Here %s %s%s." % ["lies" if lie.size() == 1 else "lie", ", ".join(lie.slice(0, 5).map(func(g): return "%s, %d" % [g.name, g.age] if g.has("age") else g.name)), " and %d more" % (lie.size() - 5) if lie.size() > 5 else ""]
-						if lie.size() >= D.PLOTS: a += " It is full."
+						if lie.size() >= D.PLOTS: a += " It is full, so the oldest stone makes way for the next."
 					"flowers", "garden": a = (Flora.NAMES[s.sort] + ". " + Flora.SAYS[s.sort]) if s.type == "flowers" else "%s, %s and two more." % [Flora.NAMES[s.sort], Flora.NAMES[(s.sort + 1) % 7].to_lower()]; a += " Back in spring." if sim.season() == 3 else (" Just planted." if s.raw < 0.5 else " In flower." if sim.season() < 2 else "")
 					_: a = Long.words(s.type, s.style)
 				if s.hp < D.B[s.type].hp * 0.95 and s.type != "field": a += " Damaged."

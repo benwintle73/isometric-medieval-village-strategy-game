@@ -27,6 +27,8 @@ var acc := 0.0
 var save_t := 30.0
 var ended := false
 var fingers := {}
+var downs := 0                    # how many touches there have been
+var down_n := {}                  # which of them each finger is
 var press_at := Vector2.ZERO
 var press_t := 0.0
 var pressed := false
@@ -691,13 +693,29 @@ func _tip(dt: float) -> void:
 
 func _pan(from: Vector2, to: Vector2) -> void: view.want_focus += view.ground_at(from) - view.ground_at(to); view.focus = view.want_focus
 
+## A finger that lifts over a letter or a button is never told to the map below, which would then take the next one for a pinch
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch and not e.pressed and fingers.has(e.index): _lifted.call_deferred(e.index, down_n.get(e.index, 0))
+func _lifted(i: int, n: int) -> void:
+	if not fingers.has(i) or down_n.get(i, 0) != n: return
+	fingers.erase(i)
+	if fingers.is_empty(): pressed = false; dragging_ghost = false; _let_go()
+## And a phone sometimes forgets to say that one has lifted at all. The page knows how many there are
+func _count_fingers(i: int) -> void:
+	if fingers.size() < 2 or not OS.has_feature("web"): return
+	var n: Variant = JavaScriptBridge.eval("window.muckFingers || 0", true)
+	if n != null and int(n) == 1: _only(i)
+func _only(i: int) -> void:
+	for k in fingers.keys(): if k != i: fingers.erase(k)
+	pressed = true; pinch = 0.0
+
 func _unhandled_input(e: InputEvent) -> void:
 	if screen != "play" or sim == null: return
 	if hud.modal: return
 	if e is InputEventScreenTouch:
 		touch = true
 		if e.pressed:
-			fingers[e.index] = e.position; fling = Vector2.ZERO
+			fingers[e.index] = e.position; downs += 1; down_n[e.index] = downs; fling = Vector2.ZERO; _count_fingers(e.index)
 			if fingers.size() == 1:
 				pressed = true; moved = false; held = false; stroke = Vector2(-1, -1); press_at = e.position; press_t = Time.get_ticks_msec() / 1000.0
 				dragging_ghost = placing != "" and view.on_screen(Vector3(ghost_float.x, 0.5, ghost_float.y)).distance_to(e.position) < 75
@@ -709,7 +727,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				elif pressed and not moved and not held: _tap(e.position)
 				pressed = false; dragging_ghost = false
 	elif e is InputEventScreenDrag and fingers.has(e.index):
-		var was: Vector2 = fingers[e.index]
+		var was: Vector2 = fingers[e.index]; _count_fingers(e.index)
 		if fingers.size() == 1:
 			if not moved and e.position.distance_to(press_at) > 11: moved = true; was = e.position
 			if moved and river == "bridge": _drag_bridge(was, e.position)

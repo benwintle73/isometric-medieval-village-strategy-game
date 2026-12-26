@@ -7,8 +7,8 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false; get_window().size = Vector2i(1600, 900); seed(5)
 	m = load("res://main.tscn").instantiate(); add_child(m); await rest()
 	var s := Sim.new(); s.restore(FileAccess.open(OS.get_environment("SAVE"), FileAccess.READ).get_var()); m.start(s.mission, s, true); await rest(5); if m.hud.modal: m.ui("resume")
-	s.time = floorf(s.time / D.DAY) * D.DAY + 14.0; s.beds.clear()
+	s.time = (floorf(s.time / D.DAY / 8.0) * 8.0 + 2.0) * D.DAY + 14.0; s.beds.clear()
 	m.speed = 3; for i in 200: s.step(0.1); s.events.clear()
-	m.speed = 0; await rest(10); var c: Vector2 = m.middle(); var best := c; var bn := 0
+	m.speed = 0; m.view.snow = 0.0; m.view.leaf = Color(0.24, 0.36, 0.11); await rest(30); m.view.snow = 0.0; var c: Vector2 = m.middle(); var best := c; var bn := 0
 	for i in 200: var p := c + Vector2.from_angle(i * 2.4) * 0.7 * sqrt(i); var k: int = s.folk().filter(func(u): return u.inside < 0 and u.pos.distance_to(p) < 6.0).size(); if k > bn: bn = k; best = p
-	await snap("wide", c, 34.0); await snap("near", best, 17.0); await snap("hud", best, 25.0, true); get_tree().quit()
+	await snap("near", best, 21.0); await snap("hud", c, 30.0, true); get_tree().quit()

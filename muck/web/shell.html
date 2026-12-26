@@ -56,6 +56,8 @@ document.getElementById('nah').addEventListener('click', shut);
 </script>
 <script>
 {
+// How many fingers are really on the glass, for when the phone loses one
+for (const k of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(k, (e) => { window.muckFingers = e.touches.length; }, { capture: true, passive: true });
 // A laptop trackpad: two fingers look around, a pinch zooms. A mouse with a wheel is left to the game, which zooms.
 let pad = 0, was = 1;
 window.muckPad = (f) => { window.muckPadSay = f; };

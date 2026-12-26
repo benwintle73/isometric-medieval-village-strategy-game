@@ -37,6 +37,7 @@ var units: Array = []
 var sites: Array = []
 var items: Array = []            # {id, t, pos, seen}
 var graves: Array = []
+var famine := 0.0                 # nobody else starves before this
 var got := {}                    # item type -> true
 var kills := {}
 var next := 1
@@ -770,11 +771,10 @@ func _do_undertaker(u: U, dt: float) -> void:
 		u.task = {}; u.think -= dt; u.doing = "Waiting. He is good at waiting."
 		if u.think <= 0:
 			u.think = 1.0
-			if plots(s) > 0:
-				var best := 1e9
-				for g in graves:
-					if g.get("s", -1) >= 0 or g.get("by", -1) >= 0 or time < g.get("no", -1.0) or units.any(func(v): return v != u and v.kind == "undertaker" and v.task.get("g", 0) == g.id): continue
-					if u.pos.distance_to(g.pos) < best: best = u.pos.distance_to(g.pos); u.task = {"g": g.id, "n": 0.0, "got": false}; u.wait = 0
+			var best := 1e9
+			for g in graves:
+				if g.get("s", -1) >= 0 or g.get("by", -1) >= 0 or time < g.get("no", -1.0) or units.any(func(v): return v != u and v.kind == "undertaker" and v.task.get("g", 0) == g.id): continue
+				if u.pos.distance_to(g.pos) < best: best = u.pos.distance_to(g.pos); u.task = {"g": g.id, "n": 0.0, "got": false}; u.wait = 0
 		if u.task.is_empty() and _beside(u, s, dt, HASTE[Long.k(era)]): u.anim = "idle"; u.face = Vector2(1, 0)
 		return
 	var g: Dictionary = found[0]; t.n += dt
@@ -788,7 +788,11 @@ func _do_undertaker(u: U, dt: float) -> void:
 		u.doing = "Taking %s to the cemetery" % g.name
 		if _beside(u, s, dt, HASTE[Long.k(era)]):
 			u.doing = "Burying %s" % g.name; u.face = Vector2(1, 0); u.anim = "mine"; u.wait += dt
-			if u.wait > 3.5: g.pos = _plot(s); g.s = s.id; g.by = -1; u.wait = 0; u.task = {}; note("%s has been laid to rest." % g.name, "", s.mid()); ev("buried", {"at": g.pos})
+			if u.wait > 3.5: _make_room(s); g.pos = _plot(s); g.s = s.id; g.by = -1; u.wait = 0; u.task = {}; note("%s has been laid to rest." % g.name, "", s.mid()); ev("buried", {"at": g.pos})
+## One cemetery is always enough: when it is full the oldest stone makes way for the next
+func _make_room(s: Site) -> void:
+	while plots(s) <= 0:
+		for g in graves: if g.get("s", -1) == s.id: graves.erase(g); break
 func _plot(s: Site) -> Vector2:
 	var full := graves.filter(func(g): return g.get("s", -1) == s.id).map(func(g): return g.pos)
 	for row in 3: for col in 5:
@@ -807,7 +811,7 @@ func _new_season() -> void:
 			if f.crop.any(func(c): return c >= 0): note("Winter has killed the wheat still in the field.", "bad", f.mid())
 			for i in 16: f.crop[i] = -1.0
 			f.sow = false
-	if s == 0 and of("field").size(): note("Spring. Tell them to sow the fields, or there will be no bread.", "", of("field")[0].mid())
+	if s == 0 and of("field").size(): note("Spring. They are off to sow the fields." if long else "Spring. Tell them to sow the fields, or there will be no bread.", "", of("field")[0].mid())
 
 func _nightfall() -> void:
 	ev("night")
@@ -822,19 +826,30 @@ func _nightfall() -> void:
 					_spawn("zombie", g.pos)
 			if up: note("Somebody has climbed out of their grave. A church would stop that.", "bad"); ev("sting")
 
+## A hut with nobody in it before one to be shared with the old folk
 func empty_hut() -> Site:
+	for h in of("hut"): if not grown().any(func(u): return u.home == h.id): return h
 	for h in of("hut"):
 		if couples_in(h.id) < Long.hold(h.style): return h
 	return null
 
-func couples_in(h: int) -> int: return ceili(grown().filter(func(u): return u.home == h and (u.mate >= 0 or u.vow >= 0)).size() * 0.5)
+## Couples past having babies do not count: they budge up, or a village whose huts were all taken would grow old and die together
+func couples_in(h: int) -> int: return grown().filter(func(u): return u.girl and u.home == h and u.age < 48 and (u.mate >= 0 or u.vow >= 0)).size()
 ## A hut of their own, if there is one. It is theirs from the day she says yes
 func _settle(a: U, b: U) -> Site:
 	if a.home >= 0 and a.home == b.home and a.vow == b.id and site(a.home): return site(a.home)
 	var h := empty_hut()
 	if h == null: return null
 	if h.style < 2: for u in units: if u.kind == "folk" and u.home == h.id and u.mate < 0 and u.vow < 0 and u.age >= D.ADULT: u.home = -1
+	if long: _buy(a, b, h)
 	a.home = h.id; b.home = h.id; return h
+## The young ones buy the place, or move in with whoever is already there
+func _buy(a: U, b: U, h: Site) -> void:
+	var old := grown().filter(func(u): return u.home == h.id and u != a and u != b and u.mate >= 0 and u.age >= 48)
+	if h.style > 1 and couples_in(h.id) > 0: return      # a flat of their own upstairs. No fuss
+	if old.size(): note("%s and %s have moved in with %s. The walls are thin." % [a.name, b.name, old[0].name], "", h.mid()); return
+	var fee := int(20 * Long.DEAR[Long.k(era)]); gold += fee; earned += fee; count("sold", 1)
+	note("Sold! %s and %s have bought a house together. +%d gold." % [a.name, b.name, fee], "coin", h.mid()); ev("float", {"at": h.mid(), "text": "SOLD"})
 
 func courts(a: U, b: U) -> bool: return a != null and a.kind == "folk" and suited(a, b) and a.vow < 0
 ## Who may be with whom. Ben is for Sonia and Sonia is for Ben, and likewise Nathan and Hayley.
@@ -860,6 +875,8 @@ func _pair(a: U, b: U, church := false) -> bool:
 func _any_roof(u: U) -> int:
 	var h := of("hut"); if h.is_empty(): return -1
 	h.sort_custom(func(a, b): return a.mid().distance_to(u.pos) < b.mid().distance_to(u.pos)); return h[0].id
+## Not enough put by to feed another mouth, and children enough to take over from the old
+func lean() -> bool: return long and meals() < folk().size() and folk().size() - grown().size() >= folk().size() / 5 + 1
 func crowded() -> bool: return long and folk().size() >= Long.CROWD
 func kids_in(h: int) -> int: return folk().filter(func(u): return u.home == h and u.age < D.ADULT).size()
 
@@ -871,6 +888,7 @@ func growth() -> Array:
 		if h == null or dad == null or dad.home != w.home: o.append([both, "have no hut of their own", false])
 		elif w.age >= 48: o.append([both, "have done their bit", false])
 		elif w.food < 15: o.append([w.name, "is too hungry", false])
+		elif lean(): o.append([both, "are waiting until there is more food put by", false])
 		elif w.mood <= 30: o.append([w.name, "is too fed up. Try cheaper food", false])
 		elif kids_in(w.home) >= 4 * Long.hold(h.style): o.append([both, "have a hut full of children", false])
 		elif w.baby > 0: o.append([w.name, "is still getting over the last one. Not until the dawn after next" if w.baby > to_dawn() else "will be ready again by dawn", w.baby <= to_dawn()])
@@ -883,7 +901,7 @@ func to_dawn() -> float: return D.DAY - fposmod(time, D.DAY)
 func _trying(u: U) -> bool:
 	if not u.girl or u.mate < 0 or u.home < 0 or u.baby > 0 or u.age >= 48 or u.mood <= 30 or u.food < 15 or not u.grown(): return false
 	var dad := unit(u.mate)
-	return dad != null and dad.home == u.home and site(u.home) != null and kids_in(u.home) < 4 * Long.hold(site(u.home).style) and not crowded()
+	return dad != null and not lean() and dad.home == u.home and site(u.home) != null and kids_in(u.home) < 4 * Long.hold(site(u.home).style) and not crowded()
 ## Mr Pinch calls
 func _levy() -> void:
 	var l: Array = m().levy; var n: int = day() - m().get("from", 0)
@@ -896,7 +914,7 @@ func _dawn() -> void:
 	ev("dawn"); Dream.dawn(self)
 	if m().has("levy"): _levy()
 	for u in folk():
-		if u.girl and u.mate >= 0 and u.home >= 0 and u.baby <= 0 and u.age < 48 and u.mood > 30:
+		if not lean() and u.girl and u.mate >= 0 and u.home >= 0 and u.baby <= 0 and u.age < 48 and u.mood > 30:
 			var dad := unit(u.mate)
 			if dad == null or dad.home != u.home or u.food < 15 or site(u.home) == null or kids_in(u.home) >= 4 * Long.hold(site(u.home).style) or crowded(): continue
 			if rng.randf() < (0.95 if bless > 0 else 0.76):
@@ -911,6 +929,15 @@ func _dawn() -> void:
 				if kids.size() > 1: note("%s has had twins! %s and %s. Nobody will sleep again." % [u.name, b.name, kids[1].name], "good", b.pos)
 				else: note("%s has had a baby %s. They have named %s %s." % [u.name, "girl" if b.girl else "boy", "her" if b.girl else "him", b.name], "good", b.pos)
 				ev("born", {"at": b.pos}); say(dad, "baby")
+	if long:
+		for f in of("field"): if needs_sowing(f): f.sow = true      # they know what to do by now
+		_pies()
+	for w in grown(): if w.girl and w.mate >= 0 and w.home < 0 and unit(w.mate): _settle(w, unit(w.mate))      # wed, but still sleeping anywhere
+	# a village that has lost half its people gets new ones, a couple at a time
+	if long and day() > 2 and folk().size() < clampi(most / 2, 8, 40) and meals() >= 4:
+		var two: Array = []
+		for girl in [false, true]: var v := _folk(girl, start + Vector2(1 if girl else 0, 5)); v.age = 19.0; v.mum = -100 - v.id; two.append(v)
+		note("%s and %s heard there were empty beds here. They have brought a pan." % [two[0].name, two[1].name], "good", two[0].pos)
 	# nobody left who could have a baby: a stranger turns up
 	var g := grown()
 	if day() > 2 and not g.any(func(u): return u.girl and u.mate >= 0 and u.age < 48):
@@ -921,6 +948,14 @@ func _dawn() -> void:
 			note("%s has wandered in, following the smell of eggs." % n.name, "good", n.pos)
 	most = maxi(most, folk().size())
 
+## When there is next to nothing to eat somebody comes round with a cart. Dear, but nobody starves on a heap of gold
+func _pies() -> void:
+	var n := folk().size(); var to: Site = null
+	for k in ["bakery", "market", "dairy", "coop", "pasture", "fishing"]: if to == null and of(k).size(): to = of(k)[0]
+	if to == null or meals() >= n * 0.4: return
+	var got := mini(n, gold / 2)
+	if got >= 4: gold -= got * 2; to.stock += got; note("The larder is empty, so the pie man has been. %d pies, %d gold. Do not ask what is in them." % [got, got * 2], "coin", to.mid())
+	else: got = 2 + n / 3; to.stock += got; note("The larder is empty and so is the purse. The King has sent %d turnips. He wants the sack back." % got, "bad", to.mid())
 func _raids(dt: float) -> void:
 	var d := m()
 	if not d.has("raid"): return
@@ -1065,17 +1100,20 @@ func _task(u: U, t: Dictionary, ordered := false) -> void:
 	u.foe = -1
 
 func _do_folk(u: U, dt: float) -> void:
-	u.age += D.AGE * dt * (D.ADULT / 14.0 if u.age < D.ADULT else 0.5)
+	u.age += D.AGE * dt * (D.ADULT / 14.0 if u.age < D.ADULT else (0.3 if long else 0.5))
 	u.baby = maxf(0, u.baby - dt)
 	var asleep: bool = u.task.get("k", "") in ["sleep", "rest"] and u.inside >= 0
 	u.food = maxf(0, u.food - dt * (0.45 if asleep else 1.0) * (100.0 / 105.0) * (1.4 if Bent.has(u, "iron") else 1.0))
 	u.water = maxf(0, u.water - dt * (0.45 if asleep else 1.0) * (100.0 / 95.0))
 	if u.food <= 0 or u.water <= 0:
-		_hurt(u, dt * 1.1, null, "starved" if u.food <= 0 else "died of thirst")
+		if long and u.hp < 3.0:      # a hungry village shrinks one at a time, with time to do something about it
+			if time < famine: return
+			famine = time + 40.0; note("There is %s. Build more, or make it cheaper." % ("not enough food" if u.food <= 0 else "not enough water in reach"), "bad", u.pos)
+		_hurt(u, dt * (0.4 if long else 1.1) if u.hp >= 3.0 else 3.0, null, "starved" if u.food <= 0 else "died of thirst")
 		if not u.alive: return
 	elif u.ill != "": if u.hp > u.top() * 0.45: u.hp -= dt * 0.5
 	elif u.hp < u.top(): u.hp = minf(u.top(), u.hp + dt * (2.0 if asleep else 0.5))
-	if u.age > 74 and rng.randf() < dt * 0.012: _die(u, "died of old age"); return
+	if u.age > 74 and rng.randf() < dt * (0.005 if long else 0.012): _die(u, "died of old age"); return
 	if u.job in ["wizard", "priest"]: u.mana = minf(100, u.mana + dt * 1.6)
 	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home) + Bent.sulk(self, u) + (0 if not u.coat else (12 if season() == 3 else 4)) - (14 if u.ill != "" else 0)
 	u.mood = lerpf(u.mood, clampf(want, 0, 100), dt * 0.03)
@@ -1554,7 +1592,7 @@ func _die(u: U, how: String) -> void:
 		for c in units: if c.lure == u.id: c.lure = -1
 		graves.append({"pos": Vector2(Vector2i(u.pos)) + Vector2(0.5, 0.5), "name": u.name, "age": int(u.age), "id": died, "t": time, "s": -1, "by": -1})
 		var loose := graves.filter(func(g): return g.get("s", -1) < 0 and g.get("by", -1) < 0)
-		if loose.size() > 24: graves.erase(loose[0])
+		if loose.size() > (8 if long else 24): graves.erase(loose[0])
 		note("%s %s, aged %d." % [u.name, how, int(u.age)], "bad", u.pos)
 	elif u.kind in D.STOCK: note("%s the %s has been eaten." % [u.name, u.kind], "bad", u.pos)
 	else:

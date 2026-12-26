@@ -17,6 +17,8 @@ func tap(p: Vector2, right := false) -> void:
 			var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_RIGHT if right else MOUSE_BUTTON_LEFT; e.position = p; e.global_position = p; e.pressed = down; Input.parse_input_event(e)
 		await rest(2)
 	await rest()
+func poke(i: int, p: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = get_viewport().get_final_transform() * p; e.pressed = down; Input.parse_input_event(e); await rest(2)
+func swipe(i: int, p: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = get_viewport().get_final_transform() * p; Input.parse_input_event(e); await rest(2)
 func still() -> void:
 	await rest(); m.view.focus = m.view.want_focus; m.view.zoom = m.view.want_zoom; await get_tree().create_timer(1.2).timeout; m.view.focus = m.view.want_focus; await rest()
 func at(p: Vector2, h := 0.0) -> Vector2: return m.view.on_screen(Vector3(p.x, h, p.y))
@@ -153,4 +155,14 @@ func _ready() -> void:
 	m.ui("close"); m.ui("resume"); var kept: Array = [m.sim.sites.size(), m.sim.land, m.sim.year()]; m.ui("leave"); await rest(); ok("title, small map", m.screen == "title" and D.S == 56)
 	await press("Endless"); ok("endless village back: %s" % [kept], m.sim.long and D.S == 96 and [m.sim.sites.size(), m.sim.land, m.sim.year()] == kept)
 	m.ui("leave"); await rest(); await press("Continue"); ok("campaign still there", not m.sim.long and D.S == 56 and m.sim.sites.size() == n + 1)
+	if finger:      # a finger lifted over a letter must not leave the next one pinching
+		await still(); m.speed = 0; var mid := Vector2(195, 330); await poke(0, mid, true); m.ui("menu"); await rest(); await poke(0, mid, false); ok("finger let go over a letter: %d" % m.fingers.size(), m.fingers.is_empty()); m.ui("resume"); await rest()
+		if m.hud.modal: m.hud.close_modal() if m.hud.has_method("close_modal") else m.ui("close")
+		await rest(); var z: float = m.view.want_zoom; var wf: Vector2 = m.view.want_focus
+		await poke(1, mid, true); for i in 8: await swipe(1, mid + Vector2(-12 * i, 6 * i))
+		await poke(1, mid + Vector2(-84, 42), false); ok("one finger looks around: moved %.1f, zoom %.1f to %.1f" % [wf.distance_to(m.view.want_focus), z, m.view.want_zoom], wf.distance_to(m.view.want_focus) > 1.0 and is_equal_approx(z, m.view.want_zoom))
+		m.fingers = {7: Vector2(60, 60), 1: mid}; m._only(1); wf = m.view.want_focus; for i in 8: await swipe(1, mid + Vector2(-12 * i, 6 * i))
+		ok("a lost finger is let go of", m.fingers.size() == 1 and is_equal_approx(z, m.view.want_zoom) and wf.distance_to(m.view.want_focus) > 1.0); await poke(1, mid, false)
+		await poke(0, mid, true); await poke(1, mid + Vector2(60, 0), true); for i in 8: await swipe(1, mid + Vector2(60 + 12 * i, 0))
+		await poke(1, mid, false); await poke(0, mid, false); ok("two still pinch: %.1f to %.1f" % [z, m.view.want_zoom], m.view.want_zoom < z - 1.0 and m.fingers.is_empty())
 	print("FAILED %d" % bad if bad else "all good"); get_tree().quit(bad)

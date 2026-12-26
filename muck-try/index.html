@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Muck & Magic: try-out</title>
+<script>/* its own storage, so it can never touch the real game's villages */{const o=IDBFactory.prototype.open;IDBFactory.prototype.open=function(n,...v){return o.call(this,'try'+n,...v)}}</script>
 <meta name="description" content="Run a medieval village: couples, cows, wheat, wolves, and a king who writes letters. Sixteen missions, or play on for ever. Phone or computer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-title" content="MUCK TRY">

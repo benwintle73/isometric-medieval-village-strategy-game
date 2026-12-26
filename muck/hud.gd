@@ -26,6 +26,8 @@ var stores: Control
 var right: HBoxContainer
 var goals: VBoxContainer
 var news: VBoxContainer
+var when: PanelContainer            # the date, in the endless village
+var news_w := 300.0
 var dock: HBoxContainer
 var sheet: PanelContainer
 var hint: Button
@@ -121,13 +123,18 @@ func play_frame(s: Sim) -> void:
 	stores = box(false, 6) if tall else top; if tall: root.add_child(stores)
 	(stores if s.long else top).add_child(chip("food", "iegg"))
 	stores.add_child(chip("wood", "iwood")); stores.add_child(chip("stone", "istone"))
+	chips.food_p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: main.audio.play("click"); main.ui("larder"))
+	when = null
+	if s.long:
+		when = PanelContainer.new(); when.add_theme_stylebox_override("panel", round_(CREAM, 14, 2, Vector2(9, 1), 4)); when.mouse_filter = Control.MOUSE_FILTER_IGNORE; var wl := text("", 15 if tall else 17, INK, head_font); wl.name = "Date"; wl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; when.add_child(wl); chips["date"] = wl
+		root.add_child(when)
 	right = box(false, 6); root.add_child(right)
 	var dial := Dial.new(); dial.hud = self; right.add_child(dial)
 	for q in [["speed", 48], ["menu", 48]]:
 		var b := Glyph.new(); b.kind = q[0]; b.hud = self; b.custom_minimum_size = Vector2(q[1], 44); right.add_child(b); chips[q[0]] = b
 		_glyph_style(b); b.pressed.connect(func(): main.audio.play("click"); main.ui(q[0]))
 	goals = box(true, 4); root.add_child(goals)
-	news = box(true, 5); root.add_child(news); if phone: news.alignment = BoxContainer.ALIGNMENT_END
+	news = box(true, 5); root.add_child(news)
 	hint = button("", GOLD, func(): main.ui("hint", hint_do), "", 15 if phone else 16, Vector2(12, 6)); hint.visible = false; root.add_child(hint)
 	dock = box(false, 10); root.add_child(dock)
 	for d in [["build", "Build", "ihammer", GREEN], ["money", "Money", "icoin", GOLD], ["map", "Map", "imap", BLUE], ["army", "Army", "isword", RED]]:
@@ -149,6 +156,9 @@ func place_all() -> void:
 	var y := m + inset
 	top.position = Vector2(m, y); right.size = Vector2.ZERO; right.position = Vector2(W - m - right.get_combined_minimum_size().x, y)
 	if stores != top: stores.position = Vector2(m, y + 46)
+	if when:      # after the stone if there is room, or a row down
+		when.size = Vector2.ZERO; var ww := when.get_combined_minimum_size(); var end := top.position.x + top.get_combined_minimum_size().x + 6
+		when.position = Vector2(m, y + 90) if tall else (Vector2(end, y + 2) if end + ww.x < right.position.x - 6 else Vector2(W - m - ww.x, y + 50))
 	dock.size = Vector2.ZERO; var ds := dock.get_combined_minimum_size(); dock.position = Vector2((W - ds.x) * 0.5, H - ds.y - (14.0 if tall else m))
 	_place_sheet()
 
@@ -161,13 +171,19 @@ func _place_sheet() -> void:
 	sheet.position = Vector2((W - w) * 0.5, H - hh - (14.0 if tall else m))
 	dock.visible = not sheet.visible and modal == null
 	var bottom := (sheet.position.y if sheet.visible else dock.position.y) - 8
-	# one strip of words along the bottom, beside the way back to the middle
+	# the hint goes along the bottom, beside the way back to the middle
 	var nw := minf(W - m * 2 - (60 if tall else 0), 400.0); var left := m if tall else (W - nw) * 0.5
 	goals.size = Vector2.ZERO; var gs := goals.get_combined_minimum_size(); goals.position = Vector2(W - m - gs.x, m + inset + 51) if tall else Vector2(m, m + inset + 46)
 	if hint.visible:
 		hint.custom_minimum_size.x = 0; hint.size = Vector2.ZERO; var hs := hint.get_combined_minimum_size(); hint.position = Vector2(clampf((W - hs.x) * 0.5, m, maxf(m, left + nw - hs.x)) if tall else (W - hs.x) * 0.5, bottom - hs.y)
 	mid.visible = modal == null; mid.position = Vector2(W - m - 52, bottom - 50 - (hint.size.y + 8 if hint.visible and hint.position.x + hint.size.x > W - m - 60 else 0.0))
-	if phone: news.size = Vector2(nw, 90); news.position = Vector2(left, bottom - 90 - (hint.size.y + 6 if hint.visible else 0.0))
+	if phone:      # just under the bread, wood and stone. Under the jobs as well, unless they are unfolded, and then beside them
+		var under: Control = when if when and tall else stores; var low: float = under.position.y + under.get_combined_minimum_size().y; var jobs: float = goals.position.y + gs.y if goals.visible else 0.0; var beside := not tall or jobs > low + 24.0
+		news_w = minf(W - m * 2 - (gs.x + 8 if beside and goals.visible else 0.0), 400.0)
+		var aside := when != null and not tall and when.position.y > low; var nx := m if tall else (W - news_w) * 0.5
+		if aside: nx = m + gs.x + 8; news_w = minf(400.0, when.position.x - 8 - nx)
+		news.size = Vector2(news_w, 0); news.position = Vector2(nx, (low if beside else maxf(low, jobs)) + 8)
+		for c in news.get_children(): if c is Button: c.custom_minimum_size.x = news_w
 	else: news.size = Vector2(nw, 0); news.position = Vector2(W - nw - m, 70)
 	# keep the middle of the action above whatever is covering the bottom
 	main.view_shift(Vector2(0, clampf((H - bottom) / H * 0.42, 0, 0.26)) if sheet.visible else Vector2(0, 0.04))
@@ -352,6 +368,26 @@ func open_grow() -> void:
 	if hut and "hut" in sim.m().build: v.add_child(button("Build a hut", GREEN, func(): main.ui("place", "hut"), "ihammer", 18, Vector2(12, 8)))
 	_place_sheet()
 
+## Who eats what, and what to do about it
+func open_larder() -> void:
+	var v := _open(520, "larder"); var need := sim.need(); var have := sim.meals(); var made: int = sim.larder[0] if sim.larder.size() else -1
+	_head(v, "Food", "%d people eat about %d meals a day" % [sim.folk().size(), need]); live["larder"] = [need, have, made]
+	var days := float(have) / maxf(need, 1); var bad := made >= 0 and made < need
+	v.add_child(fold(text("%d in store, enough for %s." % [have, "less than a day" if days < 1 else ("about a day" if days < 1.6 else "%d days" % roundi(days))], 17, ALARM if days < 0.5 else INK, bold_font)))
+	if made >= 0: v.add_child(fold(text("%d made yesterday, %d eaten." % [made, sim.larder[1]], 17, INK)))
+	var each := Larder.each(sim); var lack: int = need - made if made >= 0 else 0
+	if bad and days < 4.0: v.add_child(fold(text("You need about %d more a day. Any one of these will help:" % lack, 17, ALARM, bold_font)))
+	else: v.add_child(fold(text("Plenty for now. To feed more:", 17, INK)))
+	for k in each:
+		if not (k in sim.m().build or k in D.EXTRA or sim.free): continue
+		if k == "fishing" and not sim.near_water(): continue
+		var n := maxi(1, ceili(lack / float(each[k]))) if bad else 1; var r := box(false, 8); v.add_child(r); var c := box(true, -3); grow(c); r.add_child(c); var nm: String = Long.title(k, sim.era)
+		c.add_child(text(nm if n == 1 else "%d x %s" % [n, nm], 18, INK, head_font)); c.add_child(fold(text("About %d meals a day each%s" % [each[k], {"pasture": ", with five cows", "field": ", with a %s" % Long.title("bakery", sim.era).to_lower(), "fishing": ", by the water"}.get(k, "")], 14, SOFT)))
+		r.add_child(button("Build", GREEN, func(): main.ui("place", k), "ihammer", 17, Vector2(12, 8)))
+	var away := sim.folk().filter(func(u): return u.food < 20).size()
+	if have > need / 2 and away > sim.folk().size() / 8: v.add_child(fold(text("%d people are hungry with food in store. It is too far for them to walk. Put the next one near their huts." % away, 15, SOFT)))
+	_place_sheet()
+
 func open_army() -> void:
 	var a := sim.army(); var v := _open(520, "army"); var n := {}
 	for u in a: n[u.job] = n.get(u.job, 0) + 1
@@ -488,14 +524,14 @@ func say(tx: String, kind := "", at := Vector2(-1, -1)) -> void:
 	var st := round_({"bad": Color(0.36, 0.10, 0.07, 0.94), "good": Color(0.19, 0.24, 0.11, 0.94), "coin": Color(0.36, 0.25, 0.08, 0.94)}.get(kind, Color(0.10, 0.08, 0.065, 0.90)), 12, 2, Vector2(10, 5))
 	for q in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(q, st)
 	b.text = tx; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", body_font); b.add_theme_font_size_override("font_size", 14 if phone else 15); b.add_theme_color_override("font_color", Color.WHITE); b.add_theme_color_override("font_hover_color", Color.WHITE); b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.custom_minimum_size.x = minf(W - (76 if tall else 20), 400.0); b.set_meta("t", 3.0 + tx.length() * 0.05)
+	b.custom_minimum_size.x = news_w if phone else minf(W - 20, 400.0); b.set_meta("t", 3.0 + tx.length() * 0.05)
 	if at.x >= 0: b.pressed.connect(func(): main.go(at))
-	news.add_child(b); hint.visible = hint.visible and (not phone or hint_do == "wedding"); _place_sheet()
+	news.add_child(b); _place_sheet()
 	while news.get_child_count() > (1 if phone else 2): var o := news.get_child(0); news.remove_child(o); o.queue_free()
 
 ## The endless village: what year it is, and the jobs, which open when pressed
 func _jobs() -> void:
-	var s := "%d %s %d" % [sim.year(), sim.rank, sim.jobs_done]
+	var s := "%d %s %d" % [0, sim.rank, sim.jobs_done]
 	for j in sim.jobs: s += "%d:%d:%d " % [j.id, Long.count(sim, j), sim.day()]
 	s += str(Dream.ready_(sim), sim.dream.get("k", ""), Dream.goals(sim))
 	if s == sig: return
@@ -510,7 +546,7 @@ func _folded(tx: String, c: Color, f: Callable) -> Button:
 	var b := button(tx, c, f, "ijobs", 16, Vector2(9, 5)); b.name = "Todo"; b.custom_minimum_size.y = 40; b.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; return b
 func jobs(all := false) -> void:
 	var v := _modal(540, [button("Back to it", GREEN, func(): main.ui("resume"), "", 21)])
-	v.add_child(text("Jobs", 28, INK, head_font)); v.add_child(fold(text("Year %d. A %s of %d people. %d jobs done." % [maxi(1, sim.year()), sim.rank, sim.folk().size(), sim.jobs_done], 16, SOFT)))
+	v.add_child(text("Jobs", 28, INK, head_font)); v.add_child(fold(text("%s. A %s of %d people. %d jobs done." % [Almanac.when(sim.time), sim.rank, sim.folk().size(), sim.jobs_done], 16, SOFT)))
 	if all or sim.dream.size(): _ambition(v)
 	elif Dream.ready_(sim): v.add_child(button("Choose an ambition", GOLD, func(): jobs(true), "istar", 18))
 	for j in ([] if all else sim.jobs):
@@ -528,7 +564,7 @@ func invent(n: int) -> void:
 
 func age(n: int) -> void:
 	var v := _modal(520, [button("Marvellous", GREEN, func(): main.ui("resume"), "", 21)])
-	var a := text("Year %d" % sim.year(), 16, SOFT, bold_font); var b := text(Long.age(n).name, 32, Color(0.90, 0.76, 0.45), head_font)
+	var a := text(Almanac.when(sim.time), 16, SOFT, bold_font); var b := text(Long.age(n).name, 32, Color(0.90, 0.76, 0.45), head_font)
 	for q in [a, b]: q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(q)
 	var r := box(false, 2); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r)
 	for k in ["hut", "church", "bakery"]: r.add_child(pic(Long.model(k, n), minf(130, W * 0.27)))
@@ -570,11 +606,12 @@ func _hint() -> void:
 	var r := advice(sim, main.touch) if sheet and not sheet.visible and modal == null else ["", ""]
 	hint_do = r[1]
 	if hint.text != r[0]: hint.text = r[0]
-	hint.visible = r[0] != "" and (r[1] == "wedding" or not (phone and news.get_child_count()))
+	hint.visible = r[0] != ""
 
 static func advice(s: Sim, touch: bool) -> Array:
 	if s.result != "": return ["", ""]
 	if s.wed.size() and not s.wed.has("kiss"): return ["See the wedding", "wedding"]
+	if s.long and s.larder.size() and s.meals() < s.need() * 0.5 and s.larder[0] < s.need(): return ["Not enough food. See what to build", "larder"]
 	if s.free: return ["", ""]
 	var tap := "Tap" if touch else "Click"
 	var can := func(k: String) -> bool: return k in s.m().build and s.short(k) == "" and s.of(k, false).size() == s.of(k).size()
@@ -624,8 +661,9 @@ func refresh(dt: float) -> void:
 	t = 0.2
 	for q in [["gold", str(sim.gold)], ["people", str(sim.folk().size())], ["food", str(sim.meals())], ["wood", str(sim.wood)], ["stone", str(sim.stone)]]:
 		if chips[q[0]].text != q[1]: chips[q[0]].text = q[1]; flash[q[0]] = 1.0
-	chips.food.add_theme_color_override("font_color", ALARM if sim.meals() < sim.folk().size() / 2 else INK)
-	_goals(); _hint(); _live(); _place_sheet()
+	chips.food.add_theme_color_override("font_color", ALARM if sim.meals() < sim.need() / 2 else INK)
+	if chips.has("date"): chips.date.text = "%s, %s" % [Almanac.short(sim.time), Almanac.when(sim.time)]
+	_goals(); _hint(); _live(); place_all()
 
 # ------------------------------------------------------------------ letters, menus, endings
 
@@ -789,7 +827,7 @@ class Invent extends Control:
 		queue_free()
 	func _exit_tree() -> void: _clear_stage(1.0)
 	func _clear_stage(a: float) -> void:
-		for c in [hud.over, hud.news, hud.top, hud.stores, hud.right, hud.goals, hud.hint, hud.mid, hud.dock]: if c != null and is_instance_valid(c): c.modulate.a = maxf(a, 0.0)
+		for c in [hud.over, hud.when, hud.news, hud.top, hud.stores, hud.right, hud.goals, hud.hint, hud.mid, hud.dock]: if c != null and is_instance_valid(c): c.modulate.a = maxf(a, 0.0)
 	func _line(f: Font, s: String, y: float, z: int, c: Color, a: float) -> void:
 		while z > 12 and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > size.x - 30: z -= 2
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; var p := Vector2((size.x - w) * 0.5, y)
@@ -982,7 +1020,7 @@ class Over extends Control:
 	## What the buttons and notices already take up
 	func _covered() -> Array:
 		var a: Array = []
-		for c in [hud.top, hud.stores, hud.right, hud.goals, hud.news, hud.hint, hud.mid, hud.dock, hud.sheet]:
+		for c in [hud.top, hud.stores, hud.right, hud.goals, hud.news, hud.hint, hud.mid, hud.dock, hud.sheet] + ([hud.when] if hud.when else []):
 			if c == null or not is_instance_valid(c) or not c.visible: continue
 			for q in (c.get_children() if c == hud.goals or c == hud.news else [c]): if q is Control and q.visible: a.append(q.get_global_rect().grow(3))
 		return a
@@ -1099,5 +1137,5 @@ func caller() -> void:
 func dreamt(k: String) -> void:
 	var q: Array = Dream.ALL[k]; var v := _modal(520, [button("Look at it", GREEN, func(): main.ui("resume"), "", 21)])
 	var r := box(false, 2); r.alignment = BoxContainer.ALIGNMENT_CENTER
-	for w in [text("Year %d" % sim.year(), 16, SOFT, bold_font), text(q[0], 32, Color(0.90, 0.76, 0.45), head_font)]: w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(w)
+	for w in [text(Almanac.when(sim.time), 16, SOFT, bold_font), text(q[0], 32, Color(0.90, 0.76, 0.45), head_font)]: w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(w)
 	v.add_child(r); r.add_child(pic(q[1], minf(200, W * 0.45))); v.add_child(fold(text(Long.tongue(sim, Dream.DONE[k]) + "\n\nPaid 600 gold. You can want something else now, and keep all of this.", 17, INK)))

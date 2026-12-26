@@ -58,7 +58,7 @@ static func work(s: Sim, u: U, b: Site, dt: float) -> void:
 	u.doing = {"bacon": "Having a quiet word with a pig", "shear": "Clipping a sheep", "coat": "Trying on a coat", "feed": "Feeding the %s" % ("pigs" if pig else "sheep")}[t.k]
 	if t.k in ["coat", "feed"]:
 		if t.k == "coat" and (u.coat or b.raw < 1): s._task(u, {}); return
-		if not s._walk(u, Vector2i(b.mid()), dt): return
+		if u.wait == 0.0 and (u.pos.distance_to(b.mid()) > 1.0 or not s.at(Vector2i(u.pos)) == b) and not s._walk(u, Vector2i(b.mid()), dt): return
 		u.anim = "pick"; u.wait += dt * Bent.pace(u, t.k)
 		if u.wait < 2.2: return
 		if t.k == "coat": b.raw -= 1; u.coat = true; s._pay(2 + s.price, u.pos); s.count("coats", 1); s.ev("glam", {"at": u.pos}); s.say(u, "coat", 0.6)
@@ -76,9 +76,9 @@ static func work(s: Sim, u: U, b: Site, dt: float) -> void:
 	if not pig and int(w / 0.8) != int(u.wait / 0.8): s.ev("snip", {"at": c.pos})
 	if u.wait < (2.6 if pig else 3.4): return
 	if pig:
-		c.alive = false; b.stock += BACON; s.count("bacon", BACON); s.ev("oink", {"at": c.pos}); s.ev("poof", {"at": c.pos}); s.ev("float", {"at": c.pos, "text": "+%d bacon" % BACON})
+		c.alive = false; var n := s.fed(BACON); b.stock += n; s.count("bacon", BACON); s.ev("oink", {"at": c.pos}); s.ev("poof", {"at": c.pos}); s.ev("float", {"at": c.pos, "text": "+%d bacon" % n})
 		if s.dice.randf() < 0.4: s.note("%s the pig has gone to live in the larder." % c.name, "", c.pos)
-	else: c.ready = 0.0; b.raw = minf(12, b.raw + 1); b.stock += 4; s.count("wool", 1); s.ev("baa", {"at": c.pos}); s.ev("float", {"at": c.pos, "text": "+1 coat, +4 cheese"})
+	else: c.ready = 0.0; b.raw = minf(12, b.raw + 1); var q := s.fed(4); b.stock += q; s.count("wool", 1); s.ev("baa", {"at": c.pos}); s.ev("float", {"at": c.pos, "text": "+1 coat, +%d cheese" % q})
 	s._task(u, {})
 
 ## Horses pull. Trees and rocks near a stable come home in bigger loads

@@ -374,6 +374,7 @@ func ui(what: String, v = null) -> void:
 				"map": hud.open_map()
 				"army": hud.open_army()
 		"grow": reset_ui(); hud.open_grow()
+		"larder": reset_ui(); hud.open_larder()
 		"maureen":
 			var her := Maureen.cow(sim); if her: pick([her.id]); go(her.pos)
 		"try":
@@ -451,6 +452,7 @@ func ui(what: String, v = null) -> void:
 				return
 			if v.begins_with("gather:"): ui("gather"); return
 			if v == "wedding": ui("wedding"); return
+			if v == "larder": ui("larder"); return
 			if v == "herd":
 				var loose := sim.cows().filter(func(c): return c.home < 0 and c.lure < 0 and sim.seen(Vector2i(c.pos)))
 				loose.sort_custom(func(a, b): return a.pos.distance_to(sim.start) < b.pos.distance_to(sim.start))

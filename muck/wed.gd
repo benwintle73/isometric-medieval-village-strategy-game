@@ -152,7 +152,8 @@ static func _attend(s: Sim, u: U, dt: float) -> void:
 static func to(s: Sim, u: U, p: Vector2, dt: float, k := 1.1) -> bool:
 	var d := u.pos.distance_to(p)
 	if d < 0.05: return true
-	if d < 1.0 and s.open(Vector2i(p.floor())): u.face = (p - u.pos) / d; u.pos = u.pos.move_toward(p, dt * 1.6); u.anim = "walk"; return false
+	if d < 0.45 and s.bodies.hit(u, u.pos, p, Bodies.shape(u)[0]) != null: return true      # somebody is standing there: beside them will do
+	if d < 1.0 and s.open(Vector2i(p.floor())) and s.bodies.fits(u.pos, u.pos.move_toward(p, dt * 1.6)): u.face = (p - u.pos) / d; u.pos = u.pos.move_toward(p, dt * 1.6); u.anim = "walk"; return false
 	return s._walk(u, Vector2i(p.floor()), dt, k) and d > 1.0
 
 ## He stands at the church door when he is wanted, and otherwise wanders round it looking for his trousers

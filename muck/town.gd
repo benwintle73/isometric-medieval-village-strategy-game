@@ -62,7 +62,7 @@ static func rumour(s: Sim, at: Vector2) -> void:
 	if s.hag.has("t") and Hag.her(s) == null and s.hag.t > s.time and s.hag.t - s.time < 240: a.append(["witch", "A hedge witch is on the road. She will be at the hen house in %d day%s, and it is about the %s." % [ceili((s.hag.t - s.time) / D.DAY), "" if s.hag.t - s.time <= D.DAY else "s", "wheat" if s.hag.n % 2 == 1 else "eggs"], Vector2(-1, -1)])
 	for i in s.items: if not s.seen(Vector2i(i.pos)) and i.t != "trap": a.append(["item%d" % i.id, "Somebody has seen a %s out there. The barber has marked it on your map." % i.t, i.pos]); break
 	for u in s.units: if u.alive and u.kind in ["nest", "crypt", "giant"] and not s.seen(Vector2i(u.pos)): a.append(["u%d" % u.id, "There is a %s out that way. The barber's cousin found it and will not talk about it." % {"nest": "wasp nest", "crypt": "crypt with a loose lid", "giant": "giant"}[u.kind], u.pos]); break
-	if s.long and s.era < 3 and Long.age(s.era + 1).from - s.year() < 25: a.append(["age%d" % s.era, "They are building differently in the next valley. It will reach you around year %d." % Long.age(s.era + 1).from, Vector2(-1, -1)])
+	if s.long and s.era < 3 and Long.age(s.era + 1).from - s.year() < 25: a.append(["age%d" % s.era, "They are building differently in the next valley. It will reach you around %s." % Almanac.when(Long.age(s.era + 1).from / D.AGE), Vector2(-1, -1)])
 	a = a.filter(func(q): return not q[0] in s.heard_)
 	if a.is_empty(): return
 	var q: Array = a[s.dice.randi() % a.size()]; s.told = s.time + 45.0; s.heard_.append(q[0]); s.word = q[1]

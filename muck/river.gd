@@ -100,7 +100,7 @@ static func work(s: Sim, u: U, dt: float, slow: float) -> void:
 		t["from"] = side(s, u.pos, t.t)
 		if t.from.x < 0: s._task(u, {}); return
 	if not s._walk(u, t.from, dt): return
-	if Vector2i(u.pos) != t.from:
+	if Vector2i(u.pos) != t.from and (Vector2i(u.pos) == t.t or u.pos.distance_to(Vector2(t.t) + Vector2(0.5, 0.5)) > 1.7):
 		t.erase("from"); u.wait += 1.0
 		if u.wait > 5: s._task(u, {})
 		return

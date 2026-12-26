@@ -63,7 +63,7 @@ func about(b: PackedByteArray) -> String:
 	if b.is_empty(): return ""
 	var s := Sim.new(); var size := D.S; var d = bytes_to_var(b.slice(4)); var fine: bool = d is Dictionary and s.restore(d); D.S = size      # reading one in sets the size of the map
 	if not fine: return "A village"
-	return ("Year %d" % s.year() if s.long else D.M[s.mission].name) + ", %d people" % s.folk().size()
+	return (Almanac.when(s.time) if s.long else D.M[s.mission].name) + ", %d people" % s.folk().size()
 
 func nudge() -> void: if on() and Time.get_ticks_msec() * 0.001 - last > 60.0: sync()
 func sync() -> void:

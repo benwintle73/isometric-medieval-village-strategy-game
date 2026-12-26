@@ -62,6 +62,7 @@ var fog_dirty := true
 var land_dirty := true
 var rng := RandomNumberGenerator.new()
 var _a: Ways
+var bodies := Bodies.new()
 var _byid := {}
 var _sid := {}
 var _slow := 0.0
@@ -119,6 +120,15 @@ func seen(t: Vector2i) -> bool: return in_map(t) and fog[t.y * D.S + t.x] == 1
 func at(t: Vector2i) -> Site:
 	for s in sites: if Rect2i(s.tile, Vector2i(s.w, s.h)).has_point(t): return s
 	return null
+## In the endless village a hen house has to feed more people the more there are, or there would be nothing else in the place
+var plenty := 1.0
+var ate := 0                     # today
+var made := 0
+var larder: Array = []           # yesterday: [made, eaten]
+func _plenty() -> void: plenty = clampf(folk().size() / 42.0, 1.0, [1.8, 2.2, 2.7, 3.2][Long.k(era)]) if long else 1.0
+func fed(n: int) -> int: var x := n * plenty; var i := int(x) + int(dice.randf() < x - int(x)); made += i; return i
+## What everybody eats in a day, near enough
+func need() -> int: return ceili(folk().size() * 0.9)
 func meals() -> int:
 	var n := 0
 	for s in sites: n += s.stock
@@ -691,6 +701,7 @@ func step(dt: float) -> void:
 	if fposmod((time - dt) / D.DAY, 1.0) < 0.84 and frac() >= 0.84:
 		for u in folk(): if _trying(u) and not u.name in D.DAUGHTERS: ev("nookie", {"b": u.home, "at": site(u.home).mid(), "dad": u.mate, "mum": u.id})
 	if day() != d0: _dawn()
+	bodies.s = self; bodies.fill()
 	for u in units:
 		if not u.alive: continue
 		u.hit = maxf(0, u.hit - dt); u.cool = maxf(0, u.cool - dt)
@@ -705,12 +716,13 @@ func step(dt: float) -> void:
 			"witch": Hag.walk(self, u, dt)
 			"guest": Town.walk(self, u, dt)
 			_: _do_beast(u, dt)
+	bodies.part(dt)
 	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt); River.flow(self, dt)
 	_raids(dt)
 	_slow -= dt
 	if _slow <= 0:
 		_slow = 0.5
-		_explore()
+		_explore(); _plenty()
 		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5); Hag.tick(self); Town.tick(self); Dream.tick(self)
 		if units.any(func(u): return not u.alive):
 			units = units.filter(func(u): return u.alive)
@@ -911,7 +923,7 @@ func _levy() -> void:
 	if owed > 1: _end("loss", "Mr Pinch has taken the village, the cows and the bucket. He left a receipt.")
 	else: note("You could not pay Mr Pinch. He is disappointed. Miss another and he takes the village.", "bad")
 func _dawn() -> void:
-	ev("dawn"); Dream.dawn(self)
+	ev("dawn"); Dream.dawn(self); larder = [made, ate]; made = 0; ate = 0
 	if m().has("levy"): _levy()
 	for u in folk():
 		if not lean() and u.girl and u.mate >= 0 and u.home >= 0 and u.baby <= 0 and u.age < 48 and u.mood > 30:
@@ -1032,7 +1044,7 @@ func _grow(dt: float) -> void:
 	for b in sites:
 		if not b.done: continue
 		match b.type:
-			"coop": if b.raw + b.stock < 14 + 8 * Long.k(b.style): b.raw += dt * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * Long.k(b.style)) * Dream.lay(self, b)
+			"coop": if b.raw + b.stock < (14 + 8 * Long.k(b.style)) * plenty: b.raw += dt * plenty * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * Long.k(b.style)) * Dream.lay(self, b)
 			"flowers", "garden": if b.raw < 1.0 and s < 3: b.raw = minf(1.0, b.raw + dt / 150.0)
 			"field":
 				var damp := 1.0 + (0.35 * River.by(self, b.mid(), 5.0, 5.0) if dug.size() else 0.0)
@@ -1071,13 +1083,17 @@ func _walk(u: U, to: Vector2i, dt: float, k := 1.0, close := 0.2) -> bool:
 	var step_ := float(D.UNIT[u.type()].speed) * k * dt
 	if u.kind == "folk" and u.age < D.ADULT: step_ *= 0.85
 	if u.ill != "": step_ *= 0.5 if u.ill == "leg" else 0.8
+	var was := u.pos; var last := Vector2.ZERO
 	while step_ > 0 and not u.path.is_empty():
 		var q: Vector2 = u.path[0]
 		var d := u.pos.distance_to(q)
-		if d <= step_: u.pos = q; step_ -= d; u.path.pop_front()
+		if d <= step_: u.pos = q; step_ -= d; last = q; u.path.pop_front()
 		else: u.face = (q - u.pos) / d; u.pos += u.face * step_; step_ = 0
+	var plan := u.pos
+	if bodies.step(u, was, dt): u.path = []; u.anim = "idle"; return true
+	if u.path.is_empty() and u.pos != plan: u.path.append(last)      # not there after all
 	u.anim = "walk"
-	return u.path.is_empty()
+	return u.path.is_empty() and u.goal.x >= 0
 
 func _beside(u: U, s: Site, dt: float, k := 1.0) -> bool:
 	if s.type in D.FLAT: return _walk(u, Vector2i(s.mid()), dt)
@@ -1086,6 +1102,7 @@ func _beside(u: U, s: Site, dt: float, k := 1.0) -> bool:
 		var o: Array = [s.tile + Vector2i(-1, 0), s.tile + Vector2i(s.w, 0), s.tile + Vector2i(0, -1)].filter(func(q): return open(q))
 		if u.goal in o: t = u.goal
 		elif o.size(): t = o[0]; for q in o: if _by_foot(q): t = q; break
+	if bodies.jam.get(u.id, 0.0) > 0.15 and u.pos.distance_to(Vector2(t) + Vector2(0.5, 0.5)) < 1.9 and bodies.s: u.path = []; u.goal = Vector2i(-1, -1); u.anim = "idle"; return true      # a crowd at the door is served from where it stands
 	return _walk(u, t, dt, k)
 
 # ------------------------------------------------------------------ people
@@ -1242,19 +1259,19 @@ func _jobs(u: U) -> Array:
 			if not s.done: continue
 		match s.type:
 			"flowers", "garden": if s.raw < 0.95 and season() < 3 and _claims("tend", "b", s.id, u) < 1: add.call(3.0, s, {"k": "tend", "b": s.id})
-			"fishing": if s.stock < 14 + 6 * Long.k(s.style) and u.age >= 9 and _claims("fish", "b", s.id, u) < 2 and shut.get(s.tile, 0.0) < time: add.call(-7.0 if meals() < 8 else 2.0, s, {"k": "fish", "b": s.id})
-			"coop": if s.raw >= 2 and s.stock < 12 + 8 * Long.k(s.style) and _claims("eggs", "b", s.id, u) < 1: add.call(-8.0 if meals() < 8 else 0.0, s, {"k": "eggs", "b": s.id})
+			"fishing": if s.stock < (14 + 6 * Long.k(s.style)) * plenty and u.age >= 9 and _claims("fish", "b", s.id, u) < 2 and shut.get(s.tile, 0.0) < time: add.call(-7.0 if meals() < 8 else 2.0, s, {"k": "fish", "b": s.id})
+			"coop": if s.raw >= 2 and s.stock < (12 + 8 * Long.k(s.style)) * plenty and _claims("eggs", "b", s.id, u) < 1: add.call(-8.0 if meals() < 8 else 0.0, s, {"k": "eggs", "b": s.id})
 			"field":
 				if kid: continue
 				if s.crop.any(func(c): return c >= 1.0):
 					if _claims("reap", "b", s.id, u) < 4: add.call(-12.0, s, {"k": "reap", "b": s.id})
 				elif s.sow and season() < 2 and s.crop.any(func(c): return c == -1.0) and _claims("sow", "b", s.id, u) < 3: add.call(-7.0, s, {"k": "sow", "b": s.id})
 				if s.wheat > 0 and of("bakery").size() and _claims("haul", "b", s.id, u) < 2: add.call(-2.0, s, {"k": "haul", "b": s.id})
-			"bakery": if not kid and s.raw > 0 and s.stock < 60 and _claims("bake", "b", s.id, u) < 1: add.call(-6.0, s, {"k": "bake", "b": s.id})
+			"bakery": if not kid and s.raw > 0 and s.stock < 60 * plenty and _claims("bake", "b", s.id, u) < 1: add.call(-6.0, s, {"k": "bake", "b": s.id})
 			"sty", "fold": Farm.jobs(self, u, s, add)
 			"pasture":
 				if kid: continue
-				if s.stock < 14 + 6 * Long.k(s.style):
+				if s.stock < (14 + 6 * Long.k(s.style)) * plenty:
 					for c in herd(s):
 						if c.ready >= 1 and c.calf <= 0 and _claims("milk", "u", c.id, u) < 1: add.call(-4.0, s, {"k": "milk", "b": s.id, "u": c.id}); break
 				if herd(s).size() + _claims_herd(s) < 5:
@@ -1327,7 +1344,7 @@ func _work(u: U, dt: float) -> void:
 				u.anim = "pick"; u.wait += dt * slow
 				if u.wait > 1.8:
 					var n := mini(int(s.raw), 14 + 8 * Long.k(s.style) - s.stock)
-					if n > 0: s.raw -= n; s.stock += n; ev("cluck", {"at": s.mid()}); ev("float", {"at": s.mid(), "text": "+%d eggs" % n})
+					if n > 0: s.raw -= n; s.stock += n; made += n; ev("cluck", {"at": s.mid()}); ev("float", {"at": s.mid(), "text": "+%d eggs" % n})
 					_task(u, {})
 		"milk":
 			u.doing = "Milking"
@@ -1340,7 +1357,7 @@ func _work(u: U, dt: float) -> void:
 				u.anim = "pick"; u.face = (c.pos - u.pos).normalized(); c.wait = 1.5; u.wait += dt * slow
 				if u.wait > 2.6:
 					if c.ready >= 1:
-						c.ready = 0; s.stock += 3 + Long.k(s.style)
+						c.ready = 0; s.stock += fed(3 + Long.k(s.style))
 						ev("float", {"at": c.pos, "text": "+%d milk" % (3 + Long.k(s.style))}); say(u, "milk", 0.2)
 					_task(u, {})
 		"shoo":
@@ -1395,16 +1412,16 @@ func _work(u: U, dt: float) -> void:
 			if _beside(u, s, dt):
 				u.anim = "pick"; u.wait += dt * slow
 				if u.wait > 1.5:
-					u.wait = 0; s.raw -= 1; s.stock += Long.LOAVES[Long.k(s.style)]; count("bread", Long.LOAVES[Long.k(s.style)])
+					u.wait = 0; s.raw -= 1; s.stock += fed(Long.LOAVES[Long.k(s.style)] * (2 if plenty > 1.3 else 1)); count("bread", Long.LOAVES[Long.k(s.style)])
 					if s.stock % 6 == 0: ev("float", {"at": s.mid(), "text": "+6 bread"})
-					if s.stock >= 60: _task(u, {})
+					if s.stock >= 60 * plenty: _task(u, {})
 		"eat":
 			u.doing = "Off for something to eat"
 			if _beside(u, s, dt):
 				if s.stock <= 0: _task(u, {}); return
 				u.anim = "eat"; u.wait += dt
 				if u.wait > 1.3:
-					s.stock -= 1; _pay(D.MEAL[price], u.pos)
+					s.stock -= 1; ate += 1; _pay(D.MEAL[price], u.pos)
 					u.food = minf(100, u.food + (62 if s.type == "bakery" else 52))
 					if s.type == "pasture": u.water = minf(100, u.water + 40)
 					if price >= 2: say(u, "dear", 0.2)
@@ -1449,9 +1466,9 @@ func _work(u: U, dt: float) -> void:
 				u.face = t.way; u.anim = "fish"; u.wait += dt * slow
 				if u.wait > (7.0 if season() < 3 else 12.0):
 					u.wait = 0; t["casts"] = t.get("casts", 0) + 1; ev("splash", {"at": u.pos + t.way * 1.1})
-					if dice.randf() < 0.8: var n := 2 + Long.k(s.style); s.stock += n; ev("float", {"at": u.pos, "text": "+%d fish" % n}); say(u, "fish", 0.25)
+					if dice.randf() < 0.8: var n := fed(2 + Long.k(s.style)); s.stock += n; ev("float", {"at": u.pos, "text": "+%d fish" % n}); say(u, "fish", 0.25)
 					else: say(u, "fish", 0.6)
-					if t.casts >= 4 or s.stock >= 14 + 6 * Long.k(s.style): _task(u, {})
+					if t.casts >= 4 or s.stock >= (14 + 6 * Long.k(s.style)) * plenty: _task(u, {})
 			elif t.n > 60: shut[s.tile] = time + 40.0; _task(u, {})
 		"outing":
 			t["n"] = t.get("n", 0.0) + dt; var slot := t.get("slot", -9) as int
@@ -1830,7 +1847,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

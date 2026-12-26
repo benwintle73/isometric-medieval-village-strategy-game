@@ -31,6 +31,8 @@ const B := {
 	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
 	"flowers": {"name": "Flower Bed", "w": 1, "h": 1, "cost": 10, "wood": 0, "stone": 2, "hp": 40, "work": 2.0, "say": "Cheers up the huts nearby. Pick the flowers once it is dug."},
 	"garden": {"name": "Garden", "w": 3, "h": 3, "cost": 45, "wood": 10, "stone": 10, "hp": 120, "work": 8.0, "say": "Hedges, a seat and a bath for birds. Everybody nearby cheers up, and they come to sit in it."},
+	"inn": {"name": "Inn", "w": 3, "h": 2, "cost": 85, "wood": 30, "stone": 10, "hp": 170, "work": 9.0, "say": "Strangers sleep in it and pay in the morning. Now and then one leaves by the window, and now and then one stays for good."},
+	"green": {"name": "Village Green", "w": 5, "h": 5, "cost": 60, "wood": 10, "stone": 5, "hp": 300, "work": 7.0, "say": "Every feast is held on it from now on. Once a year there is a cheese fair, and people come from miles off to be ill."},
 	"playground": {"name": "Playground", "w": 3, "h": 3, "cost": 45, "wood": 20, "stone": 0, "hp": 120, "work": 7.0, "say": "Swings, a seesaw and a slide. The children shriek on it all day, and their parents cheer up, because it is not in the house."},
 	"fishing": {"name": "Fishing Hut", "w": 2, "h": 2, "cost": 55, "wood": 15, "stone": 0, "hp": 90, "work": 7.0, "say": "Goes near water. They stand there all day, and now and then there is a fish."},
 	"dairy": {"name": "Royal Dairy", "w": 3, "h": 2, "cost": 90, "wood": 25, "stone": 20, "hp": 180, "work": 9.0, "say": "Milk nobody drinks goes to the King at dawn, for gold. The village eats first. He does not know that."},
@@ -50,10 +52,10 @@ const B := {
 const HAUL := {"wood": 6, "stone": 6}      # from one tree, from one rock
 const CHOP := {"wood": 4.0, "stone": 6.0}
 const PENS := ["pasture", "sty", "fold"]           # fenced, with one gate
-const FLAT := ["field", "pasture", "sty", "fold"]  # you can walk over it
+const FLAT := ["field", "pasture", "sty", "fold", "green"]  # you can walk over it
 const STOCK := ["cow", "pig", "sheep"]
-const SAME := ["folly", "dairy", "market", "cot", "flowers", "garden", "cemetery", "sty", "fold", "kennel"]      # built the same way whatever the year
-const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "cot", "flowers", "garden", "playground", "hospital", "cemetery", "tower", "church", "wizard", "folly"]
+const SAME := ["folly", "dairy", "market", "cot", "flowers", "garden", "cemetery", "sty", "fold", "kennel", "green"]      # built the same way whatever the year
+const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "inn", "green", "cot", "flowers", "garden", "playground", "hospital", "cemetery", "tower", "church", "wizard", "folly"]
 const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never needed, and the same through the ages
 const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
 const VICARS := [["Reverend Pew", "He has lost his trousers. He says it was the wind."], ["Father Goodbody", "He does a wedding in under a minute if he is hungry."], ["Reverend Mumble", "Nobody has ever heard the end of his sermon."], ["Canon Thunder", "He is deaf, so you will hear him coming."]]

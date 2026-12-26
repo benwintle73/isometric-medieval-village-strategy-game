@@ -218,7 +218,7 @@ func _head(v: Control, s: String, sub := "") -> void:
 	h.add_child(_x())
 
 func open_build() -> void:
-	var allowed: Array = D.BUILD.filter(func(k): return (sim.long and sim.of("folly", false).is_empty()) if k == "folly" else Dream.is_(sim, Dream.NEED[k]) if Dream.NEED.has(k) else (k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free))
+	var allowed: Array = D.BUILD.filter(func(k): return (sim.long and sim.of(k, false).is_empty()) if k in ["folly", "green"] else sim.long if k == "inn" else Dream.is_(sim, Dream.NEED[k]) if Dream.NEED.has(k) else (k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free))
 	var v := _open(minf(W - 16, (allowed.size() + 2) * 118 + 32), "build"); _head(v, "Build")
 	var sc := Swipe.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.custom_minimum_size.y = 124; v.add_child(sc)
 	var row := box(false, 6); sc.add_child(row)
@@ -502,6 +502,8 @@ func _live() -> void:
 					"field": a = _field_word(s)
 					"folly": a = Folly.about(s)
 					"sty", "fold", "stable", "kennel": a = Farm.about(sim, s)
+					"inn": a = Inn.about(sim, s)
+					"green": a = Fair.about(sim)
 					"playground": a = Playground.about(sim, s)
 					"fishing": a = "%d fish ready to eat." % s.stock
 					"hospital":

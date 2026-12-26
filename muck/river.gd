@@ -10,7 +10,7 @@ static func full(s: Sim, t: Vector2i) -> bool: return wet(s.ground(t)) and not s
 static func fed(s: Sim, t: Vector2i) -> bool: return ROUND.any(func(d): return full(s, t + d))
 ## One shower in every three days, never in winter. How hard it is coming down, 0 to 1
 static func rain(s: Sim) -> float:
-	if s.season() == 3 or s.day() % 3 != absi(hash([s.land, s.day() / 3])) % 3 or s.day() == 0: return 0.0
+	if s.season() == 3 or Fair.on(s) or s.day() % 3 != absi(hash([s.land, s.day() / 3])) % 3 or s.day() == 0: return 0.0
 	var x := s.frac() * D.DAY - 9.0; return smoothstep(0.0, 2.5, x) * (1.0 - smoothstep(17.0, 20.0, x))
 ## Water finds its way along a bed one tile at a time. What nothing runs into has to wait for the sky
 static func flow(s: Sim, dt: float) -> void:

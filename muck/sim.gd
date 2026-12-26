@@ -572,7 +572,7 @@ func wood_of(type: String) -> int: return 0 if type == gift else D.B[type].wood
 func stone_of(type: String) -> int: return 0 if type == gift else D.B[type].stone
 func can_place(type: String, t: Vector2i, early := false, clearing := false) -> String:
 	var d: Dictionary = D.B[type]
-	if type == "folly" and of(type, false).size(): return "One Folly is plenty"
+	if type in ["folly", "green"] and of(type, false).size(): return "One %s is plenty" % Long.title(type, era)
 	for y in range(-1, d.h + 1): for x in range(-1, d.w + 1):
 		var q := t + Vector2i(x, y)
 		var inner: bool = x >= 0 and y >= 0 and x < d.w and y < d.h
@@ -1489,6 +1489,8 @@ func _work(u: U, dt: float) -> void:
 	match t.k:
 		"feast": Feast.work(self, u, dt)
 		"play": Playground.work(self, u, s, dt)
+		"race": Fair.run(self, u, dt)
+		"stall": Fair.sell(self, u, dt)
 		"shelter": Playground.indoors(self, u, s, dt)
 		"merry": Pub.work(self, u, dt)
 		"propose", "wooed", "wedding": Wed.work(self, u, dt)
@@ -2058,13 +2060,14 @@ var heard_: Array = []
 var word := ""
 var dream := {}     # what the village is trying to be, and who is at the door. See dream.gd
 var dreamt: Array = []
+var champ := {}      # who caught the cheese last
 var call_t := 330.0
 var caller := {}
 var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["rot", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["rot", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:
@@ -2084,7 +2087,7 @@ func restore(d: Dictionary) -> bool:
 	for u in units: _byid[u.id] = u; u.goal = Vector2i(-1, -1)
 	for s in sites: _sid[s.id] = s
 	_grid()
-	if feast.size() and feast.at.x >= 0: _a.set_point_solid(feast.tile, true)
+	if feast.size() and feast.at.x >= 0: _a.set_point_solid(feast.tile, true); Fair.block(self, true)
 	for u in units: if u.kind == "cow" and u.name == "": u.name = _cow_name()
 	for i in graves.size(): if not graves[i].has("id"): graves[i]["id"] = -1 - i; graves[i]["by"] = -1; graves[i]["s"] = -1
 	Span.settle(self)

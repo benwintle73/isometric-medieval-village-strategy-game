@@ -6,6 +6,7 @@ uniform sampler2D leaves : filter_linear_mipmap, repeat_disable;
 uniform vec3 leaf_col = vec3(1.0);
 uniform vec3 grass_col = vec3(1.0);
 uniform float bare = 0.0;
+uniform vec4 show = vec4(0.0);      // something worth seeing: where, how big, how much. Leaves in front of it go thin
 varying vec3 wp;
 varying flat float kind;
 varying flat float mine;
@@ -19,7 +20,9 @@ void vertex() {
 	if (kind < 0.5 && bare > fract(COLOR.g * 7.3 + mine)) VERTEX = vec3(0.0);
 }
 void fragment() {
-	vec4 t = texture(leaves, UV, -1.5); float a = clamp((t.a - 0.36) / max(fwidth(t.a) * 1.2, 0.02) + 0.5, 0.0, 1.0); if (a < 0.1) discard;      // soft edges, not steps
+	vec4 t = texture(leaves, UV, -1.5); float a = clamp((t.a - 0.36) / max(fwidth(t.a) * 1.2, 0.02) + 0.5, 0.0, 1.0); 
+	if (show.w > 0.01 && kind < 1.5) { vec3 r = wp - CAMERA_POSITION_WORLD; vec2 g = wp.xz - r.xz / min(r.y, -0.01) * (wp.y - 0.5); a *= 1.0 - show.w * (1.0 - smoothstep(show.z - 0.5, show.z + 0.4, distance(g, show.xy))); }
+	if (a < 0.1) discard;      // soft edges, not steps
 	vec3 c = t.rgb;
 	float l = dot(c, vec3(0.35, 0.5, 0.15));
 	if (kind < 0.5) c = mix(c, l * leaf_col * 2.1, 0.80) * mix(vec3(1.0), vec3(1.12, 0.98, 0.82), mine * 0.6);

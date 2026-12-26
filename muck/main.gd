@@ -308,7 +308,7 @@ func _line(k: String, girl: bool) -> String:
 	return tx
 ## The right noise for the day, twice over
 func _party(e: Dictionary) -> void:
-	var n: String = {"paddy": "jig", "summer": "jig2", "harvest": "jig2", "xmas": "carol", "spook": "spook", "valentine": "love", "easter": "bells", "newyear": "cheer"}[e.k]
+	var n: String = {"paddy": "jig", "summer": "jig2", "harvest": "jig2", "xmas": "carol", "spook": "spook", "valentine": "love", "easter": "bells", "newyear": "cheer", "cheese": "jig"}[e.k]
 	for i in 2:
 		if sim == null or screen != "play": return
 		audio.play(n, 0.75 * maxf(0.35, clampf(1.25 - e.at.distance_to(view.focus) / 24.0, 0.0, 1.0)), 0.0, 3.0); await get_tree().create_timer(9.5).timeout
@@ -367,6 +367,9 @@ func _event(e: Dictionary) -> void:
 		"glam": audio.play("magic", 0.35 * near.call(e.at), 0.05, 0.0, 1.5); view.burst(Vector3(e.at.x, 1.0, e.at.y), Color(1.0, 0.86, 0.55), 18, 1.0, 1.0)
 		"petted": audio.play({"dog": "bark1", "cat": "purr", "horse": "snort"}[e.k], 0.6 * near.call(e.at))
 		"horn": audio.play("horn", 0.85, 0.02, 3.0)
+		"race": audio.play("horn", 0.6 * near.call(e.at), 0.0, 3.0); audio.play("cheer", 0.7 * near.call(e.at), 0.0, 4.0)
+		"trip": audio.play(["boing", "stomp"].pick_random(), 0.6 * near.call(e.at), 0.12, 0.8); audio.play("laugh%d" % (randi() % 2), 0.4 * near.call(e.at), 0.08, 3.0)
+		"champ": audio.play("cheer", 0.8 * near.call(e.at), 0.0, 1.0); audio.play("bells", 0.5 * near.call(e.at), 0.0, 6.0)
 		"hic": audio.play("hic", 0.6 * near.call(e.at), 0.10, 1.0)
 		"merry": audio.play("cheer", 0.45 * near.call(e.at), 0.05, 6.0)
 		"party": _party(e)
@@ -455,6 +458,7 @@ func ui(what: String, v = null) -> void:
 		"caller":
 			var plumb: bool = sim.caller.get("k", "") == "plumb"; Dream.answer(sim, v); hud.shut(); hud.sig = "-"; save()
 			if plumb: ui("place", v)
+			elif Fair.on(sim) and sim.feast.on: go(sim.feast.at)
 		"answer": Maureen.answer(sim, v); her = v; prefs(); hud.shut(); save()
 		"war": _war(int(v))
 		"scout":

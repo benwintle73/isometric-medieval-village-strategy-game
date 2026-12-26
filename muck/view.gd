@@ -396,6 +396,11 @@ var gloom := 0.0
 ## Whatever has been put up in the middle for the day
 var party := Node3D.new()
 var party_k := ""
+var wheel: MeshInstance3D      # the cheese
+var rolled := 0.0
+var spin := 0.0
+var bare_ := 0.0
+var seen_ := Vector3.ZERO
 func _feast(dt: float) -> void:
 	var f := sim.feast; var up: bool = f.size() > 0 and f.at.x >= 0; gloom = move_toward(gloom, {"spook": 0.72, "newyear": 0.95}.get(f.k, 0.0) if f.size() and f.t > -4.0 else 0.0, dt * 0.25)
 	if party.get_parent() == null: add_child(party); var m := MeshInstance3D.new(); party.add_child(m); var l := OmniLight3D.new(); l.omni_range = 5.0; l.position = Vector3(0, 1.0, 0.6); l.light_color = Color(1.0, 0.72, 0.38); party.add_child(l)
@@ -403,7 +408,15 @@ func _feast(dt: float) -> void:
 	if k != party_k:
 		if party_k != "" or up: burst(party.position if not up else Vector3(f.at.x, 0.4, f.at.y), Color(0.9, 0.8, 0.6), 18, 2.0, 1.0, "dust")
 		party_k = k; party.visible = up
-		if up: party.position = Vector3(f.at.x, 0, f.at.y); party.rotation.y = PI / 4; party.get_child(0).mesh = Models.get_(Feast.of(f.k).mesh); party.scale = Vector3.ONE * 0.05
+		if up: party.position = Vector3(f.at.x, 0, f.at.y); party.rotation.y = 0.0 if f.k == "cheese" else PI / 4; party.get_child(0).mesh = Models.get_(Feast.of(f.k).mesh); party.scale = Vector3.ONE * 0.05
+	bare_ = move_toward(bare_, 1.0 if up else 0.0, dt * 0.8)
+	if up: seen_ = Vector3(f.at.x, f.at.y, 3.1 if f.k == "cheese" else 2.2)
+	for q in [Scan.leaf, Scan.mat]: q.set_shader_parameter("show", Vector4(seen_.x, seen_.y, seen_.z, bare_))
+	if up and f.k == "cheese" and f.get("roll", false):      # and there it goes
+		if wheel == null: wheel = MeshInstance3D.new(); wheel.mesh = Models.get_("cheesewheel"); add_child(wheel); rolled = f.cheese
+		var was := rolled; rolled = lerpf(rolled, f.cheese, 1.0 - exp(-dt * 9.0)); var p := Fair.at(f, rolled, Fair.RING - 0.02); wheel.position = Vector3(p.x, 0.24 + (0.10 * absf(sin(rolled * 5.0)) if f.won < 0 else 0.0), p.y); spin += (rolled - was) * Fair.RING / 0.215
+		var down := clampf(1.0 - (f.end + 0.5 - f.cheese) * 2.0, 0.0, 1.0) if f.won >= 0 else 0.0; wheel.basis = Basis(Vector3.UP, rolled + PI / 2) * Basis(Vector3.BACK, down * 1.35) * Basis(Vector3.RIGHT, spin); wheel.position.y -= down * 0.13
+	elif wheel: wheel.queue_free(); wheel = null; spin = 0.0
 	if up: party.scale = party.scale.lerp(Vector3.ONE, 1.0 - exp(-dt * 6.0)); var n := night_k(); party.get_child(1).light_energy = n * (1.6 + 0.3 * sin(clock * 9.0)) if f.k in ["xmas", "spook", "newyear"] else 0.0
 const SPARK := [Color(1.0, 0.35, 0.25), Color(1.0, 0.82, 0.35), Color(0.40, 1.0, 0.50), Color(0.45, 0.70, 1.0), Color(1.0, 0.50, 0.90), Color(1.0, 1.0, 0.92), Color(0.70, 0.45, 1.0)]
 func _rocket(e: Dictionary) -> void:
@@ -619,6 +632,8 @@ func event(e: Dictionary) -> void:
 		"merry": burst(v3.call(e.at, 1.2), Color(1.0, 0.86, 0.55), 10, 1.0, 1.0, "dot", 0.0)
 		"hearts": burst(v3.call(e.at, 1.0), Color(0.85, 0.30, 0.25), 9, 0.9, 1.0, "dot", 0.0)
 		"born": burst(v3.call(e.at, 0.8), Color(1, 0.78, 0.5), 12, 1.2, 1.0, "dot", 0.0)
+		"trip": burst(v3.call(e.at, 0.2), Color(0.55, 0.42, 0.28), 14, 1.4, 1.0, "dust")
+		"champ": burst(v3.call(e.at, 1.0), Color(1.0, 0.78, 0.25), 40, 3.4)
 		"trained", "fenced": burst(v3.call(e.at, 0.8), Color(1, 0.88, 0.35), 16, 2.6)
 		"pay": burst(v3.call(e.at, 0.9), Color.WHITE, 1 + mini(3, e.n / 5), 1.6, 1.0, "coin")
 		"strike":

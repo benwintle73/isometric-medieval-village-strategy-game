@@ -4,6 +4,7 @@ shader_type spatial;
 uniform sampler2DArray scans : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray bumps : filter_linear_mipmap, repeat_enable;
 uniform float ghost = 0.0;
+uniform vec4 show = vec4(0.0);      // as in leaf.gdshader: trunks in front of it go too
 uniform vec3 ghost_col = vec3(0.4, 1.0, 0.4);
 varying flat float layer;
 varying flat float tag;
@@ -14,6 +15,7 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 void fragment() {
+	if (show.w > 0.01 && abs(layer - 7.0) < 0.5 && distance(wp.xz, show.xy) > show.z - 0.4) { vec3 r = wp - CAMERA_POSITION_WORLD; vec2 q = wp.xz - r.xz / min(r.y, -0.01) * max(wp.y - 0.5, 0.0); if (distance(q, show.xy) < show.z && fract(dot(floor(FRAGCOORD.xy), vec2(0.754877, 0.569840))) < show.w * 1.01) discard; }
 	vec3 c = texture(scans, vec3(UV, layer)).rgb;
 	vec3 nm = texture(bumps, vec3(UV, layer)).rgb;
 	float g = vn3(wp * 1.7);

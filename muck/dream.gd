@@ -58,6 +58,7 @@ static func _somebody(s: Sim) -> void:
 static func words(s: Sim) -> Dictionary:
 	var g := s.gold
 	match s.caller.get("k", ""):
+		"cheese": return Fair.words(s)
 		"plumb": return {"who": "Mr Plumb, Builder", "title": "One free building", "text": "I have a cart of stone, and it is hurting the horse. I will put you up a %s or a %s, for nothing. Not both. If you want the other one after that, it is double for ten days. I have to live." % [Long.title("gym", s.era), Long.title("beauty", s.era)],
 			"pics": ["gym", "beauty"], "opts": [[Long.title("gym", s.era), "gym", true, "They get strong. Everybody who goes chops, digs and builds up to half as fast again."], [Long.title("beauty", s.era), "beauty", true, "Strangers come in and spend money all day. Now and then one of them stays for good."]]}
 		"horse": return {"who": "A man with a very good horse", "title": "A very good horse", "text": "Sixty gold and he is yours. Strong. Quiet. Do not look at the middle bit. He is shy about the middle bit.",
@@ -72,6 +73,7 @@ static func words(s: Sim) -> Dictionary:
 static func _milk(s: Sim) -> int: return s.of("pasture").reduce(func(a, b): return a + b.stock, 0)
 static func answer(s: Sim, a: String) -> void:
 	var k: String = s.caller.get("k", ""); s.caller = {}
+	if k == "cheese": Fair.answer(s, a); return
 	match k + a:
 		"plumbgym", "plumbbeauty": s.plumb = 2; s.gift = a; s.dear = {"type": "beauty" if a == "gym" else "gym", "until": s.day() + 10}
 		"horseyes":

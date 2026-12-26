@@ -14,7 +14,7 @@ static func stranger(s: Sim, kind: String, p: Vector2) -> U:
 static func here(s: Sim) -> Array: return s.units.filter(func(u): return u.kind == "guest" and u.alive)
 static func shops(s: Sim) -> Array: return s.sites.filter(func(b): return b.done and (b.type == "beauty" or b.type == "market" or Dream.is_(s, "market") and b.type in ["barber", "bakery", "fishing"]))
 static func tick(s: Sim) -> void:
-	s.guest_t -= 0.5
+	Inn.tick(s); Fair.word(s); s.guest_t -= 0.5
 	if s.guest_t > 0: return
 	var all := shops(s); var m := s.of("market").size(); s.guest_t = 40.0 / (1.0 + 0.35 * all.size() + m)
 	if all.is_empty() or s.night() or s.frac() > 0.66 or here(s).size() >= mini(9, 1 + all.size() + 2 * m): return
@@ -23,6 +23,12 @@ static func tick(s: Sim) -> void:
 	if m and s.dice.randf() < 0.5: b = s.of("market")[0]
 	var u := stranger(s, "guest", p); u.task = {"b": b.id}; if b.type in ["beauty", "barber"]: u.girl = b.type == "beauty"
 static func walk(s: Sim, u: U, dt: float) -> void:
+	if u.task.has("fair") or u.task.has("inn"):
+		if s._near_beast(u.pos, 5.0) and u.inside < 0: Inn._go(u)
+		elif u.task.has("fair"): Fair.guest(s, u, dt)
+		elif s.site(u.task.inn) == null or not s.site(u.task.inn).done: Inn._go(u)
+		else: Inn.stay(s, u, s.site(u.task.inn), dt)
+		return
 	var b := s.site(u.task.get("b", -1)); u.wait += dt
 	if s._near_beast(u.pos, 5.0): b = null
 	if b == null or s.night() and not u.task.has("in"):

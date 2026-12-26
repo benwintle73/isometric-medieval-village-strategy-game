@@ -52,6 +52,9 @@ static func _make(what: String, i: int) -> ArrayMesh:
 		"plank":      # a bridge, one tile of it
 			for x in [-0.36, 0.36]: k.box(Vector3(x, -0.12, 0), Vector3(0.11, 0.13, 1.10), BEAM, 0.02)
 			for z in 7: k.box(Vector3(sin(z * 2.7) * 0.012, -0.015 + 0.006 * (z % 2), -0.48 + z * 0.16), Vector3(0.94 + 0.03 * sin(z * 1.9), 0.045, 0.145), WOOD.darkened(0.10 + 0.10 * absf(sin(z * 5.1))), 0.015)
+		"landing":      # the end of it, out over the edge of the bank, where the water has eaten in under the grass
+			for x in [-0.36, 0.36]: k.box(Vector3(x, -0.12, 0.78), Vector3(0.11, 0.13, 0.66), BEAM, 0.02)
+			for z in 4: k.box(Vector3(sin(z * 3.1) * 0.012, -0.012 - 0.006 * z, 0.60 + z * 0.16), Vector3(0.94 + 0.03 * sin(z * 2.3), 0.045, 0.145), WOOD.darkened(0.10 + 0.10 * absf(sin(z * 4.3 + 1.0))), 0.015)
 		"rail":      # and the side of it, where there is water to fall in
 			for z in [-0.42, 0.42]: k.box(Vector3(0.45, -0.6, z), Vector3(0.075, 1.0, 0.075), BEAM, 0.02)
 			for y in [0.36, 0.17]: k.box(Vector3(0.45, y, 0), Vector3(0.06, 0.055, 1.0), WOOD.darkened(0.15), 0.015)

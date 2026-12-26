@@ -146,6 +146,8 @@ func _span(t: Vector2i) -> void:
 	if sim.ground(t) != Sim.BRIDGE: return
 	var n := Node3D.new(); n.position = Vector3(t.x + 0.5, 0, t.y + 0.5); world.add_child(n); spans[t] = n
 	var m := MeshInstance3D.new(); m.mesh = Models.get_("plank"); m.rotation.y = PI / 2 if sim.turns.get(t, 0) == 0 else 0.0; n.add_child(m)
+	for a in River.ROUND.slice(0, 4):
+		if Span.ends(sim, t, a): var l := MeshInstance3D.new(); l.mesh = Models.get_("landing"); l.rotation.y = PI / 2 - Vector2(a).angle(); n.add_child(l)
 	for a in River.ROUND.slice(0, 4): if Span.rail(sim, t, a): var r := MeshInstance3D.new(); r.mesh = Models.get_("rail"); r.rotation.y = -Vector2(a).angle(); n.add_child(r)
 func _dug(e: Dictionary) -> void:
 	var t: Vector2i = e.t; var n := D.S * 2; var was := splat_img.get_pixel(t.x, t.y); var bed := sim.beds.has(t); var c := _paint(e.g, bed); if not bed: c.a = was.a if not River.wet(e.g) else 0.0

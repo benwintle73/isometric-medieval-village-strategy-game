@@ -39,7 +39,8 @@ func _init() -> void:
 	# a mess left by an old save: four side by side, and nobody knows which way they go
 	var old := range(-8, -4).map(func(x): return c + Vector2i(x, 0)) + range(-8, -4).map(func(x): return c + Vector2i(x, 1))
 	for t in old: s.terrain[t.y * D.S + t.x] = Sim.BRIDGE; s._a.set_point_solid(t, false); s.turns.erase(t)
-	var d := s.save(); d.erase("turns"); s = Sim.new(); want("would not open", s.restore(d)); want("old ones face %s" % [old.map(func(t): return s.turns.get(t, -1))], old.all(func(t): return s.turns.get(t, -1) == 1)); want("old not one", Span.whole(s, old[0]).size() == 8)
+	var half := c + Vector2i(-1, 1); s.terrain[half.y * D.S + half.x] = Sim.BRIDGE
+	var d := s.save(); d.erase("turns"); s = Sim.new(); want("would not open", s.restore(d)); want("old ones face %s" % [old.map(func(t): return s.turns.get(t, -1))], old.all(func(t): return s.turns.get(t, -1) == 1)); want("half a bridge left %s" % [Span.whole(s, half)], Span.whole(s, half).size() == 2 and s.open(half - Vector2i(0, 1))); want("old not one", Span.whole(s, old[0]).size() == 8)
 	# everybody walks about, and over
 	var last := {}; var over := 0; var thru := 0
 	for i in 6000:

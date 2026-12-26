@@ -73,6 +73,7 @@ static func lands(s: Sim, t: Vector2i) -> bool:
 	for d in 2: for a in [ax(d), -ax(d)]: if here(s, t + a) and s.digs.get(t + a, "") != "down" and s.turns.get(t + a, d) == d and not river(s, t): return true
 	return false
 static func rail(s: Sim, t: Vector2i, a: Vector2i) -> bool: return ax(s.turns.get(t, 0)) != a.abs() and s.ground(t + a) in [Sim.WATER, Sim.DITCH]
+static func ends(s: Sim, t: Vector2i, a: Vector2i) -> bool: return ax(s.turns.get(t, 0)) == a.abs() and not river(s, t + a)
 ## One put there a tile at a time, or before anybody wrote down which way they went: the way there is land at the most ends, and the shorter
 static func face(s: Sim, t: Vector2i) -> int:
 	var sc := [0, 0]
@@ -85,3 +86,15 @@ static func face(s: Sim, t: Vector2i) -> int:
 static func settle(s: Sim) -> void:
 	for i in s.terrain.size(): if s.terrain[i] == Sim.BRIDGE: var t := Vector2i(i % D.S, i / D.S); if not s.turns.has(t): s.turns[t] = face(s, t)
 	for t in s.digs: if s.digs[t] == "bridge" and not s.turns.has(t): s.turns[t] = face(s, t)
+	# any that stop half way over are finished
+	var seen := {}
+	for t in s.turns.keys():
+		if seen.has(t) or s.ground(t) != Sim.BRIDGE: continue
+		var w := whole(s, t); for q in w: seen[q] = true
+		if w.any(func(q): return s.digs.has(q)): continue
+		for q in w:
+			if [ax(s.turns[q]), -ax(s.turns[q])].all(func(a): return w.has(q + a) or not river(s, q + a)): continue
+			var o := plan(s, q, s.turns[q], 1, w); if o.has("e"): o = best(s, q, 1, w)
+			if o.has("e") or o.t.size() > 4: continue      # not all the way along it
+			for p in o.t: s.turns[p] = o.d; seen[p] = true; s.terrain[p.y * D.S + p.x] = Sim.BRIDGE; s._a.set_point_solid(p, false)
+			for p in o.clear: s.mark(p)

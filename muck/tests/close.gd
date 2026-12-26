@@ -11,7 +11,7 @@ func _ready() -> void:
 	for x in range(-9, 10): wet.append(c + Vector2i(x, 0 if x < 0 else x / 2)); wet.append(c + Vector2i(x, 1 + (0 if x < 0 else x / 2)))
 	for t in wet: var o := s.at(t); if o: s.sites.erase(o); s._block(o, false)
 	for t in wet: s.terrain[t.y * D.S + t.x] = Sim.WATER; s.dug[t] = Sim.GRASS
-	for x in [-6, -5, -4]: for y in 2: s.terrain[(c.y + y) * D.S + c.x + x] = Sim.BRIDGE
+	for x in [-6, -5, -4]: for y in 2: if x != -4 or y == 0: s.terrain[(c.y + y) * D.S + c.x + x] = Sim.BRIDGE
 	var d := s.save(); d.erase("turns"); s = Sim.new(); s.restore(d)
 	for t in [c + Vector2i(0, 0), c + Vector2i(5, 2)]:
 		var o := Span.best(s, t)
@@ -21,5 +21,5 @@ func _ready() -> void:
 	m.speed = 0
 	s.time = floorf(s.time / D.DAY) * D.DAY + 12.0
 	for i in s.folk().size(): s.folk()[i].pos = Vector2(c) + [Vector2(-5.5, 0.6), Vector2(-4.4, 1.4), Vector2(0.5, 0.9), Vector2(0.5, -0.6), Vector2(5.5, 2.4), Vector2(-3.5, 2.6)][i % 6]
-	for a in [["1", -4.0], ["2", 4.0]]: m.go(Vector2(c) + Vector2(a[1], 1.5)); m.view.want_zoom = 14.0; m.view.zoom = 14.0; m.view.focus = m.view.want_focus; await rest(10); await hush(); await shot("c" + a[0])
+	for a in [["1", -4.0], ["2", 3.5]]: m.go(Vector2(c) + Vector2(a[1], 1.5)); m.view.want_zoom = 11.0; m.view.zoom = 11.0; m.view.focus = m.view.want_focus; await rest(10); await hush(); await shot("c" + a[0])
 	get_tree().quit()

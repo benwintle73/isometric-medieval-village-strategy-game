@@ -5,6 +5,7 @@ const SHAPE := {"folk": [0.17, 0.0, 0.0], "guest": [0.17, 0.0, 0.0], "doctor": [
 	"horse": [0.25, 0.58, 0.45], "cow": [0.28, 0.46, 0.36], "pig": [0.19, 0.20, 0.18], "sheep": [0.20, 0.20, 0.18], "dog": [0.11, 0.20, 0.16], "cat": [0.07, 0.12, 0.10], "wolf": [0.15, 0.30, 0.25],
 	"giant": [0.55, 0.0, 0.0], "nest": [0.85, 0.0, 0.0], "crypt": [1.15, 0.0, 0.0], "undertaker": [0.36, 1.75, 0.55]}      # wasps fly over
 const WEIGHT := {"folk": 1.0, "cat": 0.4, "dog": 0.6, "pig": 1.5, "sheep": 1.5, "wolf": 1.5, "cow": 4.0, "horse": 4.0, "giant": 50.0, "nest": 1e6, "crypt": 1e6, "undertaker": 30.0}
+const OFF := true               # people were getting caught on corners and dying of thirst. Off until that is cured
 var s: Sim
 var cells := {}                  # tile: everybody any part of whom is in it
 var side := {}                   # who: [round whom, which way, until when]
@@ -55,6 +56,7 @@ func hit(u: U, from: Vector2, p: Vector2, r: float) -> U:
 	return worst
 ## The step from there to there, with somebody perhaps in the way. True if whoever it is stands where it was going
 func step(u: U, from: Vector2, dt: float) -> bool:
+	if OFF: return false
 	if not solid(u): return false
 	var want := u.pos - from; var n := want.length(); if n < 0.0001: return false
 	if s.star.get("state", "") == "dog" and Maureen.is_her(s, u): return false      # nothing stops Maureen

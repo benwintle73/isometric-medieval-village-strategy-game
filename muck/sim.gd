@@ -2046,5 +2046,7 @@ func restore(d: Dictionary) -> bool:
 	for u in units: if u.kind == "cow" and u.name == "": u.name = _cow_name()
 	for i in graves.size(): if not graves[i].has("id"): graves[i]["id"] = -1 - i; graves[i]["by"] = -1; graves[i]["s"] = -1
 	Span.settle(self)
+	if not pets("dog").any(func(u): return u.name == "Remi"):      # one of the sheepdogs is always Remi
+		for u in pets("dog"): if u.look == 4: u.name = "Remi"; break
 	_pets()      # a village saved before there were any gets some
 	return true

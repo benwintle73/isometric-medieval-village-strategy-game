@@ -92,7 +92,7 @@ const UNIT := {
 const PETS := ["horse", "dog", "cat"]          # nothing ever hurts these
 ## name, then whether she is a she. The first boxer is always Summer
 const CALLED := {
-	"dog": [["Summer", true, 0], ["Shep", false, 4], ["Bruno", false, 1], ["Biscuit", false, 5], ["Frankie", false, 7], ["Pip", true, 6], ["Rosie", true, 2], ["Duchess", true, 8], ["Tyson", false, 3], ["Meg", true, 4], ["Nugget", true, 6], ["Gravy", false, 9], ["Hank", false, 0], ["Dolly", true, 7], ["Shadow", true, 10]],
+	"dog": [["Summer", true, 0], ["Remi", false, 4], ["Bruno", false, 1], ["Biscuit", false, 5], ["Frankie", false, 7], ["Pip", true, 6], ["Rosie", true, 2], ["Duchess", true, 8], ["Tyson", false, 3], ["Meg", true, 4], ["Nugget", true, 6], ["Gravy", false, 9], ["Hank", false, 0], ["Dolly", true, 7], ["Shadow", true, 10], ["Shep", false, 4]],
 	"cat": [["Tiddles", false], ["Marmalade", false], ["Soot", true], ["Lady Paws", true], ["Colin", false], ["Mittens", true], ["Kevin", false], ["Pudding", true]],
 	"pig": ["Crackling", "Sir Loin", "Hamlet", "Duchess", "Pork Chop", "Gammon", "Percy", "Big Brenda", "Truffles", "Chipolata", "Lord Trotter", "Rasher", "Snouty", "Kevin"],
 	"sheep": ["Shaun", "Baabara", "Woolly Jumper", "Mint Sauce", "Lambert", "Fluff", "Ewenice", "Cardigan", "Dolores", "Ramsay", "Sheila", "Nimbus", "Doris", "Merlin"],

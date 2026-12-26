@@ -16,6 +16,10 @@ body{background:#14100c;color:#ede0c0;overflow:hidden;touch-action:none;font:18p
 h1{margin:0;font-size:46px;line-height:1.05;font-weight:400;color:#ebcc8f}
 #status p{margin:0;max-width:34em}
 progress{width:min(300px,80vw);height:8px;accent-color:#a8824a}
+#login{border:2px solid #a8824a;border-radius:12px;background:#211913;color:#ede0c0;width:min(340px,86vw);padding:20px;margin:6vh auto auto;box-sizing:border-box}
+#login::backdrop{background:#080505b0}#login form{display:grid;gap:12px}#login h2{margin:0;font-size:28px;font-weight:400;color:#ebcc8f}#login p{margin:0;font-size:16px;line-height:1.4}
+#login label{display:grid;gap:4px;font-size:16px}#login input,#login button{font:inherit;padding:11px 12px;border-radius:8px;border:1px solid #6b5333;box-sizing:border-box;width:100%}
+#login input{background:#f3e7cc;color:#1d140c}#login button{background:#3a2e24;color:inherit;cursor:pointer}#login button.go{background:#44602a}#login button:disabled{opacity:.5}#login :focus-visible{outline:2px solid #ebcc8f}#login .bad{color:#ff9d80}#login .bad:empty{display:none}
 </style>
 <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
@@ -30,6 +34,28 @@ progress{width:min(300px,80vw);height:8px;accent-color:#a8824a}
 <p id="note" role="status">Loading</p>
 <progress id="bar" max="1"></progress>
 </div>
+<dialog id="login" aria-labelledby="login-t"><form>
+<h2 id="login-t">Log in</h2>
+<p>Same name and password on your phone, tablet and computer, same village.</p>
+<label>Name<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" maxlength="72" required></label>
+<p class="bad" role="alert"></p>
+<button class="go">Log in</button><button type="button" id="fresh">I'm new, make my login</button><button type="button" id="nah">Not now</button>
+<p>A lost password can't be recovered, so let your phone save it or write it down.</p>
+</form></dialog>
+<script>
+{
+const box = document.getElementById('login'), form = box.querySelector('form'), bad = box.querySelector('.bad'); let tell;
+const hold = (on) => box.querySelectorAll('button').forEach((b) => b.disabled = on);
+const shut = () => { box.close(); document.getElementById('canvas').focus(); };
+const send = (fresh) => { if (!form.reportValidity()) return; bad.textContent = ''; hold(true); tell(form.username.value, form.password.value, fresh); };
+window.muckLogin = (f) => { tell = f; bad.textContent = ''; hold(false); if (!box.open) box.showModal(); };
+window.muckLoginSay = (wrong) => { hold(false); if (wrong) bad.textContent = wrong; else { form.password.value = ''; shut(); } };
+form.addEventListener('submit', (e) => { e.preventDefault(); send(false); });
+document.getElementById('fresh').addEventListener('click', () => send(true));
+document.getElementById('nah').addEventListener('click', shut);
+}
+</script>
 <script src="index.js"></script>
 <script>
 {
@@ -38,7 +64,7 @@ const note = document.getElementById('note'), bar = document.getElementById('bar
 const fail = (t) => { note.textContent = t; bar.remove(); };
 const missing = Engine.getMissingFeatures({ threads: false });
 if (missing.length) fail('This browser cannot run the game. Missing: ' + missing.join(', '));
-else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26283020,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+else new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":26291784,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
 	onProgress: (now, total) => {
 		note.textContent = 'Loading ' + (now / 1048576).toFixed(0) + (total ? ' of ' + (total / 1048576).toFixed(0) : '') + ' MB';
 		if (total) bar.value = now / total;

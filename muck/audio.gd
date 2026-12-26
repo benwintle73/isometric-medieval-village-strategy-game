@@ -47,7 +47,8 @@ const VOICES := 9        # add one when the recordings change, so nobody keeps t
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
-	tape = b.slice(4 + n); lead = tape.slice(0, int(head.lead)); words = head.say; cast = words.keys().filter(func(k): return k.begins_with("man")).size()
+	tape = b.slice(4 + n); lead = tape.slice(0, int(head.lead)); words = head.say; for w in words: for l in words[w]: Sim.spoken[l] = true
+	cast = words.keys().filter(func(k): return k.begins_with("man")).size()
 func who(id: int, girl: bool, kid: bool) -> String: return ("kid%d" % (id % 2)) if kid else (("girl%d" if girl else "man%d") % ((id / 2) % cast))
 func voice(id: int, girl: bool, kid: bool, tx: String, v := 1.0, first := false) -> float:
 	var me := who(id, girl, kid)

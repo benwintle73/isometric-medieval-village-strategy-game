@@ -178,7 +178,7 @@ func _grip(flat := true) -> void:
 
 func _tool(n: String) -> void:
 	if tool == null or held == n: return
-	held = n; tool.mesh = Scan.lib["t" + n] if n != "" else null; _grip(not n in ["bucket", "basket", "food"])
+	held = n; tool.mesh = Scan.lib["t" + n] if n != "" else null; _grip(not n in ["bucket", "basket", "food", "mug"])
 
 # ------------------------------------------------------------------ motion
 
@@ -261,6 +261,17 @@ func animate(u: U, dt: float, gs: float) -> void:
 			var k := absf(sin(t * 6.0)); b.lift.y = 0.10 * k
 			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-2.75 + 0.25 * sin(t * 9.0 + o), 0, o * 0.35)); b.rot("farm." + q, Vector3(-0.25 - 0.2 * k, 0, 0)); b.rot("shin." + q, Vector3(0.35 * (1.0 - k), 0, 0)); b.rot("thigh." + q, Vector3(-0.18 * (1.0 - k), 0, 0.06 * o))
 			b.rot("head", Vector3(-0.22, 0.2 * sin(t * 3.0), 0))
+		"jig":
+			var k := sin(t * 7.5); var j := absf(sin(t * 7.5)); b.lift.y = 0.07 * j; b.rot("hips", Vector3(0, 0.25 * k, 0.05 * k)); b.rot("head", Vector3(-0.08, 0.15 * k, 0.10 * k))
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; var up := maxf(0, k * o); b.rot("thigh." + q, Vector3(-1.05 * up, 0, 0.05 * o)); b.rot("shin." + q, Vector3(1.25 * up, 0, 0)); b.rot("uarm." + q, Vector3(0.25, 0, o * 0.75)); b.rot("farm." + q, Vector3(-0.3, 0, o * -1.35))
+		"boo":
+			var k := sin(t * 2.6); b.lift.y = 0.04 * absf(k)
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-2.1 + 0.2 * k, 0, o * 0.55)); b.rot("farm." + q, Vector3(-0.7 + 0.15 * sin(t * 9.0 + o), 0, 0))
+			b.rot("head", Vector3(0.05, 0.3 * k, 0.12 * k)); b.rot("spine", Vector3(0.12, 0, 0.06 * k))
+		"hunt": var k := sin(t * 3.0); _bend(0.70, true); b.rot("uarm.R", Vector3(-1.0, 0, 0.35 * k)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-0.4, 0, 0.1)); b.rot("head", Vector3(-0.2, 0.5 * k, 0))
+		"drink":
+			var k := smoothstep(0.35, 0.75, sin(t * 0.9 + phase)); b.rot("uarm.R", Vector3(lerpf(-0.55, -1.25, k), 0, -0.10)); b.rot("farm.R", Vector3(lerpf(-1.05, -1.85, k), 0, 0.30)); b.rot("head", Vector3(-0.30 * k, 0, 0.05 * sin(t * 1.3))); b.rot("hips", Vector3(0, 0, 0.05 * sin(t * 1.1))); tl = "mug"
+		"sing": var k := sin(t * 2.2); b.rot("uarm.R", Vector3(-1.6 + 0.2 * k, 0, -0.45)); b.rot("farm.R", Vector3(-0.5, 0, 0)); b.rot("uarm.L", Vector3(-1.3 - 0.2 * k, 0, 0.75)); b.rot("farm.L", Vector3(-0.3, 0, 0)); b.rot("head", Vector3(-0.35, 0.15 * k, 0.10 * k)); tl = "mug"
 		"droop": b.rot("spine", Vector3(0.22 + stoop, 0, 0)); b.rot("chest", Vector3(0.22, 0, 0)); b.rot("neck", Vector3(0.25, 0, 0)); b.rot("head", Vector3(0.38, 0.12 * sin(t * 1.1), 0)); b.rot("uarm.L", Vector3(-0.05, 0, 0.03)); b.rot("uarm.R", Vector3(-0.05, 0, -0.03)); b.rot("farm.L", Vector3(-0.05, 0, 0)); b.rot("farm.R", Vector3(-0.05, 0, 0))
 		"nope": var k := sin(t * 6.5); b.rot("head", Vector3(0, 0.42 * k, 0)); b.rot("chest", Vector3(-0.05, 0.10 * k, 0)); b.rot("uarm.R", Vector3(-0.85, 0, -0.15)); b.rot("farm.R", Vector3(-1.45, 0, -0.35 * k)); b.rot("uarm.L", Vector3(0.25, 0, 0.75)); b.rot("farm.L", Vector3(-0.3, 0, -1.35))
 		"hold": for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-0.75, 0, -0.10 * o)); b.rot("farm." + q, Vector3(-0.55 + 0.04 * sin(t * 1.7), 0, 0))
@@ -275,6 +286,7 @@ func animate(u: U, dt: float, gs: float) -> void:
 		"wave": b.rot("uarm.R", Vector3(0, 0, -2.6)); b.rot("farm.R", Vector3(0, 0, 0.45 + sin(t * 9.0) * 0.4))
 		"cast": b.rot("uarm.R", Vector3(-2.3, 0, -0.3)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-2.3, 0, 0.3)); b.rot("farm.L", Vector3(-0.35, 0, 0)); b.rot("spine", Vector3(-0.15, 0, 0)); b.rot("head", Vector3(-0.35, 0, 0))
 		"sleep": rig.rotation.x = -PI / 2; rig.position.y = 0.10 * sz; b.rot("head", Vector3.ZERO); b.rot("neck", Vector3.ZERO)
+	if kind == "folk" and u.merry > 0 and u.anim != "sleep": rig.rotation.z = 0.13 * sin(t * 1.9 + phase); rig.rotation.x = 0.05 * sin(t * 1.3); rig.position.x = 0.10 * sin(t * 1.4 + phase); b.rot("head", Vector3(0.06 + 0.10 * sin(t * 1.1), 0.25 * sin(t * 0.8), 0.22 * sin(t * 1.7)))
 	if kind == "folk" and u.ill != "" and u.anim in ["idle", "walk"]: _poorly(u.ill, walk, s)
 	if kind == "zombie":
 		b.rot("uarm.R", Vector3(-1.15 + sin(t * 1.7) * 0.14, 0, -0.12)); b.rot("farm.R", Vector3(-0.35, 0, 0)); b.rot("uarm.L", Vector3(-0.85 - sin(t * 2.1) * 0.16, 0, 0.18)); b.rot("farm.L", Vector3(-0.55, 0, 0)); b.rot("head", Vector3(0.22, 0.1, 0.42 + sin(t * 1.3) * 0.1)); b.rot("spine", Vector3(0.28, 0, 0.10 * s))

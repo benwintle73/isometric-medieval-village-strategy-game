@@ -486,7 +486,7 @@ func _live() -> void:
 					"hospital":
 						var q := Ward.queue(sim, s.id); var doc := Ward.doctor(sim, s.id); var bed: Array = q.filter(func(v): return v.inside == s.id).map(func(v): return v.name)
 						a = "%s is in. " % doc.name if doc else ""; a += "Nobody is ill. Give it time." if q.is_empty() and Ward.ill(sim).is_empty() else ("%d ill in the village. " % Ward.ill(sim).size() + ("%s in bed. " % " and ".join(bed) if bed.size() else "") + ("%d waiting." % (q.size() - bed.size()) if q.size() > bed.size() else ""))
-					"gym", "beauty", "barber": var here := sim.folk().filter(func(v): return v.task.get("k", "") == "outing" and v.task.b == s.id).map(func(v): return v.name); a = ("%s in there now." % " and ".join(here)) if here.size() else "Nobody in just now."; a += (" Last heard: " + sim.word) if s.type == "barber" and sim.word != "" else ""
+					"gym", "beauty", "barber", "pub": var here := sim.folk().filter(func(v): return v.task.get("k", "") == "outing" and v.task.b == s.id).map(func(v): return v.name); a = ("%s in there now." % " and ".join(here)) if here.size() else "Nobody in just now."; a += (" Last heard: " + sim.word) if s.type == "barber" and sim.word != "" else ""
 					"cemetery":
 						var lie: Array = sim.graves.filter(func(g): return g.get("s", -1) == s.id); lie.reverse()
 						a = "Nobody yet. Give it time." if lie.is_empty() else "Here %s %s%s." % ["lies" if lie.size() == 1 else "lie", ", ".join(lie.slice(0, 5).map(func(g): return "%s, %d" % [g.name, g.age] if g.has("age") else g.name)), " and %d more" % (lie.size() - 5) if lie.size() > 5 else ""]

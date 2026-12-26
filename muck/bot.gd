@@ -28,7 +28,7 @@ static func act(s: Sim) -> void:
 	if Dream.ready_(s): Dream.choose(s, Dream.ALL.keys().filter(func(k): return not k in s.dreamt).pick_random())
 	for g in Dream.goals(s):
 		if g[1] < g[2] and Dream.NEED.has(g[0]) and s.of(g[0], false).size() < g[2]: plan.push_front(g[0])
-		if g[1] < g[2] and g[0] == "shops" and s.sites.all(func(b): return b.done): plan.push_front(["bakery", "beauty", "barber", "gym"].pick_random())
+		if g[1] < g[2] and g[0] == "shops" and s.sites.all(func(b): return b.done): plan.push_front(["bakery", "beauty", "barber", "gym", "pub"].pick_random())
 		if g[1] < g[2] and g[0] == "cows" and s.pasture_room() == null and s.of("pasture", false).size() == s.of("pasture").size(): plan.push_front("pasture")
 	for t in plan:
 		if Dream.NEED.has(t) and not Dream.is_(s, Dream.NEED[t]): continue

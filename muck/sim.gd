@@ -49,6 +49,7 @@ var events: Array = []
 var raid_t := 0.0
 var raid_n := 0
 var bless := 0.0
+var feast := {}                  # what is being celebrated, and where. See Feast
 var start := Vector2(16, 38)
 var far := Vector2(42, 14)
 var den := Vector2(50, 50)
@@ -72,25 +73,42 @@ func ev(e: String, d := {}) -> void:
 	d["e"] = e
 	events.append(d)
 	if events.size() > 200: events.pop_front()
-var _said: Array = []
+const REST := 420000              # a line is left alone for seven minutes after anybody has said it
+static var spoken := {}          # every line there is a recording of, once those have arrived
+var _said := {}                  # line: when it was last heard, by the clock on the wall
+## The lines of one age are shared out, one in three to each person, the same way the voices are recorded
+static func knows(u: U, i: int) -> bool: return i % 3 == (u.id / 2) % 3
+func _share(u: U, k: String) -> Array:
+	var all: Array = Era.TALK.get(k, [])
+	return all if k.ends_with("_kid") else range(all.size()).filter(func(i): return knows(u, i)).map(func(i): return all[i])
+func _fresh(l: String) -> bool: return not _said.has(l) or Time.get_ticks_msec() - _said[l] > REST
 func say(u: U, key: String, chance := 1.0, must := false) -> void:
 	if rng.randf() >= chance: return
 	var kid: bool = u.kind == "folk" and not u.grown()
 	if kid and key in D.GROWN: key = "kid"
 	var prim: bool = u.name in D.DAUGHTERS
+	if u.kind == "folk" and not kid:
+		if u.merry > 0 and key in ["idle", "select", "order", "cold", "dear"] and rng.randf() < 0.7: key = "tipsy"
+		elif feast.size() and key in ["idle", "select", "cold", "dear"] and rng.randf() < 0.5: var fk := Feast.key(self); if fk != "" and not (prim and fk == "valentine"): key = fk
+	if prim and key in ["pub", "tipsy", "valentine"]: return
 	if prim and key in ["love", "baby", "nookie", "pardon", "flirt", "coy", "sick_itch"]: return
 	if prim and key == "pester": key = "select"
-	var all: Array = D.TALK.get(key, []) + ([] if prim and D.TALK.has(key) else D.TALK.get(key + ("_f" if u.girl else "_m"), [])); var fresh := all.filter(func(l): return not l in _said)
-	if all.is_empty(): return
-	if fresh.is_empty(): fresh = all
-	var tx: String = fresh[rng.randi() % fresh.size()]
+	var then: Array = _share(u, key if key in Era.THIRDS and not Era.TALK.has(Era.LETTER.get(era, "t") + "_" + key) else Era.LETTER.get(era, "t") + "_" + key)
+	if spoken.size() and not key in Era.THIRDS: then = then.filter(func(l): return spoken.has(l))      # not until somebody has recorded it
+	var all: Array = D.TALK.get(key, []) + ([] if prim and D.TALK.has(key) else D.TALK.get(key + ("_f" if u.girl else "_m"), []))
+	if era < 0 and then.size(): all = []      # nobody in a cave says m'lord
+	if all.is_empty() and then.is_empty(): return
+	var a := then.filter(_fresh); var b := all.filter(_fresh); var from := a if a.size() and (b.is_empty() or rng.randf() < 0.75) else b
+	if from.is_empty():
+		if not must and not key in ["select", "order", "pester"]: return      # better quiet than the same joke again
+		from = then + all; from.sort_custom(func(x, y): return _said.get(x, 0) < _said.get(y, 0)); from = from.slice(0, 1)
+	var tx: String = from[rng.randi() % from.size()]
 	ev("say", {"id": u.id, "text": tx, "girl": u.girl, "kid": kid, "key": key, "must": must})
 ## One particular line
 func tell(u: U, tx: String, key: String) -> void: ev("say", {"id": u.id, "text": tx, "girl": u.girl, "kid": false, "key": key, "must": true})
 ## told by whoever plays the lines, so only what was heard counts as used up
 func heard(tx: String) -> void:
-	_said.append(tx)
-	if _said.size() > 45: _said.pop_front()
+	_said[tx] = Time.get_ticks_msec()
 func note(t: String, kind := "", at := Vector2(-1, -1)) -> void: ev("note", {"text": t, "kind": kind, "at": at})
 
 # ------------------------------------------------------------------ the calendar
@@ -701,10 +719,11 @@ func step(dt: float) -> void:
 	if fposmod((time - dt) / D.DAY, 1.0) < 0.84 and frac() >= 0.84:
 		for u in folk(): if _trying(u) and not u.name in D.DAUGHTERS: ev("nookie", {"b": u.home, "at": site(u.home).mid(), "dad": u.mate, "mum": u.id})
 	if day() != d0: _dawn()
+	Feast.step(self, dt)
 	bodies.s = self; bodies.fill()
 	for u in units:
 		if not u.alive: continue
-		u.hit = maxf(0, u.hit - dt); u.cool = maxf(0, u.cool - dt)
+		u.merry = maxf(0, u.merry - dt); u.hit = maxf(0, u.hit - dt); u.cool = maxf(0, u.cool - dt)
 		match u.kind:
 			"folk": _do_folk(u, dt)
 			"cow": _do_cow(u, dt)
@@ -1194,6 +1213,8 @@ func _choose(u: U) -> void:
 		var f := _best_site(u, func(s): return s.stock > _claims("eat", "b", s.id, u))
 		if f: _task(u, {"k": "eat", "b": f.id}); return
 		if u.food < 25: say(u, "hungry", 0.12)
+	if u.job == "" and Feast.come(self, u): return
+	if Pub.sway(self, u): return
 	if night() and not u.job in ["soldier"]:
 		_task(u, {"k": "sleep", "b": u.home if u.home >= 0 else _any_roof(u)})
 		if u.home < 0: say(u, "homeless", 0.3)
@@ -1217,7 +1238,7 @@ func _choose(u: U) -> void:
 			if d < bs: bs = d; best = c
 		if not best.is_empty(): _task(u, best.t); return
 	if (u.task.is_empty() or u.wait <= 0) and u.grown() and u.job == "" and time > u.out:      # an hour to themselves
-		var go := sites.filter(func(s): return D.OUTING.has(s.type) and s.done and s.type != ("barber" if u.girl else "beauty") and s.mid().distance_to(u.pos) < 26 and _claims("outing", "b", s.id, u) < 3)
+		var go := sites.filter(func(s): return D.OUTING.has(s.type) and s.done and s.type != ("barber" if u.girl else "beauty") and s.mid().distance_to(u.pos) < 26 and _claims("outing", "b", s.id, u) < (5 if s.type == "pub" else 3) and (s.type != "pub" or Pub.may(u)))
 		if go.size() and dice.randf() < 0.5: _task(u, {"k": "outing", "b": go[dice.randi() % go.size()].id}); return
 	if u.task.is_empty() or u.wait <= 0:
 		if season() < 3 and u.job == "" and sites.any(func(s): return s.type in D.PRETTY):      # somewhere worth a walk
@@ -1296,6 +1317,8 @@ func _work(u: U, dt: float) -> void:
 	if t.has("b") and s == null and not t.k in ["sleep", "hide"]: _task(u, {}); return
 	var slow := (1.0 if u.mood > 25 else 0.6) * (0.55 if u.ill != "" else 1.0) * Bent.pace(u, t.k)
 	match t.k:
+		"feast": Feast.work(self, u, dt)
+		"merry": Pub.work(self, u, dt)
 		"propose", "wooed", "wedding": Wed.work(self, u, dt)
 		"ward": Ward.visit(self, u, dt)
 		"bacon", "shear", "coat", "feed": Farm.work(self, u, s, dt)
@@ -1474,19 +1497,21 @@ func _work(u: U, dt: float) -> void:
 			t["n"] = t.get("n", 0.0) + dt; var slot := t.get("slot", -9) as int
 			if slot == -9:
 				var took := units.filter(func(v): return v != u and v.task.get("k", "") == "outing" and v.task.b == s.id).map(func(v): return v.task.get("slot", -9))
-				for q in [0, 1, -1]: if not q in took and slot == -9: slot = q
+				for q in [0, 1, -1, 2, -2]: if not q in took and slot == -9: slot = q
 				t["slot"] = slot
-			var spot := s.door() + Vector2i(slot if s.type == "gym" else 0, 0)
+			var spot := s.door() + Vector2i(slot if s.type in ["gym", "pub"] else 0, 0)
 			u.doing = "Off to the %s" % Long.title(s.type, s.style).to_lower()
 			if t.n > 40 and not t.has("in"): u.out = time + 30; _task(u, {}); return
 			if t.has("in") or _walk(u, spot if open(spot) else (s.door() if open(s.door()) else Vector2i(_free_near(s.mid()))), dt):
 				if not t.has("in"): t["in"] = true; t["said"] = 0.0
 				u.wait += dt; t.said -= dt
 				if s.type == "gym": u.doing = "Lifting things"; u.anim = "lift"; u.face = Vector2(0, 1)
+				elif s.type == "pub": Pub.drink(self, u, dt)
 				else: u.doing = "Having their hair done" if s.type == "beauty" else "In the chair"; u.inside = s.id; u.anim = "idle"
-				if t.said <= 0: t.said = 3.5; say(u, {"gym": "gym", "beauty": "salon", "barber": "barber"}[s.type], 0.55)
+				if t.said <= 0: t.said = 3.5; say(u, {"gym": "gym", "beauty": "salon", "barber": "barber", "pub": "pub"}[s.type], 0.55)
 				if u.wait > D.OUTING[s.type]:
 					_pay(2 + price + Long.k(s.style), u.pos); u.out = time + 80; u.mood = minf(100, u.mood + (8 if s.type == "gym" else 18)); u.inside = -1
+					if s.type == "pub": Pub.out(self, u); u.flirty = 0; return
 					if s.type == "gym": u.fit = minf(100, u.fit + 34)
 					else: u.glam = time + 50; ev("glam", {"at": u.pos}); if s.type == "barber": Town.rumour(self, Vector2(s.door()) + Vector2(0.5, 0.5))
 					_task(u, {"k": "show", "of": "flex" if s.type == "gym" else ("glow" if u.girl else "trim")}); u.flirty = 0

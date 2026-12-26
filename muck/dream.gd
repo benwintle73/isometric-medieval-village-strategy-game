@@ -18,7 +18,7 @@ static func goals(s: Sim) -> Array:
 static func have(s: Sim, k: String) -> int:
 	match k:
 		"cows": return s.tame()
-		"shops": return s.sites.filter(func(b): return b.done and b.type in ["bakery", "fishing", "gym", "beauty", "barber"]).size()
+		"shops": return s.sites.filter(func(b): return b.done and b.type in ["bakery", "fishing", "gym", "beauty", "barber", "pub"]).size()
 		"dairy", "market", "cot": return s.of(k).size()
 	return s.tally.get(k, 0)
 static func choose(s: Sim, k: String) -> void:

@@ -355,7 +355,31 @@ func _season(k: float) -> void:
 	Scan.tell("snow", snow); Scan.tell("leaf_col", leaf.lerp(Color(0.40, 0.40, 0.17), dry * 0.6)); Scan.tell("grass_col", grass.lerp(Color(0.62, 0.52, 0.30), dry))
 	Scan.leaf.set_shader_parameter("bare", 0.72 if s == 3 else (0.25 if s == 2 and part > 0.7 else 0.0))
 
-func night_k() -> float:
+## Halloween gets dark early
+func night_k() -> float: return maxf(_night_k(), gloom)
+var gloom := 0.0
+## Whatever has been put up in the middle for the day
+var party := Node3D.new()
+var party_k := ""
+func _feast(dt: float) -> void:
+	var f := sim.feast; var up: bool = f.size() > 0 and f.at.x >= 0; gloom = move_toward(gloom, {"spook": 0.72, "newyear": 0.95}.get(f.k, 0.0) if f.size() and f.t > -4.0 else 0.0, dt * 0.25)
+	if party.get_parent() == null: add_child(party); var m := MeshInstance3D.new(); party.add_child(m); var l := OmniLight3D.new(); l.omni_range = 5.0; l.position = Vector3(0, 1.0, 0.6); l.light_color = Color(1.0, 0.72, 0.38); party.add_child(l)
+	var k := "%s/%s" % [f.k, f.at] if up else ""
+	if k != party_k:
+		if party_k != "" or up: burst(party.position if not up else Vector3(f.at.x, 0.4, f.at.y), Color(0.9, 0.8, 0.6), 18, 2.0, 1.0, "dust")
+		party_k = k; party.visible = up
+		if up: party.position = Vector3(f.at.x, 0, f.at.y); party.rotation.y = PI / 4; party.get_child(0).mesh = Models.get_(Feast.of(f.k).mesh); party.scale = Vector3.ONE * 0.05
+	if up: party.scale = party.scale.lerp(Vector3.ONE, 1.0 - exp(-dt * 6.0)); var n := night_k(); party.get_child(1).light_energy = n * (1.6 + 0.3 * sin(clock * 9.0)) if f.k in ["xmas", "spook", "newyear"] else 0.0
+const SPARK := [Color(1.0, 0.35, 0.25), Color(1.0, 0.82, 0.35), Color(0.40, 1.0, 0.50), Color(0.45, 0.70, 1.0), Color(1.0, 0.50, 0.90), Color(1.0, 1.0, 0.92), Color(0.70, 0.45, 1.0)]
+func _rocket(e: Dictionary) -> void:
+	var a := Vector3(e.from.x, 0.3, e.from.y); var b := Vector3(e.at.x, randf_range(2.8, 5.2), e.at.y); var c: Color = SPARK[e.c]
+	shoot(a, b, Color(1.0, 0.85, 0.5) * 2.0, 0.6, 0.55, 0.0, func(): _sparks(b, c); if e.c % 2: _sparks(b, SPARK[(e.c + 3) % 7], 0.55))
+func _sparks(at: Vector3, c: Color, k := 1.0) -> void:
+	var p := _bits(puff(true), 54, 1.7); p.one_shot = true; p.explosiveness = 0.98; p.position = at; _fade(p, Color(c, 1.0), false)
+	p.direction = Vector3.UP; p.spread = 180; p.initial_velocity_min = 2.6 * k; p.initial_velocity_max = 3.3 * k; p.damping_min = 1.6; p.damping_max = 2.2; p.gravity = Vector3(0, -1.1, 0); p.scale_amount_min = 1.6; p.scale_amount_max = 3.0
+	add_child(p); p.emitting = true; p.finished.connect(p.queue_free)
+	var l := OmniLight3D.new(); l.light_color = c; l.omni_range = 11.0; l.light_energy = 0.8 * k; l.position = at - Vector3(0, 2.5, 0); add_child(l); var tw := create_tween(); tw.tween_property(l, "light_energy", 0.0, 0.9); tw.tween_callback(l.queue_free)
+func _night_k() -> float:
 	var f := sim.frac()
 	return clampf(smoothstep(0.64, 0.74, f) - smoothstep(0.95, 1.0, f) * 0.85 + (1.0 - smoothstep(0.0, 0.05, f)) * 0.15, 0, 1)
 
@@ -379,6 +403,7 @@ func refresh(dt: float, gs: float) -> void:
 	for q in stale.keys(): stale.erase(q); _part(q); break      # one a frame is plenty
 	_falls(dt * maxf(gs, 0.0))
 	if sim == null: return
+	_feast(dt * maxf(gs, 0.0))
 	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
 	Scan.tell("wind", clock)
 	var reach := (sim.time - sim.wave) * Long.SWEEP if sim.wave >= 0 else 1e9; _wave(reach)
@@ -541,6 +566,8 @@ func event(e: Dictionary) -> void:
 		"flirt": burst(v3.call(e.at, 1.25), Color(0.90, 0.36, 0.42), 7 if e.keen else 3, 0.6, 1.0, "dot", 0.0)
 		"poof": burst(v3.call(e.at, 0.4), Color(0.82, 0.70, 0.42), 26, 2.2, 0.9, "dust")
 		"rice": for i in 4: burst(v3.call(e.at + Vector2(randf_range(-0.8, 0.8), randf_range(-0.4, 0.8)), 1.6), [Color(1, 0.97, 0.88), Color(0.96, 0.55, 0.62), Color(1, 0.90, 0.60), Color(1, 1, 1)][i], 26, 2.6, 0.8, "dot")
+		"rocket": _rocket(e)
+		"merry": burst(v3.call(e.at, 1.2), Color(1.0, 0.86, 0.55), 10, 1.0, 1.0, "dot", 0.0)
 		"hearts": burst(v3.call(e.at, 1.0), Color(0.85, 0.30, 0.25), 9, 0.9, 1.0, "dot", 0.0)
 		"born": burst(v3.call(e.at, 0.8), Color(1, 0.78, 0.5), 12, 1.2, 1.0, "dot", 0.0)
 		"trained", "fenced": burst(v3.call(e.at, 0.8), Color(1, 0.88, 0.35), 16, 2.6)

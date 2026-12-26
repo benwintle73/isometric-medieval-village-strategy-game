@@ -48,9 +48,13 @@ func _ready() -> void:
 			for w in (["kid0", "kid1"] if k == "kid" else ["man0", "man1", "man2", "girl0", "girl1", "girl2"]):
 				if (k.ends_with("_m") and w.begins_with("girl")) or (k.ends_with("_f") and w.begins_with("man")): continue
 				if not m.audio.words[w].has(l): mute.append([w, l])
+	for k in Era.TALK:
+		for i in Era.TALK[k].size():
+			for w in (["kid0", "kid1"] if k.ends_with("_kid") else ["man%d" % (i % 3), "girl%d" % (i % 3)]):
+				if not m.audio.words[w].has(Era.TALK[k][i]): mute.append([w, Era.TALK[k][i]])
 	var tot: U = m.sim.grown()[1]; var was: float = tot.age; tot.age = 8.0; m.sim.events.clear()
 	for k in D.GROWN: m.sim.say(tot, k)
-	ok("child keeps it clean", m.sim.events.size() == D.GROWN.size() and m.sim.events.all(func(e): return e.text in D.TALK.kid)); m.sim.events.clear(); tot.age = was
+	ok("child keeps it clean", m.sim.events.size() == D.GROWN.size() and m.sim.events.all(func(e): return e.text in D.TALK.kid + Era.TALK.t_kid)); m.sim.events.clear(); tot.age = was
 	ok("every line is recorded %s" % [mute], mute.is_empty())
 	await still(); var q := at(m.sim.start + Vector2(-1, 1))
 	await tap(q, true); ok("walk order: %s" % u.task, u.task.get("k", "") == "move")

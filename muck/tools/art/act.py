@@ -28,6 +28,11 @@ HOW.update({'gym':"Straining with a heavy weight, out of breath, comic.",'flex_m
 HOW.update({k:"A patient telling the doctor what is wrong, miserable and worried, comic." for k in V.TALK if k[:4]=='sick'}); HOW.update({k:"A brisk, blunt doctor talking to a patient, dry, comic." for k in V.TALK if k[:4]=='doc_'}); HOW.update({'propose_m':"Down on one knee, proposing marriage, nervous, hopeful, heartfelt, comic.",'yes_f':"Overjoyed, accepting a proposal, laughing with delight.",'no_f':"Turning down a proposal, amused and dry, comic.",'won_m':"Overjoyed, whooping and shouting for joy.",'lost_m':"Crushed, dignified, small voice, comic."}); HOW.update({'vicar':"A vicar holding a wedding, solemn, then flustered, comic.",'vow_m':"Getting married, nervous and happy, comic.",'vow_f':"Getting married, happy and dry, comic.",'guest':"Whispering to a neighbour at a wedding, gossipy, comic."})
 OTHER="Chatting to a neighbour, natural, dry humour, relaxed timing."
 ONLY=open(a[2]+'/only.txt').read().split() if os.path.exists(a[2]+'/only.txt') else []      # retakes
+AGE={'c':"Speaking like a caveman: slow, blunt, grunting and simple.",'p':"A weary builder in ancient Egypt, dry.",'t':"A medieval peasant, earthy.",'b':"An over-polite eighteenth-century voice, fussy and grand.",'s':"A Victorian street voice, cockney and cheeky.",'g':"A modern person today, casual and dry."}
+HOW.update({'risen':"Shocked to see a dead relative walking, comic.",'raid':"Raising the alarm, shouting to the neighbours, comic."})
+HOW.update({'pub':"Leaning on the bar in a noisy pub, one drink in, dry and jolly, comic.",'tipsy':"Merrily tipsy, slurring a little, swaying, far too friendly, very funny.",'xmas':"Christmas morning, jolly and loud, comic.",'newyear':"Shouting happily over fireworks at New Year, comic.",'easter':"Easter morning, cheerful and puzzled, comic.",'paddy':"A warm, lively Irish accent, telling a joke on Saint Patrick's day, sing-song and cheeky.",'spook':"Halloween, putting on a spooky voice and then giving up, comic.",'valentine':"Romantic and hopeless, soft, nervous, comic.",'harvest':"Proud and merry at a harvest festival, country voice, comic.",'summer':"Out of breath from dancing on midsummer's day, laughing, comic."})
+HOW['feast']="At a noisy feast, merry and loud, comic."
+def how(k): return HOW.get(k,OTHER) if k[1]!='_' else AGE[k[0]]+' '+HOW.get(k[2:],OTHER)
 def key(l): return next(k for k,ls in V.TALK.items() if l in ls)
 if __name__=='__main__':
     d,o=a[1:3]; seed=int(a[3]) if len(a)>3 else 1; dt=getattr(torch,a[4]) if len(a)>4 else torch.bfloat16; most=int(a[5]) if len(a)>5 else 10**6; os.makedirs(o,exist_ok=True); torch.set_num_threads(4)
@@ -35,6 +40,6 @@ if __name__=='__main__':
     m=Qwen3TTSModel.from_pretrained(d,device_map='cpu',dtype=dt); B=16
     for i in range(0,len(todo),B):
         js=todo[i:i+B]; torch.manual_seed(seed*1000+i); t=time.time(); n=max(len(l) for _,l in js)
-        with torch.inference_mode(): ws,sr=m.generate_voice_design(text=[l for _,l in js],language=['English']*len(js),instruct=[f"{WHO[v]} {HOW.get(key(l),OTHER)} Sounds like a real person, not a narrator." for v,l in js],max_new_tokens=int(30+n*1.6))
+        with torch.inference_mode(): ws,sr=m.generate_voice_design(text=[l for _,l in js],language=['English']*len(js),instruct=[f"{WHO[v]} {how(key(l))} Sounds like a real person, not a narrator." for v,l in js],max_new_tokens=int(30+n*1.6))
         for (v,l),w in zip(js,ws): sf.write(f'{o}/{V.name(v,l)}.wav',w.astype(np.float32),sr)
         print(i+len(js),'%.0fs for %.0fs of speech'%(time.time()-t,sum(len(w) for w in ws)/sr),flush=True)

@@ -21,6 +21,7 @@ var ready := 0.0             # milk
 var calf := 0.0
 var fit := 0.0               # 0 to 100, from the gym. Wears off
 var glam := -99.0            # fresh from the beauty studio or the barber until then
+var merry := 0.0             # seconds until sober. See Pub
 var out := 0.0               # no more outings until then
 var chat := 0.0              # stopping to talk until then, and to whom
 var chum := -1

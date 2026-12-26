@@ -223,7 +223,7 @@ func _spoke(u: U, e: Dictionary, long: float) -> void:
 	if talkers.size() > 4: talkers.pop_front()
 	if topics.size() > 2: topics.pop_front()
 func _turn(u: U, e: Dictionary) -> bool:
-	if audio.mouth.playing or busy > 2.0 or (hold_ > (5.5 if e.key in LOUD else 0.0) and not (e.key == "coy" and topics.size() and topics.back() == "flirt")) or (u.inside >= 0 and not e.key in ["salon", "barber", "ward"]): return false
+	if audio.mouth.playing or busy > 2.0 or (hold_ > (5.5 if e.key in LOUD else 0.0) and not (e.key == "coy" and topics.size() and topics.back() == "flirt")) or (u.inside >= 0 and not e.key in ["salon", "barber", "ward", "pub"]): return false
 	if not get_viewport().get_visible_rect().grow(-20).has_point(view.on_screen(Vector3(u.pos.x, 1.0, u.pos.y))): return false
 	if e.key in LOUD and e.key in topics and topics.back() == e.key: return false
 	if e.key in topics or talkers.any(func(t): return t[0] == u.id): return false
@@ -267,6 +267,12 @@ func _line(k: String, girl: bool) -> String:
 	var tx: String = (fresh if fresh.size() else all).pick_random(); used.append(tx)
 	if used.size() > 24: used.pop_front()
 	return tx
+## The right noise for the day, twice over
+func _party(e: Dictionary) -> void:
+	var n: String = {"paddy": "jig", "summer": "jig2", "harvest": "jig2", "xmas": "carol", "spook": "spook", "valentine": "love", "easter": "bells", "newyear": "cheer"}[e.k]
+	for i in 2:
+		if sim == null or screen != "play": return
+		audio.play(n, 0.75 * maxf(0.35, clampf(1.25 - e.at.distance_to(view.focus) / 24.0, 0.0, 1.0)), 0.0, 3.0); await get_tree().create_timer(9.5).timeout
 func _event(e: Dictionary) -> void:
 	view.event(e)
 	if screen != "play": return
@@ -319,6 +325,10 @@ func _event(e: Dictionary) -> void:
 		"snip": audio.play("snip", 0.5 * near.call(e.at), 0.05)
 		"glam": audio.play("magic", 0.35 * near.call(e.at), 0.05, 0.0, 1.5); view.burst(Vector3(e.at.x, 1.0, e.at.y), Color(1.0, 0.86, 0.55), 18, 1.0, 1.0)
 		"petted": audio.play({"dog": "bark1", "cat": "purr", "horse": "snort"}[e.k], 0.6 * near.call(e.at))
+		"hic": audio.play("hic", 0.6 * near.call(e.at), 0.10, 1.0)
+		"merry": audio.play("cheer", 0.45 * near.call(e.at), 0.05, 6.0)
+		"party": _party(e)
+		"rocket": audio.play("rocket%d" % (randi() % 2), 0.75 * maxf(0.2, near.call(e.at)), 0.10, 0.12)
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)
 		"howl": audio.play("howl", 0.7, 0.08, 4.0)
 		"groan": audio.play("groan")

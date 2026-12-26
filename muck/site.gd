@@ -15,6 +15,7 @@ var crop: Array = []         # one growth figure per square: -1 bare, 0 sown, 1 
 var sow := false             # the player has said so
 var wheat := 0
 var burn := 0.0
+var gift := false            # cost nothing
 var sort := 0                # which flowers
 var brood := 0.0             # until the next piglet or lamb
 var style := 0               # which age it is built in; see Long

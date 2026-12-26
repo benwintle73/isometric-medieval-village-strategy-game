@@ -8,7 +8,7 @@ var sound := 0.8
 
 func _ready() -> void:
 	for i in 14: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
-	for n in ["amb_day", "amb_night", "amb_winter", "music_day", "music_winter"]:
+	for n in ["amb_day", "amb_night", "amb_winter"]:
 		var p := AudioStreamPlayer.new(); var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
 		s.loop = true; p.stream = s; p.volume_db = -60; add_child(p); p.play(); loops[n] = p
 
@@ -61,10 +61,15 @@ func voice(id: int, girl: bool, kid: bool, tx: String, v := 1.0, first := false)
 	mouth.volume_db = linear_to_db(v * sound * 1.15); mouth.pitch_scale = 1.0 + float((id * 37) % 9 - 4) * 0.011; mouth.play()
 	return q[2] / mouth.pitch_scale
 
-func mood(dt: float, night: float, winter: bool) -> void:
+const TUNES := {-2: "music_cave", -1: "music_nile", 1: "music_wigs", 2: "music_soot", 3: "music_glass"}      # thatch keeps the lute
+func _tune(n: String) -> void:
+	if loops.has(n): return
+	var p := AudioStreamPlayer.new(); var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; p.stream = s; p.volume_db = -60; add_child(p); p.play(); loops[n] = p
+func mood(dt: float, night: float, winter: bool, era := 0) -> void:
 	hush = move_toward(hush, 1.0 if mouth.playing else 0.0, dt * 3.0); var music := music * (1.0 - 0.55 * hush)
 	_to("amb_day", 0.0 if winter else 1.0 - night, dt, 0.5 * sound); _to("amb_night", 0.0 if winter else night, dt, 0.5 * sound); _to("amb_winter", 1.0 if winter else 0.0, dt, 0.5 * sound)
-	_to("music_day", 0.0 if winter else 1.0, dt, 0.55 * music); _to("music_winter", 1.0 if winter else 0.0, dt, 0.55 * music)
+	var now: String = TUNES.get(era, "music_winter" if winter else "music_day"); _tune(now)
+	for n in loops: if n.begins_with("music"): _to(n, 1.0 if n == now else 0.0, dt, 0.55 * music)
 func _to(n: String, on: float, dt: float, v: float) -> void:
 	var p: AudioStreamPlayer = loops[n]
 	p.volume_db = linear_to_db(maxf(0.0005, move_toward(db_to_linear(p.volume_db), on * v, dt * 0.5)))

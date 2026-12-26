@@ -23,6 +23,7 @@ var time := 0.0
 var gold := 0
 var wood := 40
 var stone := 12
+var wave := -1.0                 # when a new age set out from the middle, until it has got everywhere
 var marks := {}                  # tiles to be cleared by whoever is free
 var plans: Array = []            # {type, tile}: goes up as soon as the ground is clear
 var price := 1
@@ -441,7 +442,9 @@ func _try_plans() -> void:
 
 # ------------------------------------------------------------------ what the player can do
 
-func price_of(type: String) -> int: return Long.price(type, era)
+func price_of(type: String) -> int: return 0 if type == gift else Long.price(type, era) * (2 if dear.get("type", "") == type and day() < dear.until else 1)
+func wood_of(type: String) -> int: return 0 if type == gift else D.B[type].wood
+func stone_of(type: String) -> int: return 0 if type == gift else D.B[type].stone
 func can_place(type: String, t: Vector2i, early := false, clearing := false) -> String:
 	var d: Dictionary = D.B[type]
 	for y in range(-1, d.h + 1): for x in range(-1, d.w + 1):
@@ -508,7 +511,8 @@ func place(type: String, t: Vector2i) -> String:
 	var e := can_place(type, t)
 	if e != "": return e
 	var s := _put(type, t); River.clear_under(self, Rect2i(s.tile, Vector2i(s.w, s.h)))
-	gold -= price_of(type); wood -= D.B[type].wood; stone -= D.B[type].stone
+	gold -= price_of(type); wood -= wood_of(type); stone -= stone_of(type)
+	if type == gift: gift = ""; s.gift = true
 	for u in units:
 		if Rect2i(s.tile, Vector2i(s.w, s.h)).has_point(Vector2i(u.pos)) and not type in D.FLAT:
 			u.pos = Vector2(s.door()) + Vector2(0.5, 0.5) if open(s.door()) else _free_near(s.mid())
@@ -520,6 +524,7 @@ func sell(id: int) -> void:
 	var s := site(id)
 	if s == null: return
 	var back := 0.5 if s.done else 1.0
+	if s.gift and not s.done: gift = s.type; _ruin(s); return
 	gold += int(D.B[s.type].cost * back) if s.done else Long.price(s.type, s.style); wood += int(D.B[s.type].wood * back); stone += int(D.B[s.type].stone * back)
 	_ruin(s)
 
@@ -532,6 +537,7 @@ func train_error(u: U, s: Site) -> String:
 	if not D.TRAIN.has(s.type) or not s.done: return "Nothing to learn there"
 	if not u.grown(): return "%s is only a child" % u.name
 	if u.job == D.TRAIN[s.type][0]: return "%s already is one" % u.name
+	if s.type == "wizard" and Bent.has(u, "wary"): return "%s will not go near magic" % u.name
 	if gold < D.TRAIN[s.type][1]: return "Training costs %d gold" % D.TRAIN[s.type][1]
 	return ""
 
@@ -541,7 +547,7 @@ func train(sid: int, uid := -1) -> String:
 	if best == null:
 		var bd := 1e9
 		for u in grown():
-			if u.job != "" or u.task.get("k", "") == "train": continue
+			if u.job != "" or u.task.get("k", "") == "train" or s.type == "wizard" and Bent.has(u, "wary"): continue
 			var d: float = u.pos.distance_to(s.mid()) + (14 if u.girl else 0)   # somebody has to have the babies
 			if d < bd: bd = d; best = u
 	if best == null: return "Nobody spare"
@@ -570,6 +576,7 @@ func meaning(u: U, p: Vector2, target: int, sid: int, item: int) -> Dictionary:
 	if s:
 		if not s.done: return {"k": "build", "b": s.id, "say": "Build"}
 		if s.hp < D.B[s.type].hp - 1 and s.type != "field": return {"k": "build", "b": s.id, "say": "Mend"}
+		if Hag.on(self, "eggs") and s.stock > 0 and u.grown() and not s.type in ["coop", "hut"]: return {"k": "shoo", "b": s.id, "say": "Keep the hens out"}
 		match s.type:
 			"tower", "church", "wizard":
 				if u.job == D.TRAIN[s.type][0]: return {"k": "move", "at": Vector2(s.door()) + Vector2(0.5, 0.5), "say": "Go"}
@@ -674,6 +681,8 @@ func step(dt: float) -> void:
 			"undertaker": _do_undertaker(u, dt)
 			"vicar": Wed.vicar_day(self, u, dt)
 			"doctor": Ward.rounds(self, u, dt)
+			"witch": Hag.walk(self, u, dt)
+			"guest": Town.walk(self, u, dt)
 			_: _do_beast(u, dt)
 	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt)
 	_raids(dt)
@@ -681,7 +690,7 @@ func step(dt: float) -> void:
 	if _slow <= 0:
 		_slow = 0.5
 		_explore()
-		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5)
+		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5); Hag.tick(self); Town.tick(self); Dream.tick(self)
 		if units.any(func(u): return not u.alive):
 			units = units.filter(func(u): return u.alive)
 			_byid = {}
@@ -726,7 +735,7 @@ func _undertake() -> void:
 func _crew() -> void:
 	for k in D.CREW:
 		var who: Array = D.CREW[k]; var here := units.filter(func(v): return v.kind == k and v.alive)
-		for u in here: if site(u.home) == null: u.alive = false
+		for u in here: if u.home >= 0 and site(u.home) == null: u.alive = false
 		for s in of(who[0]):
 			if here.any(func(u): return u.home == s.id): continue
 			var u := U.new(); u.id = next; next += 1; u.kind = k; u.look = here.size() % who[1].size(); var q: Array = who[1][u.look]; u.name = q[0]; u.girl = q.size() > 2; u.age = 50.0; u.home = s.id; u.hp = u.top(); here.append(u)
@@ -864,7 +873,7 @@ func _levy() -> void:
 	if owed > 1: _end("loss", "Mr Pinch has taken the village, the cows and the bucket. He left a receipt.")
 	else: note("You could not pay Mr Pinch. He is disappointed. Miss another and he takes the village.", "bad")
 func _dawn() -> void:
-	ev("dawn")
+	ev("dawn"); Dream.dawn(self)
 	if m().has("levy"): _levy()
 	for u in folk():
 		if u.girl and u.mate >= 0 and u.home >= 0 and u.baby <= 0 and u.age < 48 and u.mood > 30:
@@ -968,7 +977,7 @@ func _grow(dt: float) -> void:
 	for b in sites:
 		if not b.done: continue
 		match b.type:
-			"coop": if b.raw + b.stock < 14 + 8 * Long.k(b.style): b.raw += dt * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * Long.k(b.style))
+			"coop": if b.raw + b.stock < 14 + 8 * Long.k(b.style): b.raw += dt * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * Long.k(b.style)) * Dream.lay(self, b)
 			"flowers", "garden": if b.raw < 1.0 and s < 3: b.raw = minf(1.0, b.raw + dt / 150.0)
 			"field":
 				var damp := 1.0 + (0.35 * River.by(self, b.mid(), 5.0, 5.0) if dug.size() else 0.0)
@@ -1039,7 +1048,7 @@ func _do_folk(u: U, dt: float) -> void:
 	u.age += D.AGE * dt * (D.ADULT / 14.0 if u.age < D.ADULT else 0.5)
 	u.baby = maxf(0, u.baby - dt)
 	var asleep: bool = u.task.get("k", "") in ["sleep", "rest"] and u.inside >= 0
-	u.food = maxf(0, u.food - dt * (0.45 if asleep else 1.0) * (100.0 / 105.0))
+	u.food = maxf(0, u.food - dt * (0.45 if asleep else 1.0) * (100.0 / 105.0) * (1.4 if Bent.has(u, "iron") else 1.0))
 	u.water = maxf(0, u.water - dt * (0.45 if asleep else 1.0) * (100.0 / 95.0))
 	if u.food <= 0 or u.water <= 0:
 		_hurt(u, dt * 1.1, null, "starved" if u.food <= 0 else "died of thirst")
@@ -1048,7 +1057,7 @@ func _do_folk(u: U, dt: float) -> void:
 	elif u.hp < u.top(): u.hp = minf(u.top(), u.hp + dt * (2.0 if asleep else 0.5))
 	if u.age > 74 and rng.randf() < dt * 0.012: _die(u, "died of old age"); return
 	if u.job in ["wizard", "priest"]: u.mana = minf(100, u.mana + dt * 1.6)
-	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home) + (0 if not u.coat else (12 if season() == 3 else 4)) - (14 if u.ill != "" else 0)
+	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home) + Bent.sulk(self, u) + (0 if not u.coat else (12 if season() == 3 else 4)) - (14 if u.ill != "" else 0)
 	u.mood = lerpf(u.mood, clampf(want, 0, 100), dt * 0.03)
 	if u.mood < 9 and not u.order and u.job == "" and u.grown() and rng.randf() < dt * 0.02:
 		note("%s has left to find somewhere cheaper." % u.name, "bad", u.pos)
@@ -1061,6 +1070,7 @@ func _do_folk(u: U, dt: float) -> void:
 		var c := unit(u.chum)
 		if c and c.alive and _near_beast(u.pos, 6.0) == null: u.anim = "flirt" if u.wait >= 0 and fposmod(time + u.id, 2.6) < 1.3 else "idle"; u.face = (c.pos - u.pos).normalized() if c.pos.distance_to(u.pos) > 0.05 else u.face; return
 		u.chat = 0
+	if Bent.be(self, u, dt): return
 	u.think -= dt
 	# trouble
 	if u.think <= 0:
@@ -1090,6 +1100,7 @@ func _alarm(u: U) -> bool:
 		if u.task.get("k", "") != "fight": _task(u, {"k": "fight", "u": b.id}); say(u, "fight", 0.4)
 		return true
 	if u.task.get("k", "") == "hide": return true
+	if b.kind == "wolf" and u.grown() and u.hp > 25 and Bent.has(u, "brave"): _task(u, {"k": "fight", "u": b.id}); say(u, "fight", 0.4); return true
 	if u.inside < 0:
 		say(u, "scared", 0.7)
 		_task(u, {"k": "hide", "t": 7.0, "b": u.home if u.home >= 0 else (of("hut")[0].id if of("hut").size() else -1)})
@@ -1208,7 +1219,7 @@ func _work(u: U, dt: float) -> void:
 	var t := u.task
 	var s: Site = site(t.b) if t.has("b") else null
 	if t.has("b") and s == null and not t.k in ["sleep", "hide"]: _task(u, {}); return
-	var slow := (1.0 if u.mood > 25 else 0.6) * (0.55 if u.ill != "" else 1.0)
+	var slow := (1.0 if u.mood > 25 else 0.6) * (0.55 if u.ill != "" else 1.0) * Bent.pace(u, t.k)
 	match t.k:
 		"propose", "wooed", "wedding": Wed.work(self, u, dt)
 		"ward": Ward.visit(self, u, dt)
@@ -1274,6 +1285,10 @@ func _work(u: U, dt: float) -> void:
 						c.ready = 0; s.stock += 3 + Long.k(s.style)
 						ev("float", {"at": c.pos, "text": "+%d milk" % (3 + Long.k(s.style))}); say(u, "milk", 0.2)
 					_task(u, {})
+		"shoo":
+			u.doing = "Keeping the hens out"
+			if not Hag.on(self, "eggs"): _task(u, {}); return
+			if _beside(u, s, dt): t["in"] = true; u.face = Vector2(0.2, 1).normalized(); u.anim = "wave" if fposmod(time, 3.0) < 1.4 else "idle"
 		"herd":
 			u.doing = "Fetching a cow"
 			var c := unit(t.u)
@@ -1398,7 +1413,7 @@ func _work(u: U, dt: float) -> void:
 				if u.wait > D.OUTING[s.type]:
 					_pay(2 + price + Long.k(s.style), u.pos); u.out = time + 80; u.mood = minf(100, u.mood + (8 if s.type == "gym" else 18)); u.inside = -1
 					if s.type == "gym": u.fit = minf(100, u.fit + 34)
-					else: u.glam = time + 50; ev("glam", {"at": u.pos})
+					else: u.glam = time + 50; ev("glam", {"at": u.pos}); if s.type == "barber": Town.rumour(self, Vector2(s.door()) + Vector2(0.5, 0.5))
 					_task(u, {"k": "show", "of": "flex" if s.type == "gym" else ("glow" if u.girl else "trim")}); u.flirty = 0
 		"show":
 			u.doing = "Showing off"
@@ -1493,7 +1508,7 @@ func _attack(u: U, b: U, dt: float, reach := 1.0) -> void:
 		if u.cool <= 0:
 			u.cool = D.UNIT[u.type()].rate
 			ev("strike", {"id": u.id, "to": b.id, "zap": reach > 2})
-			var n: float = D.UNIT[u.type()].dmg * rng.randf_range(0.8, 1.2) * (1.0 + u.fit * 0.004)
+			var n: float = D.UNIT[u.type()].dmg * rng.randf_range(0.8, 1.2) * (1.0 + u.fit * 0.004) * (2.0 if Bent.has(u, "brave") else 1.0)
 			if u.job == "priest" and b.kind == "zombie": n *= 4
 			_hurt(b, n, u)
 	else:
@@ -1743,7 +1758,21 @@ var wed := {}       # the wedding being held. See wed.gd
 var woo_t := 0.0
 var pox := 90.0     # until somebody falls ill. See ward.gd
 var star := {}      # Maureen. See maureen.gd
-const KEEP := ["digs", "dug", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+var hag := {}       # the hedge witch, and what she has done. See hag.gd
+var hex := {}
+var guest_t := 60.0      # strangers and rumours. See town.gd
+var told := 0.0
+var heard_: Array = []
+var word := ""
+var dream := {}     # what the village is trying to be, and who is at the door. See dream.gd
+var dreamt: Array = []
+var call_t := 330.0
+var caller := {}
+var last_call := ""
+var plumb := 0      # 1 once he has asked, 2 once he has been told
+var gift := ""      # the next one of these is free
+var dear := {}      # and this one is double, until
+const KEEP := ["wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

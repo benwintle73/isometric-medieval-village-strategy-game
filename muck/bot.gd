@@ -22,11 +22,20 @@ static func act(s: Sim) -> void:
 	if s.long:
 		for j in s.jobs: if j.k == "build" and s.of(j.x, false).size() < j.base + j.n: plan.push_front(j.x)
 		if s.cows().any(func(c): return c.home < 0) and s.pasture_room() == null and s.of("pasture", false).size() * 14 < ppl: plan.append("pasture")
+	if Hag.waiting(s): Hag.answer(s, true)
+	if s.caller.size(): var o: Array = Dream.words(s).opts.filter(func(q): return q[2]); Dream.answer(s, o[randi() % o.size()][1])
+	if s.gift != "": plan.push_front(s.gift)
+	if Dream.ready_(s): Dream.choose(s, Dream.ALL.keys().filter(func(k): return not k in s.dreamt).pick_random())
+	for g in Dream.goals(s):
+		if g[1] < g[2] and Dream.NEED.has(g[0]) and s.of(g[0], false).size() < g[2]: plan.push_front(g[0])
+		if g[1] < g[2] and g[0] == "shops" and s.sites.all(func(b): return b.done): plan.push_front(["bakery", "beauty", "barber", "gym"].pick_random())
+		if g[1] < g[2] and g[0] == "cows" and s.pasture_room() == null and s.of("pasture", false).size() == s.of("pasture").size(): plan.push_front("pasture")
 	for t in plan:
+		if Dream.NEED.has(t) and not Dream.is_(s, Dream.NEED[t]): continue
 		if not t in allow and not t in D.ALWAYS and not t in D.EXTRA: continue
 		if s.gold < s.price_of(t): break
-		if s.wood < D.B[t].wood or s.stone < D.B[t].stone:
-			if s.marks.is_empty(): s.mark_near(s.start, "wood" if s.wood < D.B[t].wood else "stone", 4)
+		if s.wood < s.wood_of(t) or s.stone < s.stone_of(t):
+			if s.marks.is_empty(): s.mark_near(s.start, "wood" if s.wood < s.wood_of(t) else "stone", 4)
 			break
 		var had := s.sites.size()
 		if t == "fishing": var w := Vector2i(s.by_water(s.start) - Vector2.ONE); if s.can_place(t, w) == "": s.place(t, w); break

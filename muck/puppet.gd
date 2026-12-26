@@ -40,7 +40,7 @@ static func signature(u: U) -> String:
 static func _sig(u: U) -> String:
 	if u.kind == "sheep": return "sheep%d%d" % [int(u.ready > 0.45 or u.calf > 0), u.look % 3]
 	if u.kind != "folk": return u.kind + str((u.look % 3 if u.look < 100 else 9) if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
-	return "%s%d%s%d%d%s" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58), str(ago) if ago else ""]
+	return "%s%d%s%d%d%s" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58), str(era + ago)]
 
 var horse: Puppet
 var cart: MeshInstance3D
@@ -88,10 +88,11 @@ func _person(u: U) -> void:
 	elif kind == "undertaker": who = "man"; main = Color(0.055, 0.055, 0.065); hose = Color(0.085, 0.085, 0.095); trim = Color(0.30, 0.29, 0.30); hair = Color(0.34, 0.33, 0.32); skin = Color(0.80, 0.70, 0.62); on = ["hair_long", ["", "beard_full", "beard_long", "beard_short"][l % 4]]
 	elif kind == "vicar": who = "robe"; main = Color(0.075, 0.07, 0.08); hose = Color(0.06, 0.06, 0.07); trim = Color(0.86, 0.84, 0.78); hair = Color(0.62, 0.60, 0.57); on = ["tonsure", ["", "beard_short", "", "beard_full"][l % 4]]
 	elif kind == "doctor": main = [Color(0.66, 0.62, 0.53), Color(0.74, 0.72, 0.66), Color(0.80, 0.79, 0.75), Color(0.84, 0.86, 0.86)][era]; hose = Color(0.16, 0.15, 0.16) if era < 3 else Color(0.20, 0.36, 0.42); trim = Color(0.42, 0.10, 0.09); who = ("matron" if u.girl else "stout"); on = ["fem_bun"] if u.girl else ["hair_bald", "beard_full"]
+	elif kind == "witch": who = "robe"; main = [Color(0.12, 0.15, 0.10), Color(0.17, 0.10, 0.17), Color(0.10, 0.12, 0.16), Color(0.19, 0.13, 0.08)][l % 4]; hose = main.darkened(0.3); trim = Color(0.34, 0.42, 0.16); hair = [Color(0.60, 0.59, 0.55), Color(0.30, 0.29, 0.28)][l % 2]; on = ["hat_wizard", "fem_long"]
 	elif u.fine:
 		who = "woman" if girl else "man"; main = Color(0.90, 0.87, 0.80) if girl else [Color(0.16, 0.15, 0.22), Color(0.12, 0.13, 0.20), Color(0.07, 0.07, 0.08), Color(0.10, 0.11, 0.15)][era]; hose = Color(0.84, 0.81, 0.75) if girl else Color(0.10, 0.10, 0.11); trim = Color(0.95, 0.90, 0.78); on = ["fem_bun"] if girl else ["hair_short", beard]
 	elif u.job == "soldier": who = "soldier"; main = [Color(0.42, 0.12, 0.10), Color(0.66, 0.10, 0.08), Color(0.10, 0.13, 0.26), Color(0.09, 0.12, 0.20)][era]; on = ["helmet", "" if girl else beard]
-	elif u.job == "wizard": who = "robe"; main = Color(0.21, 0.20, 0.33); hose = Color(0.17, 0.16, 0.26); trim = Color(0.45, 0.35, 0.18); hair = Color(0.66, 0.65, 0.62); on = ["hat_wizard", "hair_long", "" if girl else "beard_long"]
+	elif u.job == "wizard": who = "robe"; main = Color(0.21, 0.20, 0.33) if era < 3 else Color(0.80, 0.82, 0.84); hose = Color(0.17, 0.16, 0.26); trim = Color(0.45, 0.35, 0.18); hair = Color(0.66, 0.65, 0.62); on = ["hat_wizard", "hair_long", "" if girl else "beard_long"]
 	elif u.job == "priest": who = "robe"; main = Color(0.30, 0.22, 0.16); hose = Color(0.25, 0.18, 0.13); trim = Color(0.70, 0.64, 0.50); on = ["veil" if girl else "tonsure"]
 	elif kid: who = "girl" if girl else "boy"; on = [["fem_braid", "fem_long", "coif"][l % 3] if girl else ["hair_short", "hair_long", "hair_short"][l % 3]]
 	elif girl: who = "oldwoman" if old else ["woman", "matron", "woman"][l % 3]; on = [["fem_bun", "coif", "fem_braid", "veil", "fem_long"][(l / 11) % 5]]
@@ -102,7 +103,7 @@ func _person(u: U) -> void:
 	if era > 1 and kind == "folk" and u.job == "": on = on.map(func(a): return {"hood": "", "coif": "fem_bun", "veil": "fem_long", "hat_straw": "cap_felt" if era == 2 else "", "cap_felt": "cap_felt" if era == 2 else ""}.get(a, a))
 	if era > 1 and "" in on and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a.begins_with("cap")): on.append("hair_short" if not girl else "fem_bun")
 	var ruff := Color(0, 0, 0, 0)
-	if ago < 0 and kind in ["folk", "undertaker", "vicar", "doctor"]:
+	if ago < 0 and kind in ["folk", "undertaker", "vicar", "doctor", "guest"]:
 		var c := ago == -2; var FUR := [Color(0.42, 0.27, 0.15), Color(0.55, 0.38, 0.21), Color(0.30, 0.21, 0.14), Color(0.62, 0.48, 0.31), Color(0.48, 0.29, 0.15)]; var LINEN := [Color(0.88, 0.85, 0.77), Color(0.80, 0.74, 0.62), Color(0.90, 0.88, 0.84), Color(0.74, 0.62, 0.44), Color(0.84, 0.80, 0.70)]
 		var pale := main; main = (FUR if c else LINEN)[(l / 25 + l) % 5]; hose = (FUR[(l / 3) % 5].darkened(0.35) if c else skin.lerp(LINEN[l % 5], 0.25)); trim = Color(0.52, 0.40, 0.26) if c else Color(0.83, 0.62, 0.20); hide = Color(0.24, 0.16, 0.10) if c else Color(0.55, 0.38, 0.20)
 		if u.fine: main = Color(0.86, 0.82, 0.74) if girl else (Color(0.24, 0.17, 0.12) if c else pale.lerp(Color(0.10, 0.22, 0.45), 0.8))
@@ -111,10 +112,11 @@ func _person(u: U) -> void:
 		elif u.job == "wizard": main = Color(0.36, 0.31, 0.27) if c else Color(0.13, 0.24, 0.46)
 		if not c and u.age < 58 and kind == "folk": hair = Color(0.06, 0.05, 0.05)
 		on = on.map(func(a): return {"hood": "", "cap_felt": "", "hat_straw": "", "coif": "fem_long", "veil": "fem_long", "hat_wizard": "", "helmet": "", "fem_bun": "fem_long", "hair_short": "hair_long" if c else "hair_short", "beard_short": "beard_full" if c else "", "beard_full": "beard_full" if c else "", "beard_long": "beard_long"}.get(a, a))
-		if kind in ["folk", "doctor"] and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a == "tonsure"): on.append("fem_long" if girl else "hair_long")
+		if kind in ["folk", "doctor", "guest"] and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a == "tonsure"): on.append("fem_long" if girl else "hair_long")
 		if not kid and who in ["man", "woman", "stout", "matron", "oldman", "oldwoman"]: ruff = main.darkened(0.30) if c else [Color(0.80, 0.58, 0.18), Color(0.12, 0.38, 0.55), Color(0.70, 0.26, 0.14)][l % 3]
-	body.build("people", who); body.arms_down()
-	for a in on: if a != "": body.wear(a, a.begins_with("fem") or a in ["coif", "veil"])
+	if kind in ["folk", "guest", "doctor", "undertaker"] or kind == "witch" and false: who = _dress(u, who, on, girl, kid, old, l)
+	body.build("wardrobe" if "_" in who else "people", who); body.arms_down()
+	for a in on: if a != "": body.wear(a, a.begins_with("fem") or a in ["coif", "veil", "bonnet"])
 	var wool: bool = kind == "folk" and u.coat and not u.fine and u.job == ""
 	if wool: main = [Color(0.72, 0.66, 0.54), Color(0.50, 0.44, 0.37), Color(0.60, 0.42, 0.24), Color(0.36, 0.30, 0.27)][l % 4]
 	if hose.is_equal_approx(main): hose = hose.darkened(0.3)
@@ -136,11 +138,36 @@ func _person(u: U) -> void:
 		dead = MeshInstance3D.new(); dead.mesh = Models.get_("coffin%d" % era if era else "shroud"); dead.position = [Vector3(0, 0.36, -0.28), Vector3(0, 0.46, -0.28), Vector3(0, 0.42, -0.45), Vector3(0, 0.39, -0.50)][era]; dead.rotation.y = PI / 2 if era == 0 else 0.0; dead.scale = Vector3.ONE * 0.95; add_child(dead); dead.hide()
 		if era < 2:
 			var h2 := U.new(); h2.kind = "horse"; h2.look = 3 if era else 0; h2.anim = "walk"; horse = Puppet.new(); add_child(horse); horse.build(h2); horse.position.z = 1.42; horse.set_meta("u", h2)
-	if u.job == "soldier":
+	if u.job == "soldier" and era == 0:
 		var arm := BoneAttachment3D.new(); arm.bone_name = "farm.L"; body.skel.add_child(arm); var s := MeshInstance3D.new(); s.mesh = Scan.lib.tshield; arm.add_child(s)
 		s.transform = Transform3D((body.hang["farm.L"] as Basis).inverse()) * Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.0), Vector3(0.05, -0.12, 0.045))
 	_tool({"soldier": "sword", "wizard": "staff", "priest": "crook"}.get(u.job, "club" if kind == "giant" else ""))
 
+## The cut of the clothes, not only the colour: furs, linen, coats, waistcoats, jeans. Robes and wedding clothes have never changed
+func _dress(u: U, who: String, on: Array, girl: bool, kid: bool, old: bool, l: int) -> String:
+	if who in ["robe", "zombie", "giant"] or era == 0 and ago == 0: return who
+	if who == "soldier": who = "man"
+	if ago < 0 and who in ["stout", "matron"]: who = "woman" if girl else "man"
+	var bare := func(x: String) -> bool: return x.begins_with("beard") or x == ""
+	var top := func(hat: String): for i in range(on.size() - 1, -1, -1): if not bare.call(on[i]) and not on[i].begins_with("fem") and (hat != "" or on[i] in ["hood", "cap_felt", "hat_straw", "helmet"]): on.remove_at(i)
+	if ago < 0:
+		if ago == -1:
+			if girl: on.assign(["fem_bob"] if not old else ["veil"])
+			elif kid: on.assign(["hair_short"])
+			else: on.assign(on.filter(func(x): return x in ["beard_long"]) + [["headcloth", "hair_bald", "hair_short"][l % 3]])
+		return who + ("_c" if ago == -2 else "_e")
+	var hats: Array = [["tricorn", "tricorn", "hair_long", "topper"], ["flatcap", "bowler", "hair_short", "topper", "flatcap"], ["hair_short", "ballcap", "hair_short", "beanie", "hair_long", "hair_short"]][era - 1]
+	var hair: Array = [["coif", "fem_bun", "bonnet"], ["fem_bun", "bonnet", "fem_bun"], ["fem_tail", "fem_long", "fem_bun", "fem_tail"]][era - 1]
+	if kind != "undertaker":
+		if girl: on.assign([hair[(l / 11) % hair.size()] if not kid else ["fem_braid", "fem_long", "fem_tail"][l % 3]])
+		elif kid: on.assign(["flatcap" if era == 2 and l % 2 else ("ballcap" if era == 3 and l % 2 else "hair_short")])
+		else:
+			var h: String = {"soldier": ["tricorn", "bowler", "ballcap"][era - 1]}.get(u.job, "hair_bald" if old and l % 2 else hats[(l / 11) % hats.size()]); var b: Array = on.filter(func(x): return x.begins_with("beard"))
+			on.assign([h] + b); if not h.begins_with("hair"): on.append("hair_short")
+	if u.fine: return who + "_" + str(mini(era, 2))
+	if era == 3 and kind == "folk" and u.job == "": if who in ["man", "woman", "boy", "girl"] and l % 5 < 2: return who + "_4"
+	if era == 3 and who in ["woman", "matron"] and l % 5 == 3: return who + "_5"
+	return who + "_" + str(era)
 func _prop(n: String, at: Vector3, tilt := 0.0) -> void:
 	if prop == null: prop = MeshInstance3D.new(); rig.add_child(prop)
 	if prop.mesh != Models.get_(n): prop.mesh = Models.get_(n)

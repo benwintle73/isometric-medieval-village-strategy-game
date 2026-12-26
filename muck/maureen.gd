@@ -47,7 +47,7 @@ static func live(s: Sim, c: U, dt: float) -> bool:
 			st.eat -= dt
 			if st.eat <= 0:
 				if not _meal(s): bolt(s, "Out of eggs. She has remembered an appointment."); return true
-				st.eat = BITE; st.ate += 1; say(s, "-1 meal"); c.wait = 0.0
+				st.eat = BITE * (1.7 if Bent.has(l, "herder") else 1.0); st.ate += 1; say(s, "-1 meal"); c.wait = 0.0
 			return false      # follows like anybody else's cow, while it lasts
 		c.anim = "graze"; c.doing = "Smells eggs"; return true
 	if st.state == "dog":

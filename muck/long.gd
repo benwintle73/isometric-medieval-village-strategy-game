@@ -8,14 +8,14 @@ const LAND := {"id": "long", "name": "Forever", "seed": 1, "gold": 420, "men": 3
 static var hurry := 1.0      # the tests get through the years faster
 const AGES := [      # eleven seconds to a year: about forty minutes each at the normal speed
 	{"name": "Mud and Thatch", "from": 65, "say": "The Pharaoh has gone, and he took the good weather with him.\n\nSomebody has put straw on top of a hut. It leaks, it smells and mice live in it. Everybody wants one."},
-	{"name": "Brick and Slate", "from": 200, "say": "Somebody has found out how to bake mud. They are calling it brick and they will not stop talking about it.\n\nThe village is being rebuilt, one house at a time. The wizard has bought a telescope. He says it is for the stars."},
+	{"name": "Brick and Slate", "from": 200, "say": "Somebody has found out how to bake mud. They are calling it brick and they will not stop talking about it.\n\nEvery house has been rebuilt overnight. The wizard has bought a telescope. He says it is for the stars."},
 	{"name": "Steam and Soot", "from": 440, "say": "A man has boiled a kettle so hard that it did some work. Now everybody wants one.\n\nThere will be chimneys. There will be a police station with a clock on it, so that people know exactly how late the police are. Two families can share a house if they do not mind hearing each other."},
 	{"name": "Glass and Concrete", "from": 700, "say": "Welcome to the modern world. It has flat roofs that leak, cars that do not start and bread in bags.\n\nThree families can share a building now. The cows have a solar panel. The wizard has a very large dish and has stopped explaining himself."},
 ]
 const NAMES := {
 	"hut": ["Hut", "Brick House", "Terraced House", "Modern Home"], "well": ["Well", "Village Pump", "Water Tank", "Water Tower"], "coop": ["Hen House", "Poultry House", "Egg Shed", "Egg Farm"],
 	"pasture": ["Pasture", "Paddock", "Dairy Yard", "Dairy Farm"], "field": ["Wheat Field", "Wheat Field", "Wheat Field", "Wheat Field"], "bakery": ["Bakery", "Bakehouse", "Bread Factory", "Supermarket"],
-	"fishing": ["Fishing Hut", "Fishmonger", "Fish Dock", "Seafood Bar"], "gym": ["Gym", "Boxing Club", "Iron Works Gym", "Fitness Club"], "beauty": ["Beauty Studio", "Hair Salon", "Beauty Parlour", "Beauty Bar"], "barber": ["Barber", "Gentlemen's Barber", "Barber Shop", "Barber Lounge"],
+	"fishing": ["Fishing Hut", "Fishmonger", "Fish Dock", "Seafood Bar"], "gym": ["Gym", "Boxing Club", "Iron Works Gym", "Fitness Club"], "beauty": ["Beauty Studio", "Hair Salon", "Beauty Parlour", "Beauty Bar"], "barber": ["Barber", "Barber Surgeon", "Barber Shop", "Barber Lounge"],
 	"hospital": ["Hospital", "Cottage Hospital", "Infirmary", "Medical Centre"],
 	"stable": ["Stable", "Coach House", "Cab Yard", "Riding School"],
 	"tower": ["Guard Tower", "Watch House", "Police Station", "Police HQ"], "church": ["Church", "Spired Church", "Brick Church", "Modern Church"], "wizard": ["Wizard's House", "Observatory", "Laboratory", "Science Centre"]}
@@ -34,6 +34,15 @@ const SAYS := {
 	"tower": ["", "Trains soldiers. Has a nice little hat on.", "Trains soldiers. There is a clock, so you know how late they are.", "Trains soldiers. There is a car. Nobody has the keys."],
 	"church": ["", "Trains priests. The dead stay where you put them.", "Trains priests. The dead stay down out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace."],
 	"wizard": ["", "Trains wizards. He says the telescope is for the stars.", "Trains wizards. Mind the green bit.", "Trains wizards. They call themselves scientists now. Same hats."]}
+const SWEEP := 6.0              # how fast a new age spreads out from the middle, in tiles a second
+# what somebody had to think of first: its name, its picture, its noise, its colour, and what they say about it
+const INVENT := {
+	-2: ["Fire", "ifire", "inv_fire", Color(1.0, 0.50, 0.14), "Somebody rubbed two sticks together and lost both eyebrows."],
+	-1: ["The Wheel", "iwheel", "inv_wheel", Color(1.0, 0.80, 0.36), "It rolled down the hill, through a tent and into the river. They made another one."],
+	0: ["Iron", "ianvil", "inv_iron", Color(1.0, 0.42, 0.20), "Somebody got a rock so hot that it turned into a shovel."],
+	1: ["Printing", "ipress", "inv_print", Color(0.95, 0.88, 0.66), "The first book was about bricks. The second was about the vicar."],
+	2: ["Steam", "itrain", "inv_steam", Color(0.90, 0.92, 0.95), "Somebody left the kettle on, and it left the station."],
+	3: ["Electricity", "ibulb", "inv_zap", Color(0.62, 0.86, 1.0), "Do not lick it. We have asked everybody not to lick it."]}
 const FIRST := -2                # where it all starts
 const EARLY := [      # before there was anything you would call a village. These go by quickly
 	{"name": "Fur and Clubs", "from": 0, "say": "Ug."},
@@ -185,9 +194,8 @@ static func _word(s: Sim, j: Dictionary, fee: int) -> Dictionary:
 	elif tx.count("%d") == 2: tx = tx % [j.n, j.n]
 	elif "%d" in tx: tx = tx % j.n
 	if s.era < 0:      # nobody has thought of kings yet
-		var c: bool = s.era == -2
+		var c: bool = s.era == -2; tx = tongue(s, tx)
 		j.who = (["Chief Ug", "Mrs Ug", "Old Grunt", "Big Rock (it is a rock)", "The Shaman", "Little Ug"] if c else ["The Pharaoh", "The Pharaoh's Mother", "A Very Old Cat", "The Royal Embalmer", "The Man Who Counts Bricks", "A Priest of the Goose"])[s.rng.randi() % 6]
-		for q in [["The King", "The Chief" if c else "The Pharaoh"], ["the King", "the Chief" if c else "the Pharaoh"]]: tx = tx.replace(q[0], q[1])
 	j.say = tx; return j
 ## A reachable spot out in the wild, r0 to r1 from the middle and clear of any building
 static func _wild(s: Sim, r0: float, r1: float, clear: float) -> Vector2:
@@ -207,7 +215,12 @@ static func tick(s: Sim) -> void:
 	# the years
 	var want := FIRST
 	for i in range(FIRST, AGES.size()): if s.year() * hurry >= age(i).from: want = i
-	if want > s.era: s.era = want; s.ev("age", {"n": want})
+	if want > s.era: s.era = want; s.wave = s.time; s.ev("age", {"n": want})
+	if s.wave >= 0:      # it spreads out from the middle, and every building it reaches is made new
+		var reach := (s.time - s.wave) * SWEEP
+		for b in s.sites:
+			if b.done and b.style < s.era and b.type != "field" and not b.type in D.SAME and b.mid().distance_to(s.start) < reach: b.style = s.era; b.hp = D.B[b.type].hp; s.ev("rebuilt", {"id": b.id, "at": b.mid()})
+		if reach > S * 1.5: s.wave = -1.0
 	s.fix_t -= 0.5
 	if s.fix_t <= 0:
 		s.fix_t = (18.0 if s.era > 0 else 7.0) / hurry      # one house at a time
@@ -239,3 +252,7 @@ static func drop(s: Sim, id: int) -> void:
 		s.jobs.erase(j); _lately(s, j.k); s.job_t = 15.0
 		if j.has("u") and s.unit(j.u): s.unit(j.u).alive = false
 		if j.k == "item": s.items = s.items.filter(func(i): return i.t != j.x)
+## Who is in charge depends on the year
+static func tongue(s: Sim, tx: String) -> String:
+	if s.era < 0: for q in [["King", "Chief" if s.era == -2 else "Pharaoh"]]: tx = tx.replace(q[0], q[1])
+	return tx

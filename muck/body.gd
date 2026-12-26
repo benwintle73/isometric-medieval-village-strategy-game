@@ -15,7 +15,9 @@ var extra: Array = []
 
 static func pack(f: String) -> Dictionary:
 	if packs.has(f): return packs[f]
-	var b := FileAccess.get_file_as_bytes("res://assets/mesh/%s.bin" % f); var n := b.decode_u32(0)
+	var b := FileAccess.get_file_as_bytes("res://assets/mesh/%s.bin" % f)
+	if b[0] == 0x1f and b[1] == 0x8b: b = b.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	var n := b.decode_u32(0)
 	var d: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8()); d["raw"] = b.slice(4 + n); packs[f] = d; return d
 
 static func mesh(f: String, nm: String) -> ArrayMesh:
@@ -55,8 +57,8 @@ func put(f: String, nm: String, fit := Transform3D()) -> MeshInstance3D:
 	m.skin = sk; m.skeleton = m.get_path_to(skel); return m
 func wear(nm: String, girl := false) -> void:
 	## hats and hair were cut for one head; stretch them to this one
-	var a: Dictionary = packs.people.who["woman" if girl else "man"]; var v := func(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2])
-	var k: Vector3 = v.call(info.hr) / v.call(a.hr); put("people", "+" + nm, Transform3D(Basis.from_scale(k), v.call(info.hc) - v.call(a.hc) * k))
+	var a: Dictionary = pack("people").who["woman" if girl else "man"]; var v := func(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2])
+	var k: Vector3 = v.call(info.hr) / v.call(a.hr); put("people" if pack("people").mesh.has("+" + nm) else "wardrobe", "+" + nm, Transform3D(Basis.from_scale(k), v.call(info.hc) - v.call(a.hc) * k))
 func dye(c: Array) -> void:
 	var v := PackedVector3Array(); for k in c: v.append(Vector3(k.r, k.g, k.b))
 	mat.set_shader_parameter("dye", v)

@@ -28,6 +28,8 @@ Open this folder in Godot 4.8. Rules: `defs.gd sim.gd unit.gd site.gd`. Picture:
     tools/cloud.sh     two devices and one login, against a stand-in for the server
     tools/rules.sh     fences hold and couples keep to their own, over long games
     tools/hands.sh     real mouse and finger events through the whole game
+    tools/era.sh       every change of age: the title, the clothes, the buildings, the tune, and no bubble over another
+    tools/want.sh      the hedge witch, the callers at the door and choosing an ambition
     tools/art/         rebuilds the models and textures
 
 ## Credits
@@ -35,6 +37,8 @@ Open this folder in Godot 4.8. Rules: `defs.gd sim.gd unit.gd site.gd`. Picture:
 All CC0: surface scans and plant models from Poly Haven (polyhaven.com); human base mesh, shapes and weights from MakeHuman (makehumancommunity.org).
 Voices: every spoken line acted by Qwen3-TTS VoiceDesign (Apache 2.0) from a description of the character, nobody's real voice, `tools/art/act.py` then `voices.py`. `voices/` has them twice: full for computers and tablets, small for phones. After a web export copy both next to index.html.
 Pets: two horses, four dogs (the first is always Summer the boxer), two cats, all named, as are the cows. Nothing hurts them. Dogs follow somebody, bark at wolves and bite them. Flower beds and gardens (`flora.gd`, `tools/art/garden.py`) cheer up the huts nearby.
+Each age begins with something invented (fire, the wheel, iron, printing, steam, electricity). The change rolls out from the middle of the village and takes the clothes and the buildings with it. Every age has its own tune, `tools/make_music.py`. Clothes are cut by `tools/art/wardrobe.py`, the inventions by `tools/art/invent.py`.
+Everybody has a nature, written on their card, and it shows in what they do. A hedge witch calls with an offer, strangers come to the shops, rumours get about, and the village can choose to be a Royal Dairy, a Market Town or a Refuge for Witches.
 Every cemetery brings an undertaker, who fetches the dead and buries them: farm cart, glass carriage, motor hearse, modern hearse, one for each age.
 The gym makes people stronger and the beauty studio and the barber make them irresistible, so they flirt in passing. A fishing hut by the water brings in food all year. Buildings, hearses and barbells come from `tools/art/town.py`; `tools/shops.sh` tries them all in all four ages.
 The icon (`assets/icon.png`) was painted with a Dreamshaper LCM model from a description, nobody's real face, then finished by hand.

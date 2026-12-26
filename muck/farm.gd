@@ -59,7 +59,7 @@ static func work(s: Sim, u: U, b: Site, dt: float) -> void:
 	if t.k in ["coat", "feed"]:
 		if t.k == "coat" and (u.coat or b.raw < 1): s._task(u, {}); return
 		if not s._walk(u, Vector2i(b.mid()), dt): return
-		u.anim = "pick"; u.wait += dt
+		u.anim = "pick"; u.wait += dt * Bent.pace(u, t.k)
 		if u.wait < 2.2: return
 		if t.k == "coat": b.raw -= 1; u.coat = true; s._pay(2 + s.price, u.pos); s.count("coats", 1); s.ev("glam", {"at": u.pos}); s.say(u, "coat", 0.6)
 		else:
@@ -72,7 +72,7 @@ static func work(s: Sim, u: U, b: Site, dt: float) -> void:
 	if u.pos.distance_to(c.pos) > 0.85 and not s._walk(u, Vector2i(c.pos), dt, 1.0, 0.8): return
 	c.wait = 1.5; c.path = []; c.goal = Vector2i(-1, -1); u.anim = "pick"; u.face = (c.pos - u.pos).normalized() if c.pos != u.pos else u.face
 	if u.wait == 0.0: s.say(u, "pig" if pig else "sheep", 0.6)
-	var w := u.wait; u.wait += dt
+	var w := u.wait; u.wait += dt * Bent.pace(u, t.k)
 	if not pig and int(w / 0.8) != int(u.wait / 0.8): s.ev("snip", {"at": c.pos})
 	if u.wait < (2.6 if pig else 3.4): return
 	if pig:

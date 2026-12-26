@@ -31,6 +31,7 @@ var noes := 0
 var fine := false            # in their wedding clothes
 var coat := false            # wool. See Farm
 var bunk := -1               # the stable or kennel it sleeps in
+var bent := ""               # what they are like. See Bent
 var ill := ""                # see Ward
 var ill_t := 0.0
 var well := 0.0              # will not catch anything until then

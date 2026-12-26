@@ -18,13 +18,13 @@ static func tick(s: Sim, dt: float) -> void:
 		u.ill_t += dt
 		if u.ill_t > LAST * (1.0 if s.of("hospital").is_empty() else 2.0) and u.task.get("k", "") != "ward": cure(s, u); continue
 		if u.ill == "flu" and s.dice.randf() < 0.004:
-			for v in s.folk(): if v != u and v.ill == "" and s.time > v.well and v.pos.distance_to(u.pos) < 1.5: fall(s, v, "flu", true); break
+			for v in s.folk(): if v != u and v.ill == "" and s.time > v.well and not Bent.has(v, "iron") and v.pos.distance_to(u.pos) < 1.5: fall(s, v, "flu", true); break
 	if s.pox > 0: return
 	var all := s.folk(); var open := s.of("hospital").size() > 0
 	s.pox = clampf(1500.0 / maxf(1, all.size()), 28.0, 100.0) * (1.0 if open else 1.6) * s.dice.randf_range(0.7, 1.3)
 	if not open and not s.long or all.size() < (5 if open else 11) or ill(s).size() >= 1 + all.size() / 10: return
 	var u: U = all[s.dice.randi() % all.size()]
-	if s.time < u.well or u.order or u.job == "soldier" and not open or Wed.BUSY.has(u.task.get("k", "")): s.pox = 5.0; return
+	if s.time < u.well or Bent.has(u, "iron") or u.order or u.job == "soldier" and not open or Wed.BUSY.has(u.task.get("k", "")): s.pox = 5.0; return
 	var k: String = ["flu", "rash", "leg", "belly", "itch", "flu", "rash"][s.dice.randi() % 7]
 	if u.task.get("k", "") in ["chop", "build"] and s.dice.randf() < 0.6: k = "leg"
 	if k == "itch" and not may_itch(u): k = "rash"

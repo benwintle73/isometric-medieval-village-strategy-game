@@ -162,7 +162,7 @@ func _process(dt: float) -> void:
 			hud.ending()
 	view.refresh(dt, gs)
 	if screen == "play": hud.refresh(dt); _noises(dt); _nookie(dt)
-	audio.mood(dt, view.night_k(), sim.season() == 3)
+	audio.mood(dt, view.night_k(), sim.season() == 3, sim.era if sim.long else 0)
 
 func _keys(dt: float) -> void:
 	if hud.modal: return
@@ -284,10 +284,13 @@ func _event(e: Dictionary) -> void:
 		"felled": audio.play("timber" if e.kind == "wood" else "stomp", 0.75 * near.call(e.at), 0.08)
 		"built": audio.play("built", 0.8)
 		"rebuilt": view.remake(e); audio.play("built", 0.45 * near.call(e.at), 0.1, 0.5)
-		"age": if screen == "play": audio.play("win"); hud.age(e.n)
+		"age": if screen == "play": hud.invent(e.n); audio.play(Long.INVENT[e.n][2], 1.0, 0.0); if placing == "" and not pressed: go(sim.start); view.want_zoom = maxf(view.want_zoom, 38.0)
 		"jobdone": audio.play("coin"); audio.play("built", 0.7)
 		"newjob": audio.play("page", 0.8)
 		"rank": audio.play("win", 0.7)
+		"hag": audio.play("magic", 0.6)
+		"caller": if hud.modal == null and not hud.root.get_children().any(func(c): return c is Hud.Invent) and picked.is_empty() and placing == "" and site_open() == null and speed > 0 and not gathering and river == "" and hud.tab == "": audio.play("page", 0.8); hud.caller()
+		"dreamt": audio.play("win"); hud.dreamt(e.k)
 		"hearts": audio.play("love"); audio.play("kiss")
 		"dawn": audio.play("rooster", 0.6)
 		"born": audio.play("cry", 0.85 * maxf(0.35, near.call(e.at)), 0.08, 2.0)
@@ -340,7 +343,10 @@ func ui(what: String, v = null) -> void:
 		"forever_new": start(3, null, true); hud.welcome()
 		"jobs": if screen == "play": hud.jobs()
 		"drop": Long.drop(sim, v); hud.sig = "-"; hud.jobs()
-		"begin_now": hud.shut(); speed = pace
+		"begin_now":
+			hud.shut(); speed = pace
+			if sim.long and sim.time < 30.0 and sim.era == Long.FIRST: hud.invent(sim.era); audio.play("inv_fire", 1.0, 0.0)
+		"middle": go(middle()); audio.play("click")
 		"resume": hud.shut(); if speed == 0: speed = last_speed
 		"menu": hud.menu()
 		"cloud": hud.cloud_box() if cloud.on() else cloud.form()
@@ -372,6 +378,11 @@ func ui(what: String, v = null) -> void:
 			if e != "": hud.say(e, "bad")
 			elif site_open(): hud.open_site(site_open())
 		"wedding": if sim.wed.size(): go(sim.wed.at + Vector2(0, 2))
+		"hag": Hag.answer(sim, v); ui("close"); save()
+		"dream": Dream.choose(sim, v); hud.sig = "-"; hud.shut(); save()
+		"caller":
+			var plumb: bool = sim.caller.get("k", "") == "plumb"; Dream.answer(sim, v); hud.shut(); hud.sig = "-"; save()
+			if plumb: ui("place", v)
 		"answer": Maureen.answer(sim, v); hud.shut(); save()
 		"war": _war(int(v))
 		"scout":
@@ -440,6 +451,10 @@ func ui(what: String, v = null) -> void:
 			elif v.begins_with("site:"): var s := sim.site(int(v.substr(5))); if s: go(s.mid()); pick_site(s)
 
 func view_shift(v: Vector2) -> void: if screen == "play": view.shift = Vector2(0, v.y)
+## The middle of the village, wherever it has grown to
+func middle() -> Vector2:
+	var b: Array = sim.sites.filter(func(s): return s.type != "field"); if b.is_empty(): return sim.start
+	return b.reduce(func(a, s): return a + s.mid(), Vector2.ZERO) / b.size()
 func go(p: Vector2) -> void: view.want_focus = p; fling = Vector2.ZERO
 func site_open() -> Site: return sim.site(site_id)
 func picked_units() -> Array: return picked.map(func(i): return sim.unit(i)).filter(func(u): return u != null)
@@ -463,10 +478,10 @@ func _spot_for(k: String) -> Vector2:
 		var e := sim.can_place(k, t)
 		if e == "" or e.begins_with("That "): return q
 	return c
-func _ghost() -> void:
+func _ghost(clicked := false) -> void:
 	if placing == "": return
 	var d: Dictionary = D.B[placing]
-	if not touch and not hud.phone and _mouse_free(): ghost_float = view.ground_at(get_viewport().get_mouse_position())
+	if not clicked and not touch and not hud.phone and _mouse_free(): ghost_float = view.ground_at(get_viewport().get_mouse_position())
 	ghost = Vector2i((ghost_float - Vector2(d.w, d.h) * 0.5).round())
 	var e := sim.can_place(placing, ghost); var clear := e != "" and sim.in_way(placing, ghost).size() > 0; view.show_ghost(placing, ghost, e == "" or clear)
 	if hud.live.has("err"): hud.live.err.text = e + ". They will clear it first." if clear else e if e != "" else ("Tap or drag to move it." if touch else "Click to build. Esc to stop."); hud.live.err.add_theme_color_override("font_color", Hud.ALARM if e != "" and not clear else Hud.SOFT); hud.live.ok.disabled = e != "" and not clear
@@ -500,7 +515,7 @@ func under(p: Vector2, not_us := false) -> Dictionary:
 func _tap(p: Vector2) -> void:
 	if placing != "":
 		ghost_float = view.ground_at(p)
-		if not touch: _ghost(); ui("confirm")
+		if not touch: _ghost(true); ui("confirm")
 	elif spell != "": _aim(p)
 	elif gathering: _mark(p)
 	elif river != "":
@@ -697,6 +712,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				if placing != "" or spell != "" or gathering or river != "" or picked.size() or site_id >= 0 or hud.tab != "": ui("close"); view.show_ghost("", Vector2i.ZERO, true)
 				else: ui("menu")
 			KEY_B: ui("tab", "build")
+			KEY_H, KEY_HOME: ui("middle")
 			KEY_M: ui("tab", "map")
 			KEY_E: ui("tab", "army")
 			KEY_G: ui("tab", "money")

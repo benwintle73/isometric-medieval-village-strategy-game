@@ -24,6 +24,7 @@ func _studio(px: int, size: float, at: Vector3, tilt: float, yaw := PI / 4) -> S
 
 static func tex(k: String) -> Texture2D:
 	if not me.made.has(k) and ResourceLoader.exists("res://assets/icons/%s.svg" % k): me.made[k] = load("res://assets/icons/%s.svg" % k)
+	if not me.made.has(k) and ResourceLoader.exists("res://assets/icons/%s.png" % k): me.made[k] = load("res://assets/icons/%s.png" % k)
 	if not me.made.has(k) and k in ["king", "igiant"]:
 		var b := Body.new(); b.build("people", "man" if k == "king" else "giant"); b.arms_down(); for q in ["L", "R"]: b.rot("uarm." + q, Vector3(0, 0, 0.12 if q == "L" else -0.12))
 		for w in (["crown", "beard_full", "hair_long"] if k == "king" else ["hair_long", "beard_full"]): b.wear(w)

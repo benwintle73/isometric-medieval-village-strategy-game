@@ -87,7 +87,8 @@ func show_sim(s: Sim) -> void:
 		for k in d: (d[k] if d[k] is Node else d[k].node).queue_free()
 		d.clear()
 	for h in hens: h.node.queue_free()
-	hens.clear(); picked = []; ghost.visible = false
+	for id in street: street[id].queue_free()
+	street.clear(); hens.clear(); picked = []; ghost.visible = false
 	focus = s.start; want_focus = s.start
 	fog_now.resize(D.S * D.S)
 	for i in D.S * D.S: fog_now[i] = 0.0
@@ -227,6 +228,7 @@ func _wear() -> void:
 			weeds.erase(t)
 
 func _sync_sites() -> void:
+	_street()
 	_wear()
 	if hidden: _unwrap()
 	var live := {}
@@ -265,6 +267,16 @@ func _sync_sites() -> void:
 			for h in hens.duplicate(): if h.s == id: h.node.queue_free(); hens.erase(h)
 
 ## A building goes up in the new style, in a cloud of dust
+## A new age: a wall of light going out over the land
+var wall: MeshInstance3D
+func _wave(r: float) -> void:
+	var on := r < 90.0 and sim.wave >= 0
+	if wall == null and on:
+		wall = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 1; c.bottom_radius = 1; c.height = 1; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 96; c.rings = 1; wall.mesh = c
+		var m := ShaderMaterial.new(); m.shader = preload("res://shaders/wave.gdshader"); wall.material_override = m; wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wall.extra_cull_margin = 60; add_child(wall)
+	if wall == null: return
+	wall.visible = on
+	if on: wall.position = Vector3(sim.start.x, 2.0, sim.start.y); wall.scale = Vector3(maxf(r, 0.1), 4.0, maxf(r, 0.1)); wall.material_override.set_shader_parameter("tint", Long.INVENT[sim.era][3]); wall.material_override.set_shader_parameter("fade", clampf((70.0 - r) / 30.0, 0, 1)); wall.material_override.set_shader_parameter("size", r)
 func remake(e: Dictionary) -> void:
 	_sync_sites()
 	if builds.has(e.id): builds[e.id]["pop"] = 1.0
@@ -276,6 +288,20 @@ func _hen(s: Site, i: int) -> void:
 	hens.append({"node": m, "s": s.id, "home": s.mid(), "to": at, "wait": randf() * 3, "yaw": randf() * TAU})
 	m.position = Vector3(at.x, 0, at.y)
 
+## A mark by the door of more and more huts, the further the village has got with what it wants to be
+var street := {}
+func _street() -> void:
+	var want := {}; var on: Array = sim.dreamt.map(func(k): return [k, 3]); if sim.dream.size(): on.append([sim.dream.k, sim.dream.n + 1])
+	if on.size():
+		for s in sim.sites:
+			if not s.done or s.type in D.FLAT or s.type in D.PRETTY: continue
+			var q: Array = on[s.id % on.size()]; var t: Vector2i = s.tile + Vector2i(s.w, s.h)
+			if (s.id * 7) % 4 > q[1] or not sim.in_map(t) or not sim.open(t) or sim.at(t) != null: continue
+			want[s.id] = q[0] + "mark"
+	for id in street.keys(): if want.get(id, "") != street[id].get_meta("k"): street[id].queue_free(); street.erase(id)
+	for id in want:
+		if street.has(id): continue
+		var s := sim.site(id); var m := MeshInstance3D.new(); m.mesh = Models.get_(want[id]); m.set_meta("k", want[id]); add_child(m); street[id] = m; m.position = Vector3(s.tile.x + s.w + 0.22, 0, s.tile.y + s.h + 0.12); m.rotation.y = 0.35 * sin(id * 2.3); m.scale = Vector3.ONE * (0.92 if want[id] == "marketmark" else 1.0)
 func _sync_items() -> void:
 	var live := {}
 	for i in sim.items:
@@ -350,7 +376,7 @@ func refresh(dt: float, gs: float) -> void:
 	if sim == null: return
 	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
 	Scan.tell("wind", clock)
-	Puppet.era = Long.k(sim.era); Puppet.ago = mini(0, sim.era)
+	var reach := (sim.time - sim.wave) * Long.SWEEP if sim.wave >= 0 else 1e9; _wave(reach)
 	if paved != Long.k(sim.era): paved = move_toward(paved, Long.k(sim.era), dt * maxf(gs, 0.2) * 0.05)
 	ground_mat.set_shader_parameter("paved", paved)
 	slow -= dt
@@ -365,7 +391,7 @@ func refresh(dt: float, gs: float) -> void:
 			live[u.id] = true
 			puppets[u.id].scale = Vector3.ONE * (1.0 + u.hit * 0.3)
 			continue
-		live[u.id] = true
+		live[u.id] = true; var e: int = sim.era if u.pos.distance_to(sim.start) < reach else maxi(Long.FIRST, sim.era - 1); Puppet.era = Long.k(e); Puppet.ago = mini(0, e)
 		var p: Puppet = puppets.get(u.id)
 		if p == null:
 			p = Puppet.new(); add_child(p); puppets[u.id] = p; p.build(u); p.position = Vector3(u.pos.x, 0, u.pos.y)
@@ -376,6 +402,7 @@ func refresh(dt: float, gs: float) -> void:
 		if p.visible: p.animate(u, dt, gs)
 	for id in puppets.keys():
 		if not live.has(id): puppets[id].queue_free(); puppets.erase(id)
+	Puppet.era = Long.k(sim.era); Puppet.ago = mini(0, sim.era)
 	for i in rings.size():
 		var on: bool = i < picked.size() and puppets.has(picked[i]) and puppets[picked[i]].visible
 		rings[i].visible = on
@@ -385,9 +412,13 @@ func refresh(dt: float, gs: float) -> void:
 		if gs <= 0: break
 		h.wait -= dt * gs
 		var p2 := Vector2(h.node.position.x, h.node.position.z)
+		var prey: Site = sim.site(sim.hex.get("at", -1)) if sim.hex.get("k", "") == "eggs" else null
+		if prey and h.get("on", -1) != prey.id: h["on"] = prey.id; h.wait = 0
+		elif prey == null and h.get("on", -1) >= 0: h["on"] = -1; h.wait = 0
+		if prey and h.wait <= 0: h.to = Vector2(prey.door()) + Vector2(randf_range(-0.9, 1.9), randf_range(0.1, 1.1)); h.wait = randf_range(1.0, 2.5)
 		if h.wait <= 0: h.to = h.home + Vector2(randf_range(-1.8, 1.8), randf_range(1.1, 2.1)); h.wait = randf_range(1.5, 5)
 		if p2.distance_to(h.to) > 0.06:
-			var d2: Vector2 = (h.to - p2).normalized(); p2 += d2 * minf(dt * gs * 0.9, p2.distance_to(h.to)); h.yaw = lerp_angle(h.yaw, atan2(d2.x, d2.y), 0.2); h.node.rotation = Vector3(0, h.yaw, 0); h.node.position = Vector3(p2.x, absf(sin(clock * 16.0)) * 0.04, p2.y)
+			var d2: Vector2 = (h.to - p2).normalized(); p2 += d2 * minf(dt * gs * (0.9 if h.get("on", -1) < 0 and p2.distance_to(h.home) < 4.0 else 3.4), p2.distance_to(h.to)); h.yaw = lerp_angle(h.yaw, atan2(d2.x, d2.y), 0.2); h.node.rotation = Vector3(0, h.yaw, 0); h.node.position = Vector3(p2.x, absf(sin(clock * 16.0)) * 0.04, p2.y)
 		else: h.node.rotation.x = maxf(0, sin(clock * 6.0 + h.home.x + h.yaw)) * 0.7
 	for b in builds.values():
 		if b.get("rock", 0.0) > 0:      # if this hut is rocking

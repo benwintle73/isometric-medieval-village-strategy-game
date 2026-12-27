@@ -217,30 +217,60 @@ func _head(v: Control, s: String, sub := "") -> void:
 	if sub != "": c.add_child(fold(text(sub, 15, SOFT)))
 	h.add_child(_x())
 
-func open_build() -> void:
-	var allowed: Array = D.BUILD.filter(func(k): return (sim.long and sim.of(k, false).is_empty()) if k in ["folly", "green"] else sim.long if k == "inn" else Dream.is_(sim, Dream.NEED[k]) if Dream.NEED.has(k) else (k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free))
-	var v := _open(minf(W - 16, (allowed.size() + 2) * 118 + 32), "build"); _head(v, "Build")
-	var sc := Swipe.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.custom_minimum_size.y = 124; v.add_child(sc)
-	var row := box(false, 6); sc.add_child(row)
-	live["cards"] = []
-	var ga := button("", GREEN, func(): if not sc.moved: main.ui("gather"), "", 16, Vector2(4, 4)); ga.custom_minimum_size = Vector2(98, 118); ga.mouse_filter = Control.MOUSE_FILTER_PASS; row.add_child(ga)
-	var gc := box(true, 0); gc.set_anchors_preset(Control.PRESET_FULL_RECT); gc.alignment = BoxContainer.ALIGNMENT_CENTER; ga.add_child(gc); gc.add_child(pic("iaxe", 52))
-	for w in ["Chop", "and dig"]: var gl := text(w, 15, INK, head_font); gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; gc.add_child(gl)
-	var ri := button("", GREEN, func(): if not sc.moved: main.ui("river"), "", 16, Vector2(4, 4)); ri.custom_minimum_size = Vector2(98, 118); ri.mouse_filter = Control.MOUSE_FILTER_PASS; ri.name = "River"; row.add_child(ri)
-	var rc := box(true, 0); rc.set_anchors_preset(Control.PRESET_FULL_RECT); rc.alignment = BoxContainer.ALIGNMENT_CENTER; ri.add_child(rc); rc.add_child(pic("iriver", 52))
-	for w in ["River", "and bridge"]: var gl := text(w, 15, INK, head_font); gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rc.add_child(gl)
-	for k in allowed:
-		var d: Dictionary = D.B[k]
-		var b := button("", PAPER, func(): if not sc.moved: main.ui("place", k), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(112, 118); b.mouse_filter = Control.MOUSE_FILTER_PASS
-		var c := box(true, -2); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.offset_top = 3; b.add_child(c); c.add_child(pic(Long.model(k, sim.era), 62))
-		var nm := text(Long.title(k, sim.era), 14, INK, head_font); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(nm)
-		var pr := box(false, 1); pr.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(pr); var ls: Array = []
-		for q in [["icoin", "cost", "gold"], ["iwood", "wood", "wood"], ["istone", "stone", "stone"]]:
-			var amount: int = {"cost": sim.price_of(k), "wood": sim.wood_of(k), "stone": sim.stone_of(k)}[q[1]]
-			if amount > 0: pr.add_child(pic(q[0], 16)); var l := text(str(amount), 16, INK, head_font); pr.add_child(l); ls.append([l, q[2], amount])
-		if k == sim.gift: pr.add_child(text("Free", 16, Color(0.66, 0.80, 0.45), head_font))
-		row.add_child(b); live.cards.append([ls, k, c])
+## Four to a page or so, and no sliding about. Anything not named here turns up under Homes
+const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "flowers", "garden", "green", "folly"]]]
+const ONCE := ["folly", "green"]
+var shelf := "Homes"
+var told := ""
+func shelf_of(k: String) -> String:
+	for g in SHELF: if k in g[1]: return g[0]
+	return "Homes"
+func can_build(k: String) -> bool:
+	if k in ["gather", "river"]: return true
+	if k in ["folly", "green", "inn"]: return sim.long
+	if Dream.NEED.has(k): return Dream.is_(sim, Dream.NEED[k])
+	return k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free
+func open_build(on := "") -> void:
+	var again := tab == "build" and sheet.visible; var want_: String = advice(sim, main.touch)[1]
+	if on != "": shelf = on
+	elif not again and want_ != told and want_.begins_with("place:"): told = want_; shelf = shelf_of(want_.trim_prefix("place:"))      # open where the hint is pointing, once
+	var fine: Array = (["gather", "river"] + D.BUILD).filter(can_build); var most := 0; var full: Array = []
+	for g in SHELF:
+		var n := fine.filter(func(k): return shelf_of(k) == g[0]).size(); most = maxi(most, n)
+		if n > 0: full.append(g[0])
+	if not shelf in full: shelf = full[0]
+	var cols := 2 if W < 600 else 4; var v := _open(minf(W - 16, 780), "build"); _head(v, "Build"); live["cards"] = []; live["kinds"] = []; live["sums"] = 0; if again: sheet.modulate.a = 1.0
+	var tabs := box(false, 5); v.add_child(tabs)
+	for g in full: var b := button(g, GOLD if g == shelf else PAPER, func(): open_build(g), "", 16 if W < 600 else 18, Vector2(2, 8)); b.custom_minimum_size.y = 44; b.clip_text = false; grow(b); b.size_flags_stretch_ratio = 1.0; tabs.add_child(b)
+	var grid := GridContainer.new(); grid.columns = cols; grow(grid); grid.add_theme_constant_override("h_separation", 6); grid.add_theme_constant_override("v_separation", 6); v.add_child(grid)
+	grid.custom_minimum_size.y = ceili(most / float(cols)) * 66 - 6      # as tall as the fullest one, so the tabs stay under the thumb
+	var wide := (minf(W - 16, 780) - 24 - (cols - 1) * 6) / cols - 1.0
+	for k in fine.filter(func(q): return shelf_of(q) == shelf): grid.add_child(_card(k, wide))
 	_place_sheet()
+func _carded(k: String, there: Site) -> void:
+	if there: main.go(there.mid()); main.pick_site(there)
+	elif k in ["gather", "river"]: main.ui(k)
+	else: main.ui("place", k)
+func _card(k: String, wide: float) -> Button:
+	var tool_ := k in ["gather", "river"]; var got: Array = [] if tool_ else sim.of(k, false); var up := got.filter(func(s): return s.done).size(); var once: bool = k in ONCE and got.size() > 0
+	var b := button("", GREEN if tool_ else PAPER, _carded.bind(k, got[0] if once else null), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(wide, 60); b.name = "River" if k == "river" else k
+	var h := box(false, 5); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 6; h.offset_right = -6 if got.is_empty() else -34; b.add_child(h); grow(b)
+	var face := pic({"gather": "iaxe", "river": "iriver"}[k] if tool_ else Long.model(k, sim.era), 46); face.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(face)
+	var c := box(true, -3); c.alignment = BoxContainer.ALIGNMENT_CENTER; grow(c); h.add_child(c)
+	var says: String = {"gather": "Chop and dig", "river": "River and bridge"}[k] if tool_ else Long.title(k, sim.era); var room := wide - 66 - (0 if got.is_empty() else 30); var z := 16
+	while z > 13 and head_font.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > room: z -= 1
+	var nm := text(says, z, INK, head_font); nm.autowrap_mode = TextServer.AUTOWRAP_WORD; nm.add_theme_constant_override("line_spacing", -6); c.add_child(nm)
+	if tool_: return b
+	var pr := box(false, 1); c.add_child(pr); var ls: Array = []
+	if once: pr.add_child(text("Go and look" if up else "Going up", 14, SOFT))
+	elif k == sim.gift: pr.add_child(text("Free", 15, Color(0.66, 0.80, 0.45), head_font))
+	else:
+		for q in [["icoin", sim.price_of(k), "gold"], ["iwood", sim.wood_of(k), "wood"], ["istone", sim.stone_of(k), "stone"]]:
+			if q[1] > 0: pr.add_child(pic(q[0], 14)); var l := text(str(q[1]) + " ", 14, INK, head_font); pr.add_child(l); ls.append([l, q[2], q[1]])
+	if got.size():      # how many there are, and how many are still going up
+		var tag := PanelContainer.new(); tag.name = "Tag"; tag.mouse_filter = Control.MOUSE_FILTER_IGNORE; tag.add_theme_stylebox_override("panel", round_(GOLD if up else PLUM, 9, 0, Vector2(6, 0))); b.add_child(tag); tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); tag.offset_right = -4; tag.offset_left = -30; tag.offset_top = 4
+		var n := text(str(got.size()), 15, INK, head_font); n.name = "N"; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tag.add_child(n); tag.custom_minimum_size.x = 26
+	live.cards.append([ls, "" if once else k, h]); live.sums += got.size() * 1000 + up; live.kinds.append(k); return b
 
 func open_place(type: String) -> void:
 	var d: Dictionary = D.B[type]
@@ -457,7 +487,8 @@ func _live() -> void:
 		"build": 
 			for c in live.cards:
 				for q in c[0]: q[0].add_theme_color_override("font_color", INK if sim.get(q[1]) >= q[2] else ALARM)
-				c[2].modulate.a = 1.0 if sim.short(c[1]) == "" else 0.6
+				c[2].modulate.a = 1.0 if c[1] == "" or sim.short(c[1]) == "" else 0.6
+			if live.sums != live.kinds.reduce(func(n, k): return n + sim.of(k, false).size() * 1000 + sim.of(k).size(), 0): open_build()      # one has just gone up
 		"grow": live.dawn.text = "Dawn in %d seconds." % ceili(sim.to_dawn() / maxf(main.PACE[main.speed], 0.35))
 		"river":
 			live.off.visible = sim.digs.size() > 0; var idle: bool = sim.digs.values().has("bridge") and sim.wood < River.PLANK

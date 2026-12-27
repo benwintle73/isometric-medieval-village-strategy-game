@@ -22,7 +22,7 @@ func swipe(i: int, p: Vector2) -> void: var e := InputEventScreenDrag.new(); e.i
 func still() -> void:
 	await rest(); m.view.focus = m.view.want_focus; m.view.zoom = m.view.want_zoom; await get_tree().create_timer(1.2).timeout; m.view.focus = m.view.want_focus; await rest()
 func at(p: Vector2, h := 0.0) -> Vector2: return m.view.on_screen(Vector3(p.x, h, p.y))
-func press(label: String) -> void:
+func press(label: String, again := false) -> void:
 	for b in m.hud.root.find_children("*", "Button", true, false):
 		var words: Array = [b.text] + b.find_children("*", "Label", true, false).map(func(l): return l.text)
 		if b.is_visible_in_tree() and words.any(func(w): return w == label or (label.ends_with(" ") and w.begins_with(label))):
@@ -30,6 +30,10 @@ func press(label: String) -> void:
 			while up and not up is ScrollContainer: up = up.get_parent()
 			if up: up.ensure_control_visible(b); await rest()      # as a swipe would
 			await tap(b.get_global_rect().get_center()); return
+	if m.hud.tab == "build" and not again:      # on another shelf
+		for g in Hud.SHELF:
+			await press(g[0], true)
+			if m.hud.sheet.find_children("*", "Label", true, false).any(func(l): return l.text == label): await press(label, true); return
 	ok("button " + label, false)
 func _ready() -> void:
 	get_window().size = Vector2i(390, 700) if finger else Vector2i(1280, 720)
@@ -66,10 +70,16 @@ func _ready() -> void:
 	var f0: Vector2 = m.view.want_focus; m.ui("close"); await rest()
 	if not finger:
 		var pg := InputEventPanGesture.new(); pg.position = Vector2(640, 300); pg.delta = Vector2(6, 0); Input.parse_input_event(pg); await rest(); ok("two fingers look around", m.view.want_focus.distance_to(f0) > 0.5)
-		var z0: float = m.view.want_zoom; m.pad("zoom", 1.2, 0); ok("a pinch zooms", m.view.want_zoom > z0); m.view.want_zoom = z0; m.view.want_focus = f0; m.ui("tab", "build"); await rest()
-		var row: ScrollContainer = m.hud.sheet.find_children("*", "ScrollContainer", true, false)[0]; var hm := InputEventMouseMotion.new(); hm.position = row.get_global_rect().get_center(); hm.global_position = hm.position; Input.parse_input_event(hm); await rest(); m.pad("pan", 60, 0); await rest(); ok("and slide a list: %d" % row.scroll_horizontal, row.scroll_horizontal > 0 and m.view.want_focus == f0); m.ui("close"); await rest()
+		var z0: float = m.view.want_zoom; m.pad("zoom", 1.2, 0); ok("a pinch zooms", m.view.want_zoom > z0); m.view.want_zoom = z0; m.view.want_focus = f0; m.ui("close"); await rest()
 	m.ui("close"); await rest()
-	var n: int = m.sim.sites.size(); await press("Build"); await press("Hen House"); var free: Vector2 = m._spot_for("coop"); await still()
+	await press("Build"); await press("Homes"); var seen := {}
+	for g in Hud.SHELF:
+		await press(g[0]); await rest(6); var box_: Rect2 = m.hud.sheet.get_global_rect(); var out := 0
+		for kk in m.hud.live.kinds: seen[kk] = true; var tag: Node = m.hud.sheet.find_child(kk, true, false).find_child("Tag", true, false); if (tag.find_child("N", true, false).text if tag else "0") != str(m.sim.of(kk, false).size()): out += 100
+		for bb in m.hud.sheet.find_children("*", "Button", true, false): for l in [bb] + bb.find_children("*", "Label", true, false): if not box_.encloses(l.get_global_rect()) or not bb.get_global_rect().grow(1).encloses(l.get_global_rect()): out += 1
+		ok("shelf %s: all of it in view, and counted (%d)" % [g[0], out], out == 0 and get_viewport().get_visible_rect().encloses(box_))
+	ok("everything is on a shelf: %d" % seen.size(), D.BUILD.all(func(k): return seen.has(k) == m.hud.can_build(k)) and D.BUILD.all(func(k): return Hud.SHELF.any(func(g): return k in g[1])))
+	var n: int = m.sim.sites.size(); await press("Hen House"); var free: Vector2 = m._spot_for("coop"); await still()
 	if not finger: var h := InputEventMouseMotion.new(); h.position = at(free); h.global_position = h.position; Input.parse_input_event(h); await rest()
 	ok("spot is free", not m.hud.live.ok.disabled)
 	if finger: await press("Build ")

@@ -112,6 +112,7 @@ func h_at(p: Vector2) -> float:
 func _land() -> void:
 	var img := Image.create(D.S, D.S, false, Image.FORMAT_RGBA8)
 	for y in D.S: for x in D.S: img.set_pixel(x, y, _paint(sim.ground(Vector2i(x, y)), sim.beds.has(Vector2i(x, y))))
+	for t in sim.laid: if sim.ground(t) == Sim.PATH: img.set_pixel(t.x, t.y, Color(1, 0, 0, 0))
 	splat_img = img; splat_tex = ImageTexture.create_from_image(img)
 	for m in [ground_mat, water_mat]: m.set_shader_parameter("splat", splat_tex)
 	var n := D.S * 2; hs.resize((n + 1) * (n + 1)); lands.clear(); spans.clear(); lake = null; stale.clear()
@@ -152,7 +153,8 @@ func _span(t: Vector2i) -> void:
 	for a in River.ROUND.slice(0, 4): if Span.rail(sim, t, a): var r := MeshInstance3D.new(); r.mesh = Models.get_("rail"); r.rotation.y = -Vector2(a).angle(); n.add_child(r)
 func _dug(e: Dictionary) -> void:
 	var t: Vector2i = e.t; var n := D.S * 2; var was := splat_img.get_pixel(t.x, t.y); var bed := sim.beds.has(t); var c := _paint(e.g, bed); if not bed: c.a = was.a if not River.wet(e.g) else 0.0
-	splat_img.set_pixel(t.x, t.y, c); splat_tex.update(splat_img); if lake == null: _lake()
+	if e.g == Sim.PATH: c.r = 1.0
+	splat_img.set_pixel(t.x, t.y, c); splat_tex.update(splat_img); if lake == null and (River.wet(e.g) or bed): _lake()
 	for y in range(t.y * 2 - 1, t.y * 2 + 4): for x in range(t.x * 2 - 1, t.x * 2 + 4): if x >= 0 and y >= 0 and x <= n and y <= n: hs[y * (n + 1) + x] = h_at(Vector2(x, y) * 0.5)
 	for y in [-2, 2]: for x in [-2, 2]: var q: Vector2i = (t + Vector2i(x, y)).clampi(0, D.S - 1) / PART; stale[q] = true
 	if weeds.has(t): for q in weeds[t]: q[0].set_instance_transform(q[1], Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3(t.x, -9, t.y)))
@@ -251,20 +253,20 @@ func _sync_sites() -> void:
 	var live := {}
 	for s in sim.sites:
 		live[s.id] = true
-		var state: String = ("done" if s.done else "site" if s.begun else "pegs") + str(s.style) + "/" + str(s.size) + (str(s.tiers) + s.top if s.type == "folly" else "")
+		var state: String = "%d%s" % [s.turn, s.tile] + ("done" if s.done else "site" if s.begun else "pegs") + str(s.style) + "/" + str(s.size) + (str(s.tiers) + s.top if s.type == "folly" else "")
 		if not builds.has(s.id):
 			var n := Node3D.new(); n.position = Vector3(s.mid().x, 0, s.mid().y); add_child(n)
 			builds[s.id] = {"node": n, "state": "", "type": s.type}
 		var b: Dictionary = builds[s.id]
 		if b.state != state:
-			b.state = state
+			b.state = state; b.node.position = Vector3(s.mid().x, 0, s.mid().y); b.node.rotation.y = s.turn * PI / 2; var n0: Vector2i = s.size0()
 			for c in b.node.get_children(): c.queue_free()
 			var m := MeshInstance3D.new(); m.mesh = Models.get_(Home.model(s) if s.type != "folly" else "follybase", s.id); b.node.add_child(m); b["mesh"] = m
 			if s.type == "folly" and s.done: _pile(s, b)
 			if s.type == "hut" or s.type == "bakery" or not s.done: pass
 			if not s.begun: m.visible = false; b.node.add_child(_pegs(s))
 			elif not s.done:
-				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(s.w * 0.5, 1.0 if s.type != "field" else 0.25, s.h * 0.5); b.node.add_child(f)
+				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(n0.x * 0.5, 1.0 if s.type != "field" else 0.25, n0.y * 0.5); b.node.add_child(f)
 			elif s.type in ["hut", "bakery"]:
 				var fl: Vector3 = {"hut": [Vector3(-0.44, 2.30, -0.32), Vector3(-0.62, 2.55, 0), Vector3(-0.70, 3.05, 0), Vector3.ZERO], "bakery": [Vector3(0.78, 2.52, 0.52), Vector3(0.78, 2.70, -0.10), Vector3(1.06, 3.15, -0.10), Vector3(0.86, 1.5, -0.5)]}[s.type][s.style] if s.style >= 0 else Vector3.ZERO
 				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl + Vector3(0, [0.0, 0.0, 0.85][s.size], 0)))
@@ -274,6 +276,7 @@ func _sync_sites() -> void:
 			if s.type in D.PRETTY and s.done: var fl := MeshInstance3D.new(); b.node.add_child(fl); b["flora"] = fl; b["lv"] = -1
 			if s.type == "field": var sh := MeshInstance3D.new(); b.node.add_child(sh); sh.position = Vector3(1.6, 0.05, 1.55); b["sheaf"] = sh; b["sn"] = -1
 		if not s.done: b.mesh.scale.y = maxf(0.03, s.work / maxf(0.1, D.B[s.type].work))
+		elif s.fell and s.down > 0: b.mesh.scale = Vector3(1, maxf(0.05, 1.0 - s.down * 0.92), 1)
 		elif b.has("pop") and b.pop > 0: pass
 		else: b.mesh.scale = Vector3.ONE
 		if b.has("last"): b.last.scale.y = b.wide * (1.0 if not s.sow else clampf(s.hp / D.B.folly.hp, 0.06, 1.0))
@@ -291,7 +294,7 @@ func _sync_sites() -> void:
 var string_: StandardMaterial3D
 func _pegs(s: Site) -> Node3D:
 	if string_ == null: string_ = StandardMaterial3D.new(); string_.albedo_color = Color(0.95, 0.88, 0.70); string_.emission_enabled = true; string_.emission = Color(0.30, 0.26, 0.18)
-	var n := Node3D.new(); var x := s.w * 0.5 - 0.12; var z := s.h * 0.5 - 0.12
+	var n := Node3D.new(); var x := s.size0().x * 0.5 - 0.12; var z := s.size0().y * 0.5 - 0.12
 	for q in [Vector2(-x, -z), Vector2(x, -z), Vector2(x, z), Vector2(-x, z)]:
 		var p := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.045; c.bottom_radius = 0.03; c.height = 0.55; c.radial_segments = 7; p.mesh = c; p.position = Vector3(q.x, 0.27, q.y); var w := StandardMaterial3D.new(); w.albedo_color = Color(0.42, 0.28, 0.16); p.material_override = w; n.add_child(p)
 	for q in [[Vector3(0, 0.42, -z), Vector3(x * 2, 0.03, 0.03)], [Vector3(0, 0.42, z), Vector3(x * 2, 0.03, 0.03)], [Vector3(-x, 0.42, 0), Vector3(0.03, 0.03, z * 2)], [Vector3(x, 0.42, 0), Vector3(0.03, 0.03, z * 2)]]:
@@ -422,6 +425,18 @@ const SPARK := [Color(1.0, 0.35, 0.25), Color(1.0, 0.82, 0.35), Color(0.40, 1.0,
 func _rocket(e: Dictionary) -> void:
 	var a := Vector3(e.from.x, 0.3, e.from.y); var b := Vector3(e.at.x, randf_range(2.8, 5.2), e.at.y); var c: Color = SPARK[e.c]
 	shoot(a, b, Color(1.0, 0.85, 0.5) * 2.0, 0.6, 0.55, 0.0, func(): _sparks(b, c); if e.c % 2: _sparks(b, SPARK[(e.c + 3) % 7], 0.55))
+## A building going up: fire, then smoke, then planks coming down all over the place
+func _boom(at: Vector3, big: float) -> void:
+	burst(at, Color(1.0, 0.93, 0.70), 40, 4.0, 4.6); burst(at, Color(1.0, 0.55, 0.14), 70, 7.0, 3.6); burst(at + Vector3(0, 0.8, 0), Color(1.0, 0.72, 0.25), 50, 9.5, 1.5)
+	for q in 9:
+		var a := q * TAU / 9.0; burst(at + Vector3(cos(a), 0.25 * (q % 4), sin(a)) * big * 0.8, [Color(0.34, 0.30, 0.27), Color(0.50, 0.42, 0.33), Color(0.24, 0.22, 0.21)][q % 3], 14, 3.6, 2.6, "dust")
+	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.70, 0.35); l.omni_range = 16.0; l.light_energy = 7.0; l.position = at + Vector3(0, 2.0, 0); add_child(l); var tw := create_tween(); tw.tween_property(l, "light_energy", 0.0, 0.8); tw.tween_callback(l.queue_free)
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.30, 0.20, 0.12); wood.roughness = 1.0
+	for q in 22:
+		var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.07, 0.05, randf_range(0.35, 1.0)); m.mesh = bm; m.material_override = wood; add_child(m)
+		var a := randf() * TAU; var far_ := randf_range(1.2, 5.0); var high := randf_range(1.6, 5.0); var d := 0.55 + high * 0.17; var spin := Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)); var to := at + Vector3(cos(a) * far_, 0, sin(a) * far_)
+		var fly := func(k: float) -> void: m.position = Vector3(lerpf(at.x, to.x, k), at.y * (1.0 - k) + 0.04 + high * 4.0 * k * (1.0 - k), lerpf(at.z, to.z, k)); m.rotation = spin * k * d if k < 0.98 else Vector3(0, spin.y, 0)
+		fly.call(0.0); var t := create_tween(); t.tween_method(fly, 0.0, 1.0, d); t.tween_interval(randf_range(3.0, 6.0)); t.tween_property(m, "scale", Vector3.ONE * 0.01, 0.4); t.tween_callback(m.queue_free)
 func _sparks(at: Vector3, c: Color, k := 1.0) -> void:
 	var p := _bits(puff(true), 54, 1.7); p.one_shot = true; p.explosiveness = 0.98; p.position = at; _fade(p, Color(c, 1.0), false)
 	p.direction = Vector3.UP; p.spread = 180; p.initial_velocity_min = 2.6 * k; p.initial_velocity_max = 3.3 * k; p.damping_min = 1.6; p.damping_max = 2.2; p.gravity = Vector3(0, -1.1, 0); p.scale_amount_min = 1.6; p.scale_amount_max = 3.0
@@ -483,8 +498,8 @@ func refresh(dt: float, gs: float) -> void:
 		if smooth and olds.has(u.id) and olds[u.id].distance_squared_to(now) < 1.5: var g := olds[u.id].lerp(now, between) as Vector2; to = Vector3(g.x, 0, g.y)
 		p.ride = []
 		if u.anim == "ride" and u.task.has("on") and builds.has(u.task.b) and builds[u.task.b].has("fun"):
-			var b: Dictionary = builds[u.task.b]; var q := Playground.seat(b.fun, u.task, sim.time); p.ride = q; var k := smoothstep(0.0, 1.0, clampf(minf(sim.time - u.task.on, u.task.off - sim.time) / 0.5, 0.0, 1.0))
-			to = Vector3(u.pos.x, 0, u.pos.y).lerp(b.node.position + q[0] - Vector3(0, p.hip(), 0) * (1.0 if q[3] in ["swing", "seesaw", "whee"] else 0.0), k) + Vector3(0, 0.35 * sin(PI * k), 0)
+			var b: Dictionary = builds[u.task.b]; var q := Playground.seat(b.fun, u.task, sim.time); p.ride = q.duplicate(); p.ride[1] += b.node.rotation.y; var k := smoothstep(0.0, 1.0, clampf(minf(sim.time - u.task.on, u.task.off - sim.time) / 0.5, 0.0, 1.0))
+			to = Vector3(u.pos.x, 0, u.pos.y).lerp(b.node.position + q[0].rotated(Vector3.UP, b.node.rotation.y) - Vector3(0, p.hip(), 0) * (1.0 if q[3] in ["swing", "seesaw", "whee"] else 0.0), k) + Vector3(0, 0.35 * sin(PI * k), 0)
 		p.position = to if p.position.distance_to(to) > 3 else p.position.lerp(to, 1.0 - exp(-dt * 45.0))
 		p.visible = u.inside < 0 and (u.kind == "folk" or sim.seen(Vector2i(u.pos)))
 		p.due += dt
@@ -572,11 +587,11 @@ func _falls(dt: float) -> void:
 		if was < 0.93 and f.t >= 0.93: for i in 3: burst(f.at.origin + f.dir * (0.6 + i * 0.7) + Vector3(0, 0.2, 0), Color(0.42, 0.40, 0.24), 8, 1.8, 1.2, "dust")
 		if f.t > 2.8: f.n.queue_free(); falling.erase(f)
 
-func show_ghost(type: String, tile: Vector2i, ok: bool) -> void:
+func show_ghost(type: String, tile: Vector2i, ok: bool, turn := 0) -> void:
 	ghost.visible = type != ""
 	if type == "": return
 	ghost.mesh = Models.get_(Long.model(type, sim.era)); ghost.material_override = ghost_mat
-	ghost.position = Vector3(tile.x + D.B[type].w * 0.5, 0.03, tile.y + D.B[type].h * 0.5)
+	var n := Site.span(type, turn); ghost.position = Vector3(tile.x + n.x * 0.5, 0.03, tile.y + n.y * 0.5); ghost.rotation.y = turn * PI / 2
 	ghost_mat.set_shader_parameter("ghost_col", Color(0.45, 1.0, 0.45) if ok else Color(1.0, 0.25, 0.2))
 
 # ------------------------------------------------------------------ sparkle
@@ -628,6 +643,9 @@ func event(e: Dictionary) -> void:
 		"flirt": burst(v3.call(e.at, 1.25), Color(0.90, 0.36, 0.42), 7 if e.keen else 3, 0.6, 1.0, "dot", 0.0)
 		"poof": burst(v3.call(e.at, 0.4), Color(0.82, 0.70, 0.42), 26, 2.2, 0.9, "dust")
 		"rice": for i in 4: burst(v3.call(e.at + Vector2(randf_range(-0.8, 0.8), randf_range(-0.4, 0.8)), 1.6), [Color(1, 0.97, 0.88), Color(0.96, 0.55, 0.62), Color(1, 0.90, 0.60), Color(1, 1, 1)][i], 26, 2.6, 0.8, "dot")
+		"spark": burst(v3.call(e.at, 0.25), Color(1.0, 0.78, 0.30), 7, 1.8, 0.5)
+		"boom":
+			shake = 1.6; _boom(v3.call(e.at, 0.6), e.big)
 		"rocket": _rocket(e)
 		"merry": burst(v3.call(e.at, 1.2), Color(1.0, 0.86, 0.55), 10, 1.0, 1.0, "dot", 0.0)
 		"hearts": burst(v3.call(e.at, 1.0), Color(0.85, 0.30, 0.25), 9, 0.9, 1.0, "dot", 0.0)

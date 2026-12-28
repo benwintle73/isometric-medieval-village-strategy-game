@@ -1,6 +1,6 @@
 class_name River
 ## Water where there was none. You draw it, they dig it, and there is a bridge only where you ask for one.
-const TIME := {"dig": 3.0, "fill": 2.2, "bridge": 3.2, "down": 2.0}      # down: a bridge taken away again
+const TIME := {"dig": 3.0, "fill": 2.2, "bridge": 3.2, "down": 2.0, "path": 1.3, "unpath": 1.1}      # down: a bridge taken away again
 const PLANK := 4      # wood in a bridge you ask for
 const FAR := 26       # further round than this is as good as cut off
 static func wet(g: int) -> bool: return g == Sim.WATER or g == Sim.BRIDGE
@@ -37,10 +37,15 @@ static func why(s: Sim, t: Vector2i, k: String) -> String:
 	if t.x < 2 or t.y < 2 or t.x > D.S - 3 or t.y > D.S - 3: return "That is the edge of the world"
 	if not s.seen(t): return "Nobody has been there yet"
 	var g := s.ground(t)
+	if k == "unpath": return "" if s.laid.has(t) and g == Sim.PATH else "Nobody laid a path there"
+	if k == "path":
+		if g == Sim.PATH and s.laid.has(t): return "There is a path there"
+		if not g in [Sim.GRASS, Sim.SAND, Sim.PATH] and s.res_at(t) == "": return "A path would not stay there"
+		var o_ := s.at(t); return "The %s is in the way" % Long.title(o_.type, o_.style).to_lower() if o_ else ""
 	if k == "down": return "" if g == Sim.BRIDGE else "There is no bridge there"
 	if k == "bridge" and g == Sim.BRIDGE: return "There is a bridge there"
 	if k == "bridge": return "" if g in [Sim.WATER, Sim.DITCH] else "A bridge needs a river under it"
-	if k == "fill": return "" if s.dug.has(t) and (wet(g) or g == Sim.DITCH) else ("That water was here first" if wet(g) else "There is nothing to fill in")
+	if k == "fill": return "" if wet(g) or g == Sim.DITCH else "There is nothing to fill in"
 	if g == Sim.WATER: return "That is wet already"
 	if g == Sim.DITCH: return "That is dug already"
 	if g == Sim.BRIDGE: return "There is a bridge there"
@@ -48,7 +53,7 @@ static func why(s: Sim, t: Vector2i, k: String) -> String:
 	for b in s.sites: if b.type != "field" and b.door() == t: return "That is the way in to the %s" % Long.title(b.type, b.style).to_lower()
 	var o := s.at(t)
 	if o: return "The %s is in the way" % Long.title(o.type, o.style).to_lower()
-	if s.plans.any(func(p): return Rect2i(p.tile, Vector2i(D.B[p.type].w, D.B[p.type].h)).has_point(t)): return "Something is to be built there"
+	if s.plans.any(func(p): return Rect2i(p.tile, Site.span(p.type, p.get("turn", 0))).has_point(t)): return "Something is to be built there"
 	if s.items.any(func(i): return Vector2i(i.pos) == t): return "Something is lying there"
 	if s.units.any(func(u): return u.kind in ["nest", "crypt", "camp"] and u.alive and u.pos.distance_to(Vector2(t) + Vector2(0.5, 0.5)) < 1.8): return "Something is living there"
 	return ""
@@ -59,9 +64,10 @@ static func mark(s: Sim, t: Vector2i, k: String, on := true) -> String:
 	var e := why(s, t, k)
 	if e != "": return e
 	s.digs[t] = k; s.dig_t = s.time; if k == "bridge": s.turns[t] = Span.face(s, t)
-	if k == "dig" and s.res_at(t) != "": s.mark(t)      # that comes out first
+	if k in ["dig", "path"] and s.res_at(t) != "": s.mark(t)      # that comes out first
 	return ""
-static func off(s: Sim) -> void: for t in s.digs.keys(): mark(s, t, "", false)
+static func road(k: String) -> bool: return k in ["path", "unpath"]
+static func off(s: Sim, roads := false) -> void: for t in s.digs.keys(): if road(s.digs[t]) == roads: mark(s, t, "", false)
 static func clear_under(s: Sim, r: Rect2i) -> void: for t in s.digs.keys(): if r.has_point(t): s.digs.erase(t)
 
 ## Nothing dug or felled for a while, though there is some to do: what is left is where nobody can stand. They lean over with a long shovel
@@ -92,7 +98,7 @@ static func side(s: Sim, from: Vector2, t: Vector2i) -> Vector2i:
 	s.shut[t] = s.time + 12.0; return Vector2i(-1, -1)
 static func work(s: Sim, u: U, dt: float, slow: float) -> void:
 	var t := u.task; var k: String = s.digs.get(t.t, "")
-	u.doing = {"dig": "Digging a river", "fill": "Filling in a river", "bridge": "Building a bridge", "down": "Taking a bridge down"}.get(k, "")
+	u.doing = {"dig": "Digging a river", "fill": "Filling in a river", "bridge": "Building a bridge", "down": "Taking a bridge down", "path": "Laying a path", "unpath": "Taking up a path"}.get(k, "")
 	if k == "" or why(s, t.t, k) != "" or k == "bridge" and s.wood < PLANK:
 		if k != "" and k != "bridge": s.digs.erase(t.t)
 		s._task(u, {}); return
@@ -108,7 +114,7 @@ static func work(s: Sim, u: U, dt: float, slow: float) -> void:
 	var b := int(u.wait / 0.85); u.wait += dt * slow
 	if int(u.wait / 0.85) != b: s.ev("spade", {"at": c, "k": k})
 	if u.wait < TIME[k]: return
-	var tree := s.res_at(t.t) if k == "dig" else ""; if tree != "": s._cleared(u, t.t, tree)
+	var tree := s.res_at(t.t) if k in ["dig", "path"] else ""; if tree != "": s._cleared(u, t.t, tree)
 	if not stuck(s): s.dig_t = s.time
 	u.wait = 0; done(s, t.t, k); s.say(u, "mine", 0.05)
 	var n := job(s, u); s._task(u, n if n.size() and Vector2(n.t).distance_to(u.pos) < 7.0 else {})
@@ -126,17 +132,21 @@ static func cuts(s: Sim, t: Vector2i) -> bool:
 	s._a.set_point_solid(t, was); return bad
 static func done(s: Sim, t: Vector2i, k: String) -> void:
 	var g := s.ground(t); var to := Sim.WATER; s.digs.erase(t)
+	if k in ["path", "unpath"]:
+		if k == "path": s.laid[t] = g; s.count("paths", 1); to = Sim.PATH
+		else: to = s.laid[t]; s.laid.erase(t)
+		s.terrain[t.y * D.S + t.x] = to; s.easy(t); s.ev("dug", {"t": t, "at": Vector2(t) + Vector2(0.5, 0.5), "g": to}); return
 	if g == Sim.BRIDGE and k == "fill": s.wood += PLANK
 	if k == "bridge" and not s.turns.has(t): s.turns[t] = Span.face(s, t)
 	if k != "bridge": s.turns.erase(t)
-	if k == "fill": to = s.dug[t]; s.dug.erase(t); s.beds.erase(t)
+	if k == "fill": to = s.dug.get(t, Sim.GRASS); s.dug.erase(t); s.beds.erase(t)
 	elif k == "bridge": to = Sim.BRIDGE; s.wood -= PLANK
 	elif k == "down": s.wood += PLANK; to = Sim.DITCH if s.beds.has(t) else Sim.WATER
 	else:
 		if not s.dug.has(t) and not wet(g): s.dug[t] = g; s.count("dug", 1); s.beds[t] = 0.0; s.flow_t = maxf(s.flow_t, 0.3)
 		if s.beds.has(t): to = Sim.DITCH
 		if s.time - s.cut_t > D.DAY and cuts(s, t): s.cut_t = s.time; s.note("The river is in the way now. Put a bridge wherever you want one.", "bad", Vector2(t))
-	s.terrain[t.y * D.S + t.x] = to; s._a.set_point_solid(t, to in [Sim.WATER, Sim.DITCH]); s.shut.clear(); s._nice_t = -99.0
+	s.terrain[t.y * D.S + t.x] = to; s._a.set_point_solid(t, to in [Sim.WATER, Sim.DITCH]); s.easy(t); s.shut.clear(); s._nice_t = -99.0
 	if to in [Sim.WATER, Sim.DITCH]: s._keep_centre()
 	if to in [Sim.WATER, Sim.DITCH]:
 		for u in s.units:

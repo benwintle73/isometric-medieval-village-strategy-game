@@ -16,6 +16,8 @@ const PACE := [0.0, 0.3, 0.45, 0.6, 1.2, 3.0]
 const PACES := ["Stopped", "Slowest", "Slow", "Normal", "Fast", "Fastest"]
 var picked: Array = []
 var site_id := -1
+var facing := 0      # which way round the next one goes
+var last_put := ""
 var placing := ""
 var ghost := Vector2i.ZERO
 var ghost_float := Vector2.ZERO
@@ -373,6 +375,8 @@ func _event(e: Dictionary) -> void:
 		"hic": audio.play("hic", 0.6 * near.call(e.at), 0.10, 1.0)
 		"merry": audio.play("cheer", 0.45 * near.call(e.at), 0.05, 6.0)
 		"party": _party(e)
+		"fuse": audio.play("fire", 0.6 * near.call(e.at), 0.0, 2.0)
+		"boom": audio.play("boom", 1.0 * maxf(0.35, near.call(e.at)), 0.05); audio.play("timber", 0.7 * near.call(e.at), 0.1)
 		"rocket": audio.play("rocket%d" % (randi() % 2), 0.75 * maxf(0.2, near.call(e.at)), 0.10, 0.12)
 		"cluck": audio.play("cluck", 0.5 * near.call(e.at), 0.12, 1.0)
 		"howl": audio.play("howl", 0.7, 0.08, 4.0)
@@ -485,11 +489,13 @@ func ui(what: String, v = null) -> void:
 			else: sim.order(hands.map(func(u): return u.id), Vector2(t) + Vector2(0.5, 0.5))
 		"price": sim.price = v; hud.open_money()
 		"tax": sim.tax = v; hud.open_money()
-		"place": reset_ui(); placing = v; ghost_float = _spot_for(v); hud.open_place(v)
+		"place":
+			reset_ui(); if v != last_put: facing = 0
+			last_put = v; placing = v; ghost_float = _spot_for(v); hud.open_place(v)
 		"cancel": placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.open_build()
 		"confirm":
-			if sim.in_way(placing, ghost).size(): sim.plan(placing, ghost); audio.play("place"); placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.close(); return
-			var e := sim.place(placing, ghost)
+			if sim.in_way(placing, ghost, facing).size(): sim.plan(placing, ghost, facing); audio.play("place"); placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.close(); return
+			var e := sim.place(placing, ghost, facing)
 			if e == "": placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.close()
 			else: audio.play("bad", 0.6)
 		"train":
@@ -501,6 +507,12 @@ func ui(what: String, v = null) -> void:
 			var fb := sim.site(v)
 			if fb: fb.sort = (fb.sort + 1) % Flora.NAMES.size(); audio.play("scythe", 0.4); view.burst(Vector3(fb.mid().x, 0.4, fb.mid().y), Color(0.45, 0.34, 0.24), 10, 1.4, 0.7, "dust")
 		"sell": sim.sell(v); ui("close")
+		"fell": var fs := sim.site(v); if fs: Wreck.order(sim, fs); audio.play("pick"); ui("close")
+		"spare": var fs := sim.site(v); if fs: Wreck.leave(sim, fs); audio.play("click"); _reopen()
+		"facing": if placing != "" and not placing in Site.FIXED: facing = (facing + 1) % 4; audio.play("pick"); _ghost()
+		"turn":
+			var ts := sim.site(v)
+			if ts: var te := sim.turn_site(ts); if te != "": audio.play("bad"); hud.say(te + ".", "bad")
 		"spell":
 			if v in ["bless", "cow"]:
 				var c := _caster(v)
@@ -508,7 +520,7 @@ func ui(what: String, v = null) -> void:
 			else: spell = v; hud.open_aim(v)
 		"gather": reset_ui(); gathering = true; hud.open_gather()
 		"river": reset_ui(); river = v if v is String and v in River.TIME else "dig"; hud.open_river()
-		"river_off": River.off(sim); bridge = Vector2i(-1, -1); moving = false; hud.open_river(); audio.play("click")
+		"river_off": River.off(sim, river in ["path", "unpath"]); bridge = Vector2i(-1, -1); moving = false; hud.open_river(); audio.play("click")
 		"bridge": _bridge(v)
 		"gather_near":
 			var n := sim.mark_near(sim.start, v, 5); audio.play("pick" if n else "bad")
@@ -560,16 +572,15 @@ func _spot_for(k: String) -> Vector2:
 	var c := view.want_focus
 	if k == "fishing": return sim.by_water(c)
 	for i in 500:
-		var q := c + Vector2.from_angle(i * 2.4) * (0.45 if i < 200 else 0.9) * sqrt(i); var t := Vector2i((q - Vector2(D.B[k].w, D.B[k].h) * 0.5).round())
-		var e := sim.can_place(k, t)
+		var q := c + Vector2.from_angle(i * 2.4) * (0.45 if i < 200 else 0.9) * sqrt(i); var t := Vector2i((q - Vector2(Site.span(k, facing)) * 0.5).round())
+		var e := sim.can_place(k, t, false, false, facing)
 		if e == "" or e.begins_with("That "): return q
 	return c
 func _ghost(clicked := false) -> void:
 	if placing == "": return
-	var d: Dictionary = D.B[placing]
 	if not clicked and not touch and not hud.phone and _mouse_free(): ghost_float = view.ground_at(get_viewport().get_mouse_position())
-	ghost = Vector2i((ghost_float - Vector2(d.w, d.h) * 0.5).round())
-	var e := sim.can_place(placing, ghost); var clear := e != "" and sim.in_way(placing, ghost).size() > 0; view.show_ghost(placing, ghost, e == "" or clear)
+	ghost = Vector2i((ghost_float - Vector2(Site.span(placing, facing)) * 0.5).round())
+	var e := sim.can_place(placing, ghost, false, false, facing); var clear := e != "" and sim.in_way(placing, ghost, facing).size() > 0; view.show_ghost(placing, ghost, e == "" or clear, facing)
 	if hud.live.has("err"): hud.live.err.text = e + ". They will clear it first." if clear else e if e != "" else ("Tap or drag to move it, then press Build." if touch else "Click the ground to build it there. Esc to stop."); hud.live.err.add_theme_color_override("font_color", Hud.ALARM if e != "" and not clear else Hud.SOFT); hud.live.ok.disabled = e != "" and not clear
 func _mouse_free() -> bool: return get_viewport().gui_get_hovered_control() == null
 
@@ -870,6 +881,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				if placing != "" or spell != "" or gathering or river != "" or picked.size() or site_id >= 0 or hud.tab != "": ui("close"); view.show_ghost("", Vector2i.ZERO, true)
 				else: ui("menu")
 			KEY_B: ui("tab", "build")
+			KEY_R:
+				if placing != "": ui("facing")
+				elif site_open() and site_open().done: ui("turn", site_id)
 			KEY_H, KEY_HOME: ui("middle")
 			KEY_M: ui("tab", "map")
 			KEY_E: ui("tab", "army")

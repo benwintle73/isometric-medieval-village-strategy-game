@@ -218,7 +218,7 @@ func _head(v: Control, s: String, sub := "") -> void:
 	h.add_child(_x())
 
 ## Four to a page or so, and no sliding about. Anything not named here turns up under Homes
-const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "flowers", "garden", "green", "folly"]]]
+const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "path", "flowers", "garden", "green", "folly"]]]
 const ONCE := ["folly", "green"]
 var shelf := "Homes"
 var told := ""
@@ -226,7 +226,7 @@ func shelf_of(k: String) -> String:
 	for g in SHELF: if k in g[1]: return g[0]
 	return "Homes"
 func can_build(k: String) -> bool:
-	if k in ["gather", "river"]: return true
+	if k in ["gather", "river", "path"]: return true
 	if k in ["folly", "green", "inn"]: return sim.long
 	if Dream.NEED.has(k): return Dream.is_(sim, Dream.NEED[k])
 	return k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free
@@ -234,7 +234,7 @@ func open_build(on := "") -> void:
 	var again := tab == "build" and sheet.visible; var want_: String = advice(sim, main.touch)[1]
 	if on != "": shelf = on
 	elif not again and want_ != told and want_.begins_with("place:"): told = want_; shelf = shelf_of(want_.trim_prefix("place:"))      # open where the hint is pointing, once
-	var fine: Array = (["gather", "river"] + D.BUILD).filter(can_build); var most := 0; var full: Array = []
+	var fine: Array = (["gather", "river", "path"] + D.BUILD).filter(can_build); var most := 0; var full: Array = []
 	for g in SHELF:
 		var n := fine.filter(func(k): return shelf_of(k) == g[0]).size(); most = maxi(most, n)
 		if n > 0: full.append(g[0])
@@ -249,15 +249,16 @@ func open_build(on := "") -> void:
 	_place_sheet()
 func _carded(k: String, there: Site) -> void:
 	if there: main.go(there.mid()); main.pick_site(there)
+	elif k == "path": main.ui("river", "path")
 	elif k in ["gather", "river"]: main.ui(k)
 	else: main.ui("place", k)
 func _card(k: String, wide: float) -> Button:
-	var tool_ := k in ["gather", "river"]; var got: Array = [] if tool_ else sim.of(k, false); var up := got.filter(func(s): return s.done).size(); var once: bool = k in ONCE and got.size() > 0
+	var tool_ := k in ["gather", "river", "path"]; var got: Array = [] if tool_ else sim.of(k, false); var up := got.filter(func(s): return s.done).size(); var once: bool = k in ONCE and got.size() > 0
 	var b := button("", GREEN if tool_ else PAPER, _carded.bind(k, got[0] if once else null), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(wide, 60); b.name = "River" if k == "river" else k
 	var h := box(false, 5); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 6; h.offset_right = -6 if got.is_empty() else -34; b.add_child(h); grow(b)
-	var face := pic({"gather": "iaxe", "river": "iriver"}[k] if tool_ else Long.model(k, sim.era), 46); face.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(face)
+	var face := pic({"gather": "iaxe", "river": "iriver", "path": "ipath"}[k] if tool_ else Long.model(k, sim.era), 46); face.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(face)
 	var c := box(true, -3); c.alignment = BoxContainer.ALIGNMENT_CENTER; grow(c); h.add_child(c)
-	var says: String = {"gather": "Chop and dig", "river": "River and bridge"}[k] if tool_ else Long.title(k, sim.era); var room := wide - 66 - (0 if got.is_empty() else 30); var z := 16
+	var says: String = {"gather": "Chop and dig", "river": "River and bridge", "path": "Paths"}[k] if tool_ else Long.title(k, sim.era); var room := wide - 66 - (0 if got.is_empty() else 30); var z := 16
 	while z > 13 and head_font.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > room: z -= 1
 	var nm := text(says, z, INK, head_font); nm.autowrap_mode = TextServer.AUTOWRAP_WORD; nm.add_theme_constant_override("line_spacing", -6); c.add_child(nm)
 	if tool_: return b
@@ -282,7 +283,8 @@ func open_place(type: String) -> void:
 		bill.add_child(pic(q[0], 20)); var l := text(str(q[1]), 17, INK, head_font); bill.add_child(l); var o := text("of %d  " % sim.get(q[2]), 14, SOFT); bill.add_child(o); live.bill.append([l, o, q[1], q[2]])
 	if live.bill.is_empty(): bill.add_child(text("nothing", 17, INK, head_font))
 	live["err"] = fold(text("", 16, ALARM, bold_font)); v.add_child(live.err)
-	var r := box(false, 8); v.add_child(r); r.add_child(grow(button("Cancel", PAPER, func(): main.ui("cancel")))); live["ok"] = button("Build here" if type != sim.gift else "Build it, free", GREEN, func(): main.ui("confirm"), "ihammer", 20); grow(live.ok); r.add_child(live.ok)
+	var r := box(false, 8); v.add_child(r); r.add_child(grow(button("Cancel", PAPER, func(): main.ui("cancel")))); if not type in Site.FIXED: r.add_child(grow(button("Turn", BLUE, func(): main.ui("facing"))))
+	live["ok"] = button("Build here" if type != sim.gift else "Build it, free", GREEN, func(): main.ui("confirm"), "ihammer", 20); grow(live.ok); r.add_child(live.ok)
 	_place_sheet()
 
 func open_gather() -> void:
@@ -293,8 +295,9 @@ func open_gather() -> void:
 	_place_sheet()
 
 func open_river() -> void:
-	var ks := ["dig", "bridge", "fill"]; var v := _open(520, "river"); _head(v, "River", {"dig": ("Draw with one finger" if main.touch else "Hold the button and draw") + " from water and it fills by itself. Brown has to wait for rain.", "bridge": "Now tap where it should go." if main.moving else "Drag it to move it, or use the buttons." if main.bridge.x >= 0 else "Tap a river to put a bridge across it. Tap a bridge to change it.", "fill": "Draw over a river you dug to fill it back in."}[main.river])
-	v.add_child(seg(["Dig", "Bridge", "Fill in"], ks.find(main.river), func(i): main.ui("river", ks[i]), GREEN))
+	var ks := ["dig", "bridge", "fill"]; var v := _open(520, "river"); _head(v, "Path" if main.river in ["path", "unpath"] else "River", {"path": ("Draw with one finger" if main.touch else "Hold the button and draw") + ". People walk faster on a path, and go out of their way to use one.", "unpath": "Draw over a path you laid to take it up.", "dig": ("Draw with one finger" if main.touch else "Hold the button and draw") + " from water and it fills by itself. Brown has to wait for rain.", "bridge": "Now tap where it should go." if main.moving else "Drag it to move it, or use the buttons." if main.bridge.x >= 0 else "Tap a river to put a bridge across it. Tap a bridge to change it.", "fill": "Draw over any water and they will fill it in."}[main.river])
+	var road: bool = main.river in ["path", "unpath"]; if road: ks = ["path", "unpath"]
+	v.add_child(seg(["Lay", "Take up"] if road else ["Dig", "Bridge", "Fill in"], ks.find(main.river), func(i): main.ui("river", ks[i]), GREEN))
 	if main.river == "bridge" and main.bridge.x >= 0:
 		var going: bool = sim.digs.get(main.bridge, "") == "down"
 		for q in ([[["Keep it", "keep", GREEN]]] if going else [[["Turn", "turn", BLUE], ["Move", "move", GOLD if main.moving else BLUE], ["Remove", "down", RED]], [["Wider", "wide", PAPER], ["Narrower", "thin", PAPER]]]):
@@ -477,7 +480,10 @@ func open_site(s: Site) -> void:
 	if s.type == "folly" and s.done and Folly.full(s) and not s.sow:
 		for k in Folly.TOPS: if k != s.top: r.add_child(grow(button(Folly.TOPS[k], GREEN, func(): main.ui("crown", [s.id, k]), "", 17, Vector2(8, 9))))
 	if sim.can_upgrade(s): live["up"] = button("Upgrade now  %d" % sim.upgrade_price(s), GREEN, func(): main.ui("upgrade", s.id), "icoin", 18, Vector2(12, 9)); grow(live.up); r.add_child(live.up)
-	r.add_child(button("Sell  %d" % (int(d.cost * 0.5) if s.done else Long.price(s.type, s.style)), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
+	if s.done and s.fell == 0 and not s.type in Site.FIXED: r.add_child(button("Turn", BLUE, func(): main.ui("turn", s.id), "", 17, Vector2(12, 9)))
+	if not s.done: r.add_child(button("Call it off  %d" % Long.price(s.type, s.style), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
+	elif s.fell == 0: r.add_child(button("Pull down  %d" % Wreck.pay(s), RED, func(): main.ui("fell", s.id), "icoin", 17, Vector2(12, 9)))
+	elif s.fuse <= 0: r.add_child(button("Leave it up", GREEN, func(): main.ui("spare", s.id), "", 17, Vector2(12, 9)))
 	_place_sheet()
 
 func _live() -> void:
@@ -490,6 +496,9 @@ func _live() -> void:
 				c[2].modulate.a = 1.0 if c[1] == "" or sim.short(c[1]) == "" else 0.6
 			if live.sums != live.kinds.reduce(func(n, k): return n + sim.of(k, false).size() * 1000 + sim.of(k).size(), 0): open_build()      # one has just gone up
 		"grow": live.dawn.text = "Dawn in %d seconds." % ceili(sim.to_dawn() / maxf(main.PACE[main.speed], 0.35))
+		"river" when main.river in ["path", "unpath"]:
+			var todo: int = sim.digs.values().filter(River.road).size(); live.off.visible = todo > 0
+			live.n.text = "%d to do." % todo if todo else ("%d laid so far." % sim.laid.size() if sim.laid.size() else "It costs nothing but their knees.")
 		"river":
 			live.off.visible = sim.digs.size() > 0; var idle: bool = sim.digs.values().has("bridge") and sim.wood < River.PLANK
 			live.n.text = ("Not enough wood for the bridge." if idle else "%d to do." % sim.digs.size()) + ("  Brown is not joined to water." if sim.digs.values().has("dig") and sim.digs.keys().any(func(q): return sim.digs[q] == "dig" and not over.fed.has(q)) else "") if sim.digs.size() else "%d dry. Join it to water, or wait for rain." % sim.beds.size() if sim.beds.size() else "%d dug so far." % sim.dug.size() if sim.dug.size() else "4 wood for every square of it." if main.river == "bridge" else "Two fingers move the view." if main.touch else "There are no bridges unless you put them in."
@@ -548,6 +557,7 @@ func _live() -> void:
 					"flowers", "garden": a = (Flora.NAMES[s.sort] + ". " + Flora.SAYS[s.sort]) if s.type == "flowers" else "%s, %s and two more." % [Flora.NAMES[s.sort], Flora.NAMES[(s.sort + 1) % 7].to_lower()]; a += " Back in spring." if sim.season() == 3 else (" Just planted." if s.raw < 0.5 else " In flower." if sim.season() < 2 else "")
 					_: a = Long.words(s.type, s.style)
 				if s.hp < D.B[s.type].hp * 0.95 and not s.type in ["field", "folly"]: a += " Damaged."
+			if s.fell: a = "Somebody has lit something. Stand back!" if s.fuse > 0 else ("Coming down. %d%% of it so far." % int(s.down * 100) if s.fell == 1 else "Coming down. Somebody has gone to fetch a barrel.")
 			live.about.text = a
 			if live.has("chip"): live.chip.disabled = sim.gold < Home.chip(s) or Home.chip(s) <= 0; live.chip.visible = s.size < 2
 			if live.has("storey"): live.storey.disabled = Folly.short(sim, s) != ""
@@ -1160,13 +1170,13 @@ class Over extends Control:
 				var ar := PackedVector2Array(); for c in [Vector2(-6, -22), Vector2(6, -22), Vector2(6, -6), Vector2(14, -6), Vector2(0, 12), Vector2(-14, -6), Vector2(-6, -6)]: ar.append(p + ((c + Vector2(0, 5)) * q[0] + Vector2(0, -5)).rotated(turn))
 				draw_colored_polygon(ar, q[1])
 		for q in s.plans:
-			var d: Dictionary = D.B[q.type]; var ps := PackedVector2Array()
-			for c in [Vector2(0, 0), Vector2(d.w, 0), Vector2(d.w, d.h), Vector2(0, d.h), Vector2(0, 0)]: ps.append(v.on_screen(Vector3(q.tile.x + c.x, 0.05, q.tile.y + c.y)))
+			var d := Site.span(q.type, q.get("turn", 0)); var ps := PackedVector2Array()
+			for c in [Vector2(0, 0), Vector2(d.x, 0), Vector2(d.x, d.y), Vector2(0, d.y), Vector2(0, 0)]: ps.append(v.on_screen(Vector3(q.tile.x + c.x, 0.05, q.tile.y + c.y)))
 			draw_polyline(ps, Color(0.98, 0.86, 0.5, 0.8), 2.0, true)
 		for q in s.digs:
 			var ps := PackedVector2Array(); for c in [Vector2(0.06, 0.06), Vector2(0.94, 0.06), Vector2(0.94, 0.94), Vector2(0.06, 0.94)]: ps.append(v.on_screen(Vector3(q.x + c.x, 0.04, q.y + c.y)))
 			if not Rect2(Vector2.ZERO, size).grow(40).has_point(ps[0]): continue
-			var dc: Color = {"dig": Color(0.30, 0.68, 0.90) if fed.has(q) else Color(0.62, 0.38, 0.16), "bridge": Color(0.95, 0.75, 0.35), "down": Color(0.80, 0.25, 0.18), "fill": Color(0.62, 0.42, 0.25)}[s.digs[q]]
+			var dc: Color = {"dig": Color(0.30, 0.68, 0.90) if fed.has(q) else Color(0.62, 0.38, 0.16), "bridge": Color(0.95, 0.75, 0.35), "down": Color(0.80, 0.25, 0.18), "fill": Color(0.62, 0.42, 0.25), "path": Color(0.85, 0.70, 0.45), "unpath": Color(0.80, 0.25, 0.18)}[s.digs[q]]
 			draw_colored_polygon(ps, Color(dc, 0.5)); ps.append(ps[0]); draw_polyline(ps, Color(dc.lightened(0.25), 0.9), 1.5, true)
 		if hud.main.river == "bridge":
 			var lift: Dictionary = hud.main.lift; var sel := Span.whole(s, hud.main.bridge)

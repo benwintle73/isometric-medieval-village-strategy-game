@@ -29,7 +29,7 @@ static func tick(s: Sim) -> void:
 	s.call_t -= 0.5
 	if s.plumb == 0 and s.folk().size() >= 12 and s.of("gym", false).is_empty() and s.of("beauty", false).is_empty() and s.caller.is_empty(): s.plumb = 1; s.caller = {"k": "plumb"}
 	if s.caller.is_empty() and s.call_t <= 0 and not s.night(): s.call_t = D.DAY * s.dice.randf_range(6, 9); _somebody(s)
-	if s.caller.size(): s.ev("caller")
+	if s.caller.size() and not s.sites.any(func(b): return b.fuse > 0): s.ev("caller")
 	if s.dream.is_empty(): return
 	if goals(s).all(func(g): return g[1] >= g[2]):
 		var n: int = [120, 250, 600][step(s)]; s.gold += n; s.earned += n; s.dream.n += 1; s.ev("jobdone")

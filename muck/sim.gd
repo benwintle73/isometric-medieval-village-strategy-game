@@ -350,10 +350,13 @@ func _grid() -> void:
 	for y in D.S: for x in D.S:
 		var t := ground(Vector2i(x, y))
 		if t in [WATER, ROCK, TREE, DITCH]: _a.set_point_solid(Vector2i(x, y))
-		elif t == PATH: pass
+		elif t == PATH: easy(Vector2i(x, y))
 	for s in sites: _block(s, true)
 	for i in items: if i.t == "trap" and i.seen: _a.set_point_solid(Vector2i(i.pos))
 
+## A path that somebody laid is quicker to walk on, so people will go a little out of their way for it
+func easy(t: Vector2i) -> void: _a.set_point_weight_scale(t, 0.62 if ground(t) == PATH and laid.has(t) else 1.0)
+var laid := {}      # tile -> what was there before
 func _block(s: Site, on: bool) -> void:
 	if s.type in D.PENS:
 		_a.fence(s, on)
@@ -361,7 +364,8 @@ func _block(s: Site, on: bool) -> void:
 	if not on: shut.clear()
 	for y in s.h: for x in s.w:
 		var t := s.tile + Vector2i(x, y)
-		if s.type in D.FLAT: _a.set_point_weight_scale(t, 5.0 if on else 1.0)
+		if s.type in D.FLAT and on: _a.set_point_weight_scale(t, 5.0)
+		elif s.type in D.FLAT: easy(t)
 		else: _a.set_point_solid(t, on)
 
 func _reach(p: Vector2, q: Vector2) -> bool:
@@ -433,12 +437,12 @@ func _item(t: String, p: Vector2) -> void:
 	items.append({"id": next, "t": t, "pos": p, "seen": t != "trap"})
 	next += 1
 
-func _put(type: String, t: Vector2i, done := false) -> Site:
-	if can_place(type, t, done) != "": return null
+func _put(type: String, t: Vector2i, done := false, turn := 0) -> Site:
+	if can_place(type, t, done, false, turn) != "": return null
 	var s := Site.new()
 	var d: Dictionary = D.B[type]
 	s.id = next; next += 1
-	s.type = type; s.tile = t; s.w = d.w; s.h = d.h; s.hp = d.hp
+	s.type = type; s.tile = t; s.turn = turn; var wide := Site.span(type, turn); s.w = wide.x; s.h = wide.y; s.hp = d.hp
 	s.done = done or d.work == 0; s.style = era; s.begun = s.done
 	if type == "field":
 		for i in 16: s.crop.append(-1.0)
@@ -473,7 +477,7 @@ func mark(t: Vector2i, on := true) -> void:
 	if on and res_at(t) != "" and seen(t): marks[t] = true
 	elif not on:
 		marks.erase(t)
-		plans = plans.filter(func(p): return not Rect2i(p.tile, Vector2i(D.B[p.type].w, D.B[p.type].h)).has_point(t))
+		plans = plans.filter(func(p): return not Rect2i(p.tile, Site.span(p.type, p.get("turn", 0))).has_point(t))
 ## Marks the n nearest, and says how many it found
 func mark_near(p: Vector2, kind: String, n: int) -> int:
 	var all: Array = []
@@ -520,21 +524,21 @@ func short(type: String) -> String:
 	if stone < d.stone: return "That needs %d stone. Break some rocks" % d.stone
 	return ""
 ## Trees or rocks standing where this would go, if they are all that is wrong with the spot
-func in_way(type: String, t: Vector2i) -> Array:
-	var o: Array = []
-	for y in D.B[type].h: for x in D.B[type].w: if res_at(t + Vector2i(x, y)) != "": o.append(t + Vector2i(x, y))
-	var gate := t + Vector2i(D.B[type].w / 2, D.B[type].h)
+func in_way(type: String, t: Vector2i, turn := 0) -> Array:
+	var o: Array = []; var n := Site.span(type, turn)
+	for y in n.y: for x in n.x: if res_at(t + Vector2i(x, y)) != "": o.append(t + Vector2i(x, y))
+	var gate := Site.door_of(type, t, turn)
 	if type in D.PENS and res_at(gate) != "": o.append(gate)      # in front of the gate
-	return o if o.size() and can_place(type, t, false, true) == "" else []
-func plan(type: String, t: Vector2i) -> void:
-	for q in in_way(type, t): marks[q] = true
-	plans.append({"type": type, "tile": t})
+	return o if o.size() and can_place(type, t, false, true, turn) == "" else []
+func plan(type: String, t: Vector2i, turn := 0) -> void:
+	for q in in_way(type, t, turn): marks[q] = true
+	plans.append({"type": type, "tile": t, "turn": turn})
 	note("The %s goes up once that is cleared." % Long.title(type, era).to_lower(), "")
 ## Nobody can get at it yet, or could get in once it was up: the shortest way through the trees to the door is marked too. How many more that is, or -1 if there is water all round
 func _cut_in(p: Dictionary) -> int:
-	var d: Dictionary = D.B[p.type]; var me := Rect2i(p.tile, Vector2i(d.w, d.h)); var door := Vector2i(p.tile.x + d.w / 2, p.tile.y + d.h)
+	var d := Site.span(p.type, p.get("turn", 0)); var me := Rect2i(p.tile, d); var door := Site.door_of(p.type, p.tile, p.get("turn", 0))
 	var from := {door: door}; var q: Array = [door]; var i := 0; var mine_: Array = []      # not by walking over where it is going to be
-	for y in d.h: for x in d.w: var e: Vector2i = me.position + Vector2i(x, y); if open(e): mine_.append(e); _a.set_point_solid(e)
+	for y in d.y: for x in d.x: var e: Vector2i = me.position + Vector2i(x, y); if open(e): mine_.append(e); _a.set_point_solid(e)
 	var home_ := _isle(Vector2i(_free_near(start)))
 	for e in mine_: _a.set_point_solid(e, false)
 	while i < q.size() and i < 1500:
@@ -551,16 +555,16 @@ func _cut_in(p: Dictionary) -> int:
 	return -1
 func _try_plans() -> void:
 	for p in plans.duplicate():
-		var left := in_way(p.type, p.tile); var why_ := ""
+		var left := in_way(p.type, p.tile, p.get("turn", 0)); var why_ := ""
 		if left.size():
 			if left.any(func(q): return _stand(start, q).x >= 0) or marks.keys().any(func(q): return _stand(start, q).x >= 0): continue
 			if _cut_in(p) >= 0: continue
 			why_ = "Nobody can get to it"
 		else:
-			why_ = can_place(p.type, p.tile, false, true)
+			why_ = can_place(p.type, p.tile, false, true, p.get("turn", 0))
 			if why_ == "":
 				if short(p.type) != "": continue
-				why_ = place(p.type, p.tile)
+				why_ = place(p.type, p.tile, p.get("turn", 0))
 				if why_.begins_with("Nobody could get") and _cut_in(p) > 0: continue
 		plans.erase(p); for q in left: marks.erase(q)
 		if why_ != "": note("The %s that was planned will not go up. %s." % [Long.title(p.type, era).to_lower(), why_], "bad", Vector2(p.tile))
@@ -570,51 +574,51 @@ func _try_plans() -> void:
 func price_of(type: String) -> int: return 0 if type == gift else Long.price(type, era) * (2 if dear.get("type", "") == type and day() < dear.until else 1)
 func wood_of(type: String) -> int: return 0 if type == gift else D.B[type].wood
 func stone_of(type: String) -> int: return 0 if type == gift else D.B[type].stone
-func can_place(type: String, t: Vector2i, early := false, clearing := false) -> String:
-	var d: Dictionary = D.B[type]
+func can_place(type: String, t: Vector2i, early := false, clearing := false, turn := 0) -> String:
+	var d := Site.span(type, turn); var way_in := Site.door_of(type, t, turn)
 	if type in ["folly", "green"] and of(type, false).size(): return "One %s is plenty" % Long.title(type, era)
-	for y in range(-1, d.h + 1): for x in range(-1, d.w + 1):
+	for y in range(-1, d.y + 1): for x in range(-1, d.x + 1):
 		var q := t + Vector2i(x, y)
-		var inner: bool = x >= 0 and y >= 0 and x < d.w and y < d.h
+		var inner: bool = x >= 0 and y >= 0 and x < d.x and y < d.y
 		if inner and not in_map(q): return "Off the edge of the world"
 		if inner and not early and not seen(q): return "Nobody has been there yet"
 		if inner and not ground(q) in [GRASS, SAND, PATH] and not (clearing and res_at(q) != ""): return {"wood": "Trees in the way", "stone": "Rocks in the way"}.get(res_at(q), "Nothing can be built there")
 		if inner and not early and not type in D.FLAT and not type in D.PRETTY and Span.lands(self, q): return "A bridge comes down there"
-		if type in D.PENS and not early and q == t + Vector2i(d.w / 2, d.h) and (not in_map(q) or not ground(q) in [GRASS, SAND, PATH]) and not (clearing and res_at(q) != ""): return "The gate would be blocked"
+		if type in D.PENS and not early and q == way_in and (not in_map(q) or not ground(q) in [GRASS, SAND, PATH]) and not (clearing and res_at(q) != ""): return "The gate would be blocked"
 		var o := at(q)
-		if o and (inner or not type in D.PRETTY and not o.type in D.PRETTY or q == t + Vector2i(d.w / 2, d.h) and not type in D.PRETTY): return "Too close to the %s" % Long.title(o.type, o.style).to_lower()
+		if o and (inner or not type in D.PRETTY and not o.type in D.PRETTY or q == way_in and not type in D.PRETTY): return "Too close to the %s" % Long.title(o.type, o.style).to_lower()
 	if type in D.PRETTY and not early and not clearing:      # somebody has to come and water it, and not over a fence
-		var ways: Array = [t + Vector2i(d.w / 2, d.h)]
-		if not open(ways[0]): ways = [t + Vector2i(-1, 0), t + Vector2i(d.w, 0), t + Vector2i(0, -1)]      # the same ones as in _beside
+		var ways: Array = [way_in]
+		if not open(ways[0]): ways = [t + Vector2i(-1, 0), t + Vector2i(d.x, 0), t + Vector2i(0, -1), t + Vector2i(0, d.y)]      # the same ones as in _beside
 		var mine_: Array = []      # not by walking over where it is going to be
-		for y in d.h: for x in d.w: var q := t + Vector2i(x, y); if open(q): mine_.append(q); _a.set_point_solid(q)
+		for y in d.y: for x in d.x: var q := t + Vector2i(x, y); if open(q): mine_.append(q); _a.set_point_solid(q)
 		var fine: bool = ways.any(_by_foot)
 		for q in mine_: _a.set_point_solid(q, false)
 		if not fine: return "Nobody could get to it"
 	if type in D.PRETTY and not early:      # right up against the walls, but people have to get in and out
-		var me := Rect2i(t, Vector2i(d.w, d.h)); var by: Array = sites.filter(func(o): return not o.type in D.PRETTY and Rect2i(o.tile, Vector2i(o.w, o.h)).grow(2).intersects(me))
+		var me := Rect2i(t, d); var by: Array = sites.filter(func(o): return not o.type in D.PRETTY and Rect2i(o.tile, Vector2i(o.w, o.h)).grow(2).intersects(me))
 		for o in by: if me.has_point(o.door()): return "That is the way into the %s" % Long.title(o.type, o.style).to_lower()
 		if by.size() and not clearing:
 			var shut_: Array = []
-			for y in d.h: for x in d.w: var q := t + Vector2i(x, y); if open(q): shut_.append(q); _a.set_point_solid(q)
+			for y in d.y: for x in d.x: var q := t + Vector2i(x, y); if open(q): shut_.append(q); _a.set_point_solid(q)
 			var stuck: Array = by.filter(func(o): return open(o.door()) and not _by_foot(o.door()))
 			for q in shut_: _a.set_point_solid(q, false)
 			stuck = stuck.filter(func(o): return _by_foot(o.door()))      # unless it was no better before
 			if stuck.size(): return "Nobody could get into the %s" % Long.title(stuck[0].type, stuck[0].style).to_lower()
 	if not type in D.PRETTY and not early and not clearing:      # nobody should ever have to climb a fence
-		var me := Site.new(); me.id = -7; me.type = type; me.tile = t; me.w = d.w; me.h = d.h; var gates: Array = sites.filter(func(o): return o.type != "field" and Rect2i(o.tile, Vector2i(o.w, o.h)).grow(4).intersects(Rect2i(t, Vector2i(d.w, d.h)))).map(func(o): return o.door()).filter(func(g): return open(g) and not Rect2i(t, Vector2i(d.w, d.h)).has_point(g))
+		var me := Site.new(); me.id = -7; me.type = type; me.tile = t; me.w = d.x; me.h = d.y; me.turn = turn; var gates: Array = sites.filter(func(o): return o.type != "field" and Rect2i(o.tile, Vector2i(o.w, o.h)).grow(4).intersects(Rect2i(t, d))).map(func(o): return o.door()).filter(func(g): return open(g) and not Rect2i(t, d).has_point(g))
 		var shut_: Array = []
 		var had: Dictionary = _a.gates.duplicate()
 		if type in D.PENS: _a.fence(me, true); gates.append(me.door())
 		else:
-			for y in d.h: for x in d.w: var q := t + Vector2i(x, y); if open(q): shut_.append(q); _a.set_point_solid(q)
+			for y in d.y: for x in d.x: var q := t + Vector2i(x, y); if open(q): shut_.append(q); _a.set_point_solid(q)
 			if type != "field" and open(me.door()): gates.append(me.door())
 		var stuck: Array = gates.filter(func(g): return not _by_foot(g))
 		if type in D.PENS: _a.fence(me, false); _a.gates = had; _a.fenced = had.size() > 0
 		for q in shut_: _a.set_point_solid(q, false)
 		if stuck.any(func(g): return g == me.door() or _by_foot(g)): return "Nobody could get to the %s" % ("gate" if type in D.PENS or stuck.any(func(g): return had.has(g)) else "door")
 	if type == "fishing" and not early and _shore(Vector2(t) + Vector2.ONE).is_empty(): return "Too far from the water"
-	return "" if early or clearing else short(type)
+	return "" if early or clearing or turning else short(type)
 
 ## Can you get there from the middle of the village without climbing anything?
 func _by_foot(g: Vector2i) -> bool:
@@ -645,10 +649,35 @@ func by_water(c: Vector2) -> Vector2:
 	return c
 func near_water() -> bool: return not _shore(start, 22).is_empty()
 
-func place(type: String, t: Vector2i) -> String:
-	var e := can_place(type, t)
+var turning := false      # it is only being turned round, so nobody pays
+## Round to the next way that fits. "" when it did
+func turn_site(s: Site) -> String:
+	if s.type in Site.FIXED: return "It is the same all the way round"
+	if s.fell: return "It is coming down"
+	var was := [s.tile, s.w, s.h, s.turn]; var i := sites.find(s); var spot := Vector2i(-1, -1); var to := s.turn; var c := s.mid()
+	sites.remove_at(i); _block(s, false); _where_n = Vector2i(-1, -1); turning = true
+	for q in [1, 2, 3]:
+		to = (int(was[3]) + q) % 4; var n := Site.span(s.type, to); var best := 9.0
+		for y in [0, 1, -1]: for x in [0, 1, -1]:
+			var t := Vector2i((c - Vector2(n) * 0.5).round()) + Vector2i(x, y); var far_ := (Vector2(t) + Vector2(n) * 0.5).distance_to(c)
+			if far_ < best and can_place(s.type, t, false, false, to) == "" and (s.type in D.PENS or open(Site.door_of(s.type, t, to))): best = far_; spot = t
+		if spot.x >= 0: break
+	turning = false
+	if spot.x >= 0: s.tile = spot; s.turn = to; var n := Site.span(s.type, to); s.w = n.x; s.h = n.y
+	sites.insert(i, s); _where_n = Vector2i(-1, -1); _block(s, true)
+	if spot.x < 0: return "There is no room to turn it"
+	River.clear_under(self, Rect2i(s.tile, Vector2i(s.w, s.h)))
+	for u in units:
+		if not u.alive: continue
+		if u.inside < 0 and not s.type in D.FLAT and Rect2(Vector2(s.tile), Vector2(s.w, s.h)).has_point(u.pos): u.pos = _free_near(u.pos); u.path = []; u.goal = Vector2i(-1, -1)
+		elif s.type in D.PENS and u.home == s.id and at(Vector2i(u.pos)) != s: u.pos = s.mid() + Vector2(dice.randf_range(-0.8, 0.8), dice.randf_range(-0.6, 0.6)); u.path = []; u.goal = Vector2i(-1, -1); u.hold = Vector2(-1, -1)
+		elif u.path.size() or u.task.get("b", -1) == s.id: u.path = []; u.goal = Vector2i(-1, -1); if u.kind in ["vicar", "doctor", "undertaker", "witch"]: u.hold = Vector2(-1, -1)
+	if s.type == "cemetery": for g in graves: if g.get("s", -1) == s.id: g.pos = s.mid() + Site.spun(g.pos - (Vector2(was[0]) + Vector2(was[1], was[2]) * 0.5), s.turn - int(was[3]))
+	_keep_centre(); shut.clear(); ev("rebuilt", {"id": s.id, "at": s.mid()}); return ""
+func place(type: String, t: Vector2i, turn := 0) -> String:
+	var e := can_place(type, t, false, false, turn)
 	if e != "": return e
-	var s := _put(type, t); River.clear_under(self, Rect2i(s.tile, Vector2i(s.w, s.h)))
+	var s := _put(type, t, false, turn); River.clear_under(self, Rect2i(s.tile, Vector2i(s.w, s.h)))
 	s.paid = price_of(type); gold -= s.paid; wood -= wood_of(type); stone -= stone_of(type)
 	if type == gift: gift = ""; s.gift = true
 	for u in units:      # whoever is standing there stays there, until somebody comes and moves them on
@@ -849,7 +878,7 @@ func step(dt: float) -> void:
 			"witch": Hag.walk(self, u, dt)
 			"guest": Town.walk(self, u, dt)
 			_: _do_beast(u, dt)
-	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt); River.flow(self, dt)
+	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt); River.flow(self, dt); Wreck.tick(self, dt)
 	_raids(dt)
 	_slow -= dt
 	if _slow <= 0:
@@ -940,7 +969,7 @@ func _make_room(s: Site) -> void:
 func _plot(s: Site) -> Vector2:
 	var full := graves.filter(func(g): return g.get("s", -1) == s.id).map(func(g): return g.pos)
 	for row in 3: for col in 5:
-		var p := Vector2(s.tile) + Vector2(0.52 + 0.74 * col, 0.50 + 0.76 * row)
+		var p := s.mid() + Site.spun(Vector2(0.52 + 0.74 * col, 0.50 + 0.76 * row) - Vector2(s.size0()) * 0.5, s.turn)
 		if (row == 0 and col == 2) or (row == 2 and col == 3): continue      # the cross, and the way in
 		if not full.any(func(q): return q.distance_to(p) < 0.2): return p
 	return s.mid()
@@ -1209,7 +1238,7 @@ func _grow(dt: float) -> void:
 					b.raw += dt
 					if b.raw > 65:
 						b.raw = 0
-						var c := _spawn("cow", b.mid() + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) if not full else _free_near(Vector2(b.door()) + Vector2(0.5, 1.5)))
+						var c := _spawn("cow", b.mid() + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) if not full else _free_near(b.front(0, 1)))
 						c.home = b.id if not full else -1; c.look = h[0].look % 3; c.calf = 60.0
 						note("A calf. All legs and opinions.", "good", b.mid()); ev("moo")
 
@@ -1240,6 +1269,7 @@ func _walk(u: U, to: Vector2i, dt: float, k := 1.0, close := 0.2) -> bool:
 	var step_ := float(D.UNIT[u.type()].speed) * k * dt
 	if u.kind == "folk" and u.age < D.ADULT: step_ *= 0.85
 	if u.ill != "": step_ *= 0.5 if u.ill == "leg" else 0.8
+	if laid.size() and laid.has(Vector2i(u.pos)) and ground(Vector2i(u.pos)) == PATH: step_ *= 1.35
 	while step_ > 0 and not u.path.is_empty():
 		var q: Vector2 = u.path[0]
 		var d := u.pos.distance_to(q)
@@ -1252,7 +1282,7 @@ func _beside(u: U, s: Site, dt: float, k := 1.0) -> bool:
 	if s.type in D.FLAT: return _walk(u, Vector2i(s.mid()), dt)
 	var t := s.door()
 	if not open(t):
-		var o: Array = [s.tile + Vector2i(-1, 0), s.tile + Vector2i(s.w, 0), s.tile + Vector2i(0, -1)].filter(func(q): return open(q))
+		var o: Array = [s.tile + Vector2i(-1, 0), s.tile + Vector2i(s.w, 0), s.tile + Vector2i(0, -1), s.tile + Vector2i(0, s.h)].filter(func(q): return open(q))
 		if u.goal in o: t = u.goal
 		elif o.size(): t = o[0]; for q in o: if _by_foot(q): t = q; break
 	return _walk(u, t, dt, k)
@@ -1443,6 +1473,9 @@ func _jobs(u: U) -> Array:
 	var add := func(p: float, s: Site, t: Dictionary): o.append({"at": s.mid(), "p": p, "t": t})
 	var glut := 12.0 if long and meals() > keeps() * 0.8 and not jobs.any(func(j): return j.k == "bread") else 1e9      # plenty put by. Only the emptier larders get filled
 	for s in sites:
+		if s.fell:
+			if not kid and s.fuse <= 0 and _claims("fell", "b", s.id, u) < Wreck.hands(s): add.call(-7.0, s, {"k": "fell", "b": s.id})
+			continue
 		if not s.done or (s.hp < D.B[s.type].hp - 1 and s.type != "field"):
 			if not kid and _claims("build", "b", s.id, u) < 3: add.call(-6.0 if not s.done or s.type == "folly" and s.sow else 6.0, s, {"k": "build", "b": s.id})
 			if not s.done: continue
@@ -1497,6 +1530,8 @@ func _work(u: U, dt: float) -> void:
 		"ward": Ward.visit(self, u, dt)
 		"bacon", "shear", "coat", "feed": Farm.work(self, u, s, dt)
 		"dig": River.work(self, u, dt, slow)
+		"fell": Wreck.work(self, u, s, dt, slow)
+		"cover": Wreck.cover(self, u, dt)
 		"idle", "guard":
 			if _walk(u, Vector2i(t.at), dt, 0.6 if t.k == "idle" else 0.8): u.wait -= dt
 			u.doing = "Keeping watch" if t.k == "guard" else ("Playing" if not u.grown() else "Taking the air")
@@ -1686,13 +1721,13 @@ func _work(u: U, dt: float) -> void:
 				var took := units.filter(func(v): return v != u and v.task.get("k", "") == "outing" and v.task.b == s.id).map(func(v): return v.task.get("slot", -9))
 				for q in [0, 1, -1, 2, -2]: if not q in took and slot == -9: slot = q
 				t["slot"] = slot
-			var spot := s.door() + Vector2i(slot if s.type in ["gym", "pub"] else 0, 0)
+			var spot := s.door() + Vector2i(Site.spun(Vector2(slot if s.type in ["gym", "pub"] else 0, 0), s.turn))
 			u.doing = "Off to the %s" % Long.title(s.type, s.style).to_lower()
 			if t.n > 40 and not t.has("in"): u.out = time + 30; _task(u, {}); return
 			if t.has("in") or _walk(u, spot if open(spot) else (s.door() if open(s.door()) else Vector2i(_free_near(s.mid()))), dt):
 				if not t.has("in"): t["in"] = true; t["said"] = 0.0
 				u.wait += dt; t.said -= dt
-				if s.type == "gym": u.doing = "Lifting things"; u.anim = "lift"; u.face = Vector2(0, 1)
+				if s.type == "gym": u.doing = "Lifting things"; u.anim = "lift"; u.face = Vector2(s.out())
 				elif s.type == "pub": Pub.drink(self, u, dt)
 				else: u.doing = "Having their hair done" if s.type == "beauty" else "In the chair"; u.inside = s.id; u.anim = "idle"
 				if t.said <= 0: t.said = 3.5; say(u, {"gym": "gym", "beauty": "salon", "barber": "barber", "pub": "pub"}[s.type], 0.55)
@@ -2060,6 +2095,7 @@ var heard_: Array = []
 var word := ""
 var dream := {}     # what the village is trying to be, and who is at the door. See dream.gd
 var dreamt: Array = []
+var boom_t := -99.0      # when something last went up
 var champ := {}      # who caught the cheese last
 var call_t := 330.0
 var caller := {}
@@ -2067,7 +2103,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["rot", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

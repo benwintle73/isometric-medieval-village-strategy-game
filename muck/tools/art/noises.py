@@ -13,3 +13,8 @@ save('baa0',baa(265,.95),.5,4); save('baa1',baa(330,.75),.45,4)
 sn=lambda: mix(.16,[(0,filt(noise(.07),2600,9000)*np.linspace(.2,1,int(.07*SR)),.6),(.075,np.sin(2*np.pi*3400*t(.07))*np.exp(-t(.07)*70),.7)])
 save('snip',mix(.75,[(i*.24,sn(),1) for i in range(3)]),.3,4)
 save('dig',mix(.7,[(0,filt(noise(.22),500,3600)*np.exp(-t(.22)*12),.7),(0,knock(95,.18,.8),.6),(.38,filt(noise(.25),300,1800)*np.exp(-t(.25)*16),.6)]),.45,4)
+# gunpowder under a building: the crack, the thump, the rumble, and then the bits landing
+def boom():
+    d=3.4; x=t(d); low=np.sin(2*np.pi*(34*x+46*(1-np.exp(-x*7))/7))*np.exp(-x*2.6); body=filt(noise(d),30,420)*np.exp(-x*2.3); crack=filt(noise(d),700,9000)*np.exp(-x*22)
+    return np.tanh(1.6*mix(d,[(0,low,1.3),(0,body/np.max(np.abs(body)),1.1),(0,crack,.35)]+[(rng.uniform(.7,2.7),knock(rng.uniform(90,520),.14,.7),rng.uniform(.10,.30)) for _ in range(26)]))
+save('boom',boom(),.8,5)

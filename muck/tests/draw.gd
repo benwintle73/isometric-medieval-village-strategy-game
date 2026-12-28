@@ -27,7 +27,7 @@ func _ready() -> void:
 		if good: c = q; break
 	ok("room for a river", c.x > 0)
 	for u in s.units: if u.pos.distance_to(Vector2(c)) < 6: u.pos = s._free_near(s.start + Vector2(-8, 6))
-	m.ui("tab", "build"); await rest(); var card = m.hud.root.find_child("River", true, false); ok("the River button is in the Build menu", card != null); await tap(card.get_global_rect().get_center()); await rest(); ok("it opens", m.river == "dig")
+	m.ui("tab", "build"); m.hud.open_build("Land"); await rest(); var card = m.hud.root.find_child("River", true, false); ok("the River button is in the Build menu", card != null); await tap(card.get_global_rect().get_center()); await rest(); ok("it opens", m.river == "dig")
 	m.go(Vector2(c) + Vector2(0.5, 0.5)); await still(); for n in m.hud.news.get_children(): n.free()
 	var f0: Vector2 = m.view.want_focus; await drag(at(Vector2(c) + Vector2(-1.5, 0.5), 0.0), at(Vector2(c) + Vector2(2.5, 0.5), 0.0))
 	ok("drawn %d tiles" % s.digs.size(), s.digs.size() >= 4 and s.digs.keys().all(func(t): return t.y == c.y)); ok("and the view stayed put", f0.distance_to(m.view.want_focus) < 0.05)

@@ -57,7 +57,7 @@ static func potter(s: Sim, u: U, dt: float, what: String) -> void:
 	u.wait -= dt; u.doing = what
 	if s.night(): u.inside = b.id if s._beside(u, b, dt) else -1; return
 	u.inside = -1
-	if u.hold.x < 0 or u.wait <= 0: u.wait = s.dice.randf_range(8, 16); u.hold = s._free_near(Vector2(b.door()) + Vector2(s.dice.randf_range(-2, 3), s.dice.randf_range(0.5, 2))); u.goal = Vector2i(-1, -1)
+	if u.hold.x < 0 or u.wait <= 0: u.wait = s.dice.randf_range(8, 16); u.hold = s._free_near(b.front(s.dice.randf_range(-2.5, 2.5), s.dice.randf_range(0, 1.5))); u.goal = Vector2i(-1, -1)
 	if s._walk(u, Vector2i(u.hold), dt, 0.7): u.anim = "pick" if fposmod(s.time + u.id, 5.0) < 1.8 else "idle"
 
 ## Said over the scissors, and always true. Something that is coming, or something that is out there

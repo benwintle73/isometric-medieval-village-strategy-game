@@ -8,7 +8,7 @@ var fenced := false
 func setup(n: int) -> void: pen.resize(n * n); pen.fill(0); gates.clear(); fenced = false
 func fence(s: Site, on: bool) -> void:
 	for y in s.h: for x in s.w: pen[(s.tile.y + y) * region.size.x + s.tile.x + x] = s.id if on else 0
-	if on: gates[s.door()] = s.door() - Vector2i(0, 1); fenced = true
+	if on: gates[s.door()] = s.door() - s.out(); fenced = true
 	else: gates.erase(s.door()); fenced = gates.size() > 0
 func through(a: Vector2i, b: Vector2i) -> bool:      # would that step go through a fence?
 	var w := region.size.x

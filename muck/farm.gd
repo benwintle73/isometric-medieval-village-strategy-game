@@ -13,8 +13,8 @@ static func add(s: Sim, b: Site, young := false) -> U:
 static func open_(s: Sim, b: Site) -> void:
 	match b.type:
 		"sty", "fold": for i in 2: add(s, b)
-		"stable": var h := s._pet("horse", Vector2(b.door()) + Vector2(0.5, 1.5)); s.note("%s has moved into the stable, and has views on the hay." % h.name, "good", h.pos)
-		"kennel": var d := s._pet("dog", Vector2(b.door()) + Vector2(0.5, 1.5)); d.calf = 90.0; s.note("A puppy came with the kennel. It is called %s and it has eaten the door." % d.name, "good", d.pos)
+		"stable": var h := s._pet("horse", b.front(0, 1)); s.note("%s has moved into the stable, and has views on the hay." % h.name, "good", h.pos)
+		"kennel": var d := s._pet("dog", b.front(0, 1)); d.calf = 90.0; s.note("A puppy came with the kennel. It is called %s and it has eaten the door." % d.name, "good", d.pos)
 static func grow(s: Sim, b: Site, dt: float) -> void:
 	var h := beasts(s, b)
 	if h.size() < 2: b.brood += dt      # the last one does not stay on its own for ever

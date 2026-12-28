@@ -2,7 +2,7 @@ class_name Bodies
 ## Nobody walks through anybody, as far as anyone can see. Everyone out of doors is a sausage: how fat, how far it goes in front of the middle, how far behind.
 ## Where people ARE is the sim's business and is never touched here: they always get where they are going. This only works out how far to the side
 ## each of them is DRAWN, so that they step round one another. It used to be done for real, and people got caught on corners and died of thirst.
-const SHAPE := {"folk": [0.17, 0.0, 0.0], "guest": [0.17, 0.0, 0.0], "doctor": [0.17, 0.0, 0.0], "vicar": [0.17, 0.0, 0.0], "witch": [0.17, 0.0, 0.0], "zombie": [0.18, 0.0, 0.0],
+const SHAPE := {"folk": [0.17, 0.0, 0.0], "guest": [0.17, 0.0, 0.0], "police": [0.17, 0.0, 0.0], "doctor": [0.17, 0.0, 0.0], "vicar": [0.17, 0.0, 0.0], "witch": [0.17, 0.0, 0.0], "zombie": [0.18, 0.0, 0.0],
 	"horse": [0.25, 0.58, 0.45], "cow": [0.28, 0.46, 0.36], "pig": [0.19, 0.20, 0.18], "sheep": [0.20, 0.20, 0.18], "dog": [0.11, 0.20, 0.16], "cat": [0.07, 0.12, 0.10], "wolf": [0.15, 0.30, 0.25],
 	"giant": [0.55, 0.0, 0.0], "nest": [0.85, 0.0, 0.0], "raider": [0.18, 0.0, 0.0], "camp": [1.1, 0.0, 0.0], "crypt": [1.15, 0.0, 0.0], "undertaker": [0.36, 1.75, 0.55]}      # wasps fly over
 const WEIGHT := {"folk": 1.0, "cat": 0.4, "dog": 0.6, "pig": 1.5, "sheep": 1.5, "wolf": 1.5, "cow": 4.0, "horse": 4.0, "giant": 50.0, "nest": 1e6, "camp": 1e6, "crypt": 1e6, "undertaker": 30.0}

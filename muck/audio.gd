@@ -44,7 +44,7 @@ func fetch(small: bool) -> void:
 			var got := JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices); JavaScriptBridge.eval("window.muckVoices=null", true); _hear(got); return
 var cast := 6            # how many men, and as many women
 var reel := 0            # where in the tape the sound starts
-const VOICES := 12       # add one when the recordings change, so nobody keeps the old ones
+const VOICES := 13       # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())

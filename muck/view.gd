@@ -643,6 +643,8 @@ func event(e: Dictionary) -> void:
 		"flirt": burst(v3.call(e.at, 1.25), Color(0.90, 0.36, 0.42), 7 if e.keen else 3, 0.6, 1.0, "dot", 0.0)
 		"poof": burst(v3.call(e.at, 0.4), Color(0.82, 0.70, 0.42), 26, 2.2, 0.9, "dust")
 		"rice": for i in 4: burst(v3.call(e.at + Vector2(randf_range(-0.8, 0.8), randf_range(-0.4, 0.8)), 1.6), [Color(1, 0.97, 0.88), Color(0.96, 0.55, 0.62), Color(1, 0.90, 0.60), Color(1, 1, 1)][i], 26, 2.6, 0.8, "dot")
+		"splat": burst(v3.call(e.at, 1.1), [Color(0.72, 0.08, 0.05), Color(0.85, 0.70, 0.25), Color(0.35, 0.55, 0.15)][e.n % 3], 12, 1.5, 0.9)
+		"nab": burst(v3.call(e.at, 0.5), Color(0.55, 0.48, 0.38), 16, 2.2, 1.6, "dust")
 		"spark": burst(v3.call(e.at, 0.25), Color(1.0, 0.78, 0.30), 7, 1.8, 0.5)
 		"boom":
 			shake = 1.6; _boom(v3.call(e.at, 0.6), e.big)

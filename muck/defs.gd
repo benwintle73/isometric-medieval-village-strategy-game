@@ -31,6 +31,7 @@ const B := {
 	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
 	"flowers": {"name": "Flower Bed", "w": 1, "h": 1, "cost": 10, "wood": 0, "stone": 2, "hp": 40, "work": 2.0, "say": "Cheers up the huts nearby. Pick the flowers once it is dug."},
 	"garden": {"name": "Garden", "w": 3, "h": 3, "cost": 45, "wood": 10, "stone": 10, "hp": 120, "work": 8.0, "say": "Hedges, a seat and a bath for birds. Everybody nearby cheers up, and they come to sit in it."},
+	"jail": {"name": "Jail", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 25, "hp": 200, "work": 9.0, "say": "The constable comes with it. Thieves go in the pillory, and then in the cell, and then they say sorry."},
 	"inn": {"name": "Inn", "w": 3, "h": 2, "cost": 85, "wood": 30, "stone": 10, "hp": 170, "work": 9.0, "say": "Strangers sleep in it and pay in the morning. Now and then one leaves by the window, and now and then one stays for good."},
 	"green": {"name": "Village Green", "w": 5, "h": 5, "cost": 60, "wood": 10, "stone": 5, "hp": 300, "work": 7.0, "say": "Every feast is held on it from now on. Once a year there is a cheese fair, and people come from miles off to be ill."},
 	"playground": {"name": "Playground", "w": 3, "h": 3, "cost": 45, "wood": 20, "stone": 0, "hp": 120, "work": 7.0, "say": "Swings, a seesaw and a slide. The children shriek on it all day, and their parents cheer up, because it is not in the house."},
@@ -55,12 +56,12 @@ const PENS := ["pasture", "sty", "fold"]           # fenced, with one gate
 const FLAT := ["field", "pasture", "sty", "fold", "green"]  # you can walk over it
 const STOCK := ["cow", "pig", "sheep"]
 const SAME := ["folly", "dairy", "market", "cot", "flowers", "garden", "cemetery", "sty", "fold", "kennel", "green"]      # built the same way whatever the year
-const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "inn", "green", "cot", "flowers", "garden", "playground", "hospital", "cemetery", "tower", "church", "wizard", "folly"]
+const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "inn", "green", "cot", "flowers", "garden", "playground", "hospital", "cemetery", "tower", "jail", "church", "wizard", "folly"]
 const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never needed, and the same through the ages
 const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
 const VICARS := [["Reverend Pew", "He has lost his trousers. He says it was the wind."], ["Father Goodbody", "He does a wedding in under a minute if he is hungry."], ["Reverend Mumble", "Nobody has ever heard the end of his sermon."], ["Canon Thunder", "He is deaf, so you will hear him coming."]]
 const DOCS := [["Dr Leech", "He washed his hands last year."], ["Dr Quill", "She has read half of a book about it.", true], ["Dr Bonesaw", "It is a family name. He hopes."], ["Dr Pox", "She has had most of it herself.", true]]
-const CREW := {"undertaker": ["cemetery", UNDER], "vicar": ["church", VICARS], "doctor": ["hospital", DOCS], "witch": ["cot", Hag.NAMES], "guest": ["", Town.NAMES]}      # who comes with which building. A third entry means a woman
+const CREW := {"undertaker": ["cemetery", UNDER], "vicar": ["church", VICARS], "doctor": ["hospital", DOCS], "witch": ["cot", Hag.NAMES], "guest": ["", Town.NAMES], "police": ["jail", Law.COPS], "thief": ["", Law.THIEVES]}      # who comes with which building. A third entry means a woman
 const EXTRA := ["dairy", "market", "cot", "fishing", "gym", "beauty", "barber", "pub", "hospital", "sty", "fold", "stable", "kennel", "playground"]      # always allowed, and they change with the ages
 const OUTING := {"gym": 9.0, "beauty": 9.0, "barber": 7.0, "pub": 11.0}      # how long each takes
 const PLOTS := 13      # one cemetery holds this many
@@ -76,6 +77,8 @@ const UNIT := {
 	"undertaker": {"name": "Undertaker", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.35},
 	"vicar": {"name": "Vicar", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.0},
 	"witch": {"name": "Hedge Witch", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.9},
+	"police": {"name": "Constable", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},
+	"thief": {"name": "Thief", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},
 	"guest": {"name": "Visitor", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},
 	"doctor": {"name": "Doctor", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},
 	"pig": {"name": "Pig", "hp": 60, "dmg": 0, "rate": 1.0, "speed": 1.5},

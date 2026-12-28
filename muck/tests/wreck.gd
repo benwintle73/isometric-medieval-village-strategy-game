@@ -67,7 +67,7 @@ func _init() -> void:
 			ok("back to work", not s.units.any(func(u): return u.task.get("k", "") == "cover"))
 	print("FAILED %d" % bad if bad else "all good"); quit(bad)
 func watch(b: Site, near: Array, lit: Array, inside: Array) -> bool:
-	if b.fuse > 0: lit[0] = true; inside[0] = s.units.filter(func(u): return u.alive and (u.inside == b.id or b.fuse < 0.3 and u.kind == "folk" and u.pos.distance_to(b.mid()) < 3.0)).size()
+	if b.fuse > 0: lit[0] = true; inside[0] = s.units.filter(func(u): return u.alive and (u.inside == b.id or b.fuse < 0.3 and u.kind == "folk" and u.inside < 0 and u.pos.distance_to(b.mid()) < 3.0)).size()
 	if b.fuse > 0 and b.fuse < 0.15: for u in s.folk(): if u.pos.distance_to(b.mid()) < 3.0: print("      still here ", u.pos, b.mid(), u.task, u.inside, u.path.size(), " ", u.doing)
 	near[0] = maxi(near[0], s.units.filter(func(u): return u.task.get("k", "") in ["fell", "cover"]).size()); return s.site(b.id) == null
 func await_built(b: Site) -> bool: return b.type == "field" or run(260, func(): return b.done)

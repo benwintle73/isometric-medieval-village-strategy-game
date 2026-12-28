@@ -218,7 +218,7 @@ func _head(v: Control, s: String, sub := "") -> void:
 	h.add_child(_x())
 
 ## Four to a page or so, and no sliding about. Anything not named here turns up under Homes
-const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "path", "flowers", "garden", "green", "folly"]]]
+const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "jail", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "path", "flowers", "garden", "green", "folly"]]]
 const ONCE := ["folly", "green"]
 var shelf := "Homes"
 var told := ""
@@ -227,7 +227,7 @@ func shelf_of(k: String) -> String:
 	return "Homes"
 func can_build(k: String) -> bool:
 	if k in ["gather", "river", "path"]: return true
-	if k in ["folly", "green", "inn"]: return sim.long
+	if k in ["folly", "green", "inn", "jail"]: return sim.long
 	if Dream.NEED.has(k): return Dream.is_(sim, Dream.NEED[k])
 	return k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free
 func open_build(on := "") -> void:
@@ -543,6 +543,7 @@ func _live() -> void:
 					"folly": a = Folly.about(s)
 					"sty", "fold", "stable", "kennel": a = Farm.about(sim, s)
 					"inn": a = Inn.about(sim, s)
+					"jail": a = Law.about(sim, s)
 					"green": a = Fair.about(sim)
 					"playground": a = Playground.about(sim, s)
 					"fishing": a = "%d fish ready to eat." % s.stock
@@ -724,6 +725,7 @@ static func advice(s: Sim, touch: bool) -> Array:
 	if Ward.ill(s).size() > 1 and s.of("hospital", false).is_empty() and s.short("hospital") == "": return ["People are ill. Build a hospital", "place:hospital"]
 	for g in d.goal: if g[0] == "people" and s.folk().size() < g[1]: return ["Who is having a baby?", "grow"]
 	if s.long:
+		if s.law.get("n", 0) > 0 and s.of("jail", false).is_empty() and s.short("jail") == "": return ["Thieves about. Build a jail", "place:jail"]
 		var f := s.of("folly", false)
 		if f.is_empty() and s.folk().size() > 24 and s.gold > 900 and s.short("folly") == "": return ["Gold to burn? Build a Folly", "place:folly"]
 		for b in f: if b.done and not b.sow and (Folly.full(b) and b.top == "" or Folly.short(s, b) == "" and s.gold > Folly.cost(b) * 1.6): return ["Who goes on top of the Folly?" if Folly.full(b) else "Put another storey on the Folly", "site:%d" % b.id]

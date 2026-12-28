@@ -28,6 +28,7 @@ static func live(s: Sim, c: U, dt: float) -> void:
 	c.calf = maxf(0, c.calf - dt)
 	if c.calf <= 0: c.ready = minf(1.0, c.ready + dt / (95.0 if c.kind == "pig" else 70.0))
 	if c.hp < c.top(): c.hp += dt
+	var pen := Rect2(Vector2(b.tile), Vector2(b.w, b.h)); if not pen.has_point(c.pos) and pen.grow(1.6).has_point(c.pos): c.pos = c.pos.move_toward(c.pos.clamp(pen.position + Vector2(0.3, 0.3), pen.end - Vector2(0.3, 0.3)), dt * 1.4); c.anim = "walk"; c.goal = Vector2i(-1, -1); return      # no going round by the road
 	if c.wait > 0: c.wait -= dt; c.anim = "graze"; return
 	if c.hold.x < 0: c.hold = Vector2(b.tile + Vector2i(s.dice.randi_range(0, b.w - 1), s.dice.randi_range(0, b.h - 1))); c.goal = Vector2i(-1, -1)
 	if s._walk(c, Vector2i(c.hold), dt, 0.45): c.wait = s.dice.randf_range(3, 9); c.hold = Vector2(-1, -1)

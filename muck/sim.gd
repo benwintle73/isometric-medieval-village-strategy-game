@@ -877,6 +877,8 @@ func step(dt: float) -> void:
 			"doctor": Ward.rounds(self, u, dt)
 			"witch": Hag.walk(self, u, dt)
 			"guest": Town.walk(self, u, dt)
+			"police": Law.beat(self, u, dt)
+			"thief": Law.thief(self, u, dt)
 			_: _do_beast(u, dt)
 	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt); River.flow(self, dt); Wreck.tick(self, dt)
 	_raids(dt)
@@ -884,7 +886,7 @@ func step(dt: float) -> void:
 	if _slow <= 0:
 		_slow = 0.5
 		_explore(); _plenty()
-		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5); Hag.tick(self); Town.tick(self); Dream.tick(self); Folly.tick(self, 0.5)
+		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5); Hag.tick(self); Town.tick(self); Dream.tick(self); Folly.tick(self, 0.5); Law.tick(self)
 		if units.any(func(u): return not u.alive):
 			units = units.filter(func(u): return u.alive)
 			_byid = {}
@@ -933,7 +935,7 @@ func _crew() -> void:
 		for s in of(who[0]):
 			if here.any(func(u): return u.home == s.id): continue
 			var u := U.new(); u.id = next; next += 1; u.kind = k; u.look = here.size() % who[1].size(); var q: Array = who[1][u.look]; u.name = q[0]; u.girl = q.size() > 2; u.age = 50.0; u.home = s.id; u.hp = u.top(); here.append(u)
-			u.pos = Vector2(s.door()) + Vector2(0.5, 0.5) if open(s.door()) else Vector2(_free_near(s.mid())); units.append(u); _byid[u.id] = u; note("%s the %s has arrived. %s" % [u.name, k, q[1]], "good", u.pos)
+			u.pos = Vector2(s.door()) + Vector2(0.5, 0.5) if open(s.door()) else Vector2(_free_near(s.mid())); units.append(u); _byid[u.id] = u; note(("%s has arrived. %s" % [u.name, q[1]]) if k == "police" else "%s the %s has arrived. %s" % [u.name, k, q[1]], "good", u.pos)
 const HASTE := [1.15, 1.35, 1.9, 2.4]      # horse, better horse, motor, better motor
 ## He fetches the dead on his cart, buries them, and otherwise waits. He is good at waiting
 func _do_undertaker(u: U, dt: float) -> void:
@@ -1875,7 +1877,9 @@ func _ruin(s: Site) -> void:
 	sites.erase(s); _sid.erase(s.id); _block(s, false)
 	for u in units:
 		if u.inside == s.id: u.inside = -1; u.pos = _free_near(s.mid())
-		if u.home == s.id: u.home = -1
+		if u.home == s.id:
+			u.home = -1
+			if D.CREW.has(u.kind): u.alive = false      # whoever came with it goes with it
 		if u.task.get("b", -1) == s.id: _task(u, {})
 	ev("ruin", {"at": s.mid(), "id": s.id})
 
@@ -2095,6 +2099,7 @@ var heard_: Array = []
 var word := ""
 var dream := {}     # what the village is trying to be, and who is at the door. See dream.gd
 var dreamt: Array = []
+var law := {}      # thieves: see Law
 var boom_t := -99.0      # when something last went up
 var champ := {}      # who caught the cheese last
 var call_t := 330.0
@@ -2103,7 +2108,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

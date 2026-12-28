@@ -17,10 +17,11 @@ const NAMES := {
 	"pasture": ["Pasture", "Paddock", "Dairy Yard", "Dairy Farm"], "field": ["Wheat Field", "Wheat Field", "Wheat Field", "Wheat Field"], "bakery": ["Bakery", "Bakehouse", "Bread Factory", "Supermarket"],
 	"fishing": ["Fishing Hut", "Fishmonger", "Fish Dock", "Seafood Bar"], "gym": ["Gym", "Boxing Club", "Iron Works Gym", "Fitness Club"], "beauty": ["Beauty Studio", "Hair Salon", "Beauty Parlour", "Beauty Bar"], "pub": ["Alehouse", "Tavern", "Gin Palace", "Craft Beer Bar"], "barber": ["Barber", "Barber Surgeon", "Barber Shop", "Barber Lounge"],
 	"inn": ["Inn", "Coaching Inn", "Station Hotel", "Motorway Hotel"],
+	"jail": ["Jail", "Lock-up", "Police Station", "Police HQ"],
 	"playground": ["Playground", "Swing Green", "Iron Playground", "Adventure Park"],
 	"hospital": ["Hospital", "Cottage Hospital", "Infirmary", "Medical Centre"],
 	"stable": ["Stable", "Coach House", "Cab Yard", "Riding School"],
-	"tower": ["Guard Tower", "Watch House", "Police Station", "Police HQ"], "church": ["Church", "Spired Church", "Brick Church", "Modern Church"], "wizard": ["Wizard's House", "Observatory", "Laboratory", "Science Centre"]}
+	"tower": ["Guard Tower", "Watch House", "Barracks", "Army Base"], "church": ["Church", "Spired Church", "Brick Church", "Modern Church"], "wizard": ["Wizard's House", "Observatory", "Laboratory", "Science Centre"]}
 const SAYS := {
 	"hut": ["", "Straight walls. One couple, four children and a door that shuts.", "Two couples, side by side, listening.", "Three couples. The car does not start."],
 	"well": ["", "You pump. Water comes out. It is usually water.", "A great big tub on legs. Do not look in it.", "Clean water from high up. Nobody trusts it."],
@@ -33,6 +34,7 @@ const SAYS := {
 	"pub": ["", "Gravy, gossip and a fiddle. They come out singing.", "Mirrors, brass and no sense at all. They come out singing.", "It tastes of grapefruit and costs a day's pay. They still come out singing."],
 	"barber": ["", "Hot towels and cold razors. The women notice.", "A shave, a trim and an opinion. The women notice.", "Two hours on one beard. The women notice."],
 	"inn": ["", "The coach stops here because it is stuck in the arch. Three beds.", "Forty windows, four beds and a clock that is always right about being late.", "Five rooms. They are all the same room. It smells of carpet."],
+	"jail": ["", "The constable has a proper hat. The prisoners have a proper bucket.", "A blue lamp, a big desk and a constable who writes everything down twice.", "There is a car. The constable is not allowed to drive it."],
 	"playground": ["", "Painted swings and a slide with a hat on. The parents pretend not to want a go.", "Everything is iron. It is freezing in winter and boiling in summer. They love it.", "Rubber floor, a rocket and a sign that says no to everything. They still come home muddy."],
 	"hospital": ["", "Clean sheets, some weeks. The doctor has a bell now.", "Forty beds and one saw. They boil it these days.", "Please take a number. Your number is four hundred and six."],
 	"stable": ["", "Bigger loads of wood and stone. The horses have a clock.", "Bigger loads, and a boy with a shovel who never stops.", "Bigger loads. The horses have better insurance than you."],
@@ -54,14 +56,14 @@ const EARLY := [      # before there was anything you would call a village. Thes
 	{"name": "Sand and Pyramids", "from": 30, "say": "Somebody has stacked some rocks into a point, and now everybody has to do it.\n\nThe tents are coming down. There will be mud houses, white linen and a great deal of eye make-up. The church is a pyramid. Do not ask how they got the top one up there."}]
 const WAS := {      # what things were called then: caves, then pyramids
 	"hut": ["Hide Tent", "Mud House"], "well": ["Water Hole", "Dipping Well"], "coop": ["Egg Nest", "Goose House"], "pasture": ["Cow Pen", "Cattle Yard"], "bakery": ["Hot Rock", "Bread Oven"], "fishing": ["Fishing Rock", "Reed Hut"],
-	"gym": ["Boulder Gym", "Wrestling Yard"], "beauty": ["Mud Bath", "Perfume House"], "pub": ["Bad Berry Hole", "Beer House"], "barber": ["Sharp Stone", "Shaving House"], "hospital": ["Medicine Tent", "Healing House"], "inn": ["Strangers' Tent", "House of Pillows"], "playground": ["Mammoth Slide", "Little Sphinx"], "stable": ["Horse Shelter", "Chariot House"],
+	"gym": ["Boulder Gym", "Wrestling Yard"], "beauty": ["Mud Bath", "Perfume House"], "pub": ["Bad Berry Hole", "Beer House"], "barber": ["Sharp Stone", "Shaving House"], "hospital": ["Medicine Tent", "Healing House"], "inn": ["Strangers' Tent", "House of Pillows"], "jail": ["Stick Cage", "House of Bars"], "playground": ["Mammoth Slide", "Little Sphinx"], "stable": ["Horse Shelter", "Chariot House"],
 	"tower": ["Lookout", "Watchtower"], "church": ["Standing Stones", "Pyramid"], "wizard": ["Shaman's Tent", "Star Temple"]}
 const SAID := {
 	"hut": ["One couple, four children and most of a mammoth.", "One couple, four children and a flat roof to sleep on."], "well": ["A hole with water in it. Mind the edge.", "A bucket on a long stick. It took a genius three years."],
 	"coop": ["The birds do not know they live here. Eggs.", "Geese, hens and shouting. Eggs."], "pasture": ["Five cows, some sticks and a lot of hope.", "Five cows. One of them thinks it is a god."], "bakery": ["You put the dough on the rock. You wait. You burn your hand.", "Two loaves from a sheaf, with a little sand in."],
 	"fishing": ["You stand on a rock and shout at the fish.", "Fish, reeds and a crocodile nobody mentions."], "gym": ["They lift the rock. They put the rock down. They come out tougher.", "Oil, sand and grunting. They come out tougher."],
 	"beauty": ["Mud on the face. The men notice.", "Perfume, eyeliner and a cat. The men notice."], "pub": ["Somebody left some berries in a skin. Now everybody loves everybody.", "The beer has bits in. You drink it through a straw. They come out sideways."], "barber": ["A man with a sharp stone and no training. The women notice.", "They shave everything off. The women notice."],
-	"hospital": ["He puts leaves on it. Then he hits it. Then he asks for a chicken.", "They know a great deal about bodies here. Mostly dead ones."], "inn": ["One bear skin, eleven strangers. They pay in teeth, but good teeth.", "They sleep on the roof because it is cooler. Now and then one rolls off."], "playground": ["It was a mammoth. Now it is a slide. The children do not mind, and nor does he.", "A small sphinx to slide down. He has the face of somebody being slid down."], "stable": ["Bigger loads of wood and stone. The horse sleeps by the fire. You do not.", "Bigger loads, and a very fast way to fall off."],
+	"hospital": ["He puts leaves on it. Then he hits it. Then he asks for a chicken.", "They know a great deal about bodies here. Mostly dead ones."], "inn": ["One bear skin, eleven strangers. They pay in teeth, but good teeth.", "They sleep on the roof because it is cooler. Now and then one rolls off."], "jail": ["Some sticks round some person. Whoever has the club is in charge.", "The constable walks sideways, like everybody else. The thieves do not see him coming."], "playground": ["It was a mammoth. Now it is a slide. The children do not mind, and nor does he.", "A small sphinx to slide down. He has the face of somebody being slid down."], "stable": ["Bigger loads of wood and stone. The horse sleeps by the fire. You do not.", "Bigger loads, and a very fast way to fall off."],
 	"tower": ["Trains soldiers. They have clubs. So do the wolves, probably.", "Trains soldiers. They all stand sideways."], "church": ["Trains priests. Nobody knows what the stones are for. They will not say.", "Trains priests. The dead stay down, with a lot of rock on top."],
 	"wizard": ["Trains wizards. He shakes a bone at it. Quite often it works.", "Trains wizards. He knows when it will flood. It is always today."]}
 static func age(e: int) -> Dictionary: return EARLY[e - FIRST] if e < 0 else AGES[e]
@@ -174,7 +176,7 @@ static func ask(s: Sim) -> Dictionary:
 			if s.of("well").size() * 12 < pop: c += ["well", "well"]
 			if s.of("field").size() * 14 < pop: c.append("field")
 			if s.of("bakery").size() * 26 < pop: c.append("bakery")
-			for q in [["fishing", 26], ["gym", 45], ["beauty", 45], ["barber", 45], ["pub", 40], ["hospital", 60], ["sty", 34], ["fold", 34], ["stable", 60], ["kennel", 60], ["playground", 50], ["inn", 70], ["green", 1000]]: if pop >= 14 and s.of(q[0]).size() * q[1] < pop and (q[0] != "fishing" or s.near_water()): c.append(q[0])
+			for q in [["fishing", 26], ["gym", 45], ["beauty", 45], ["barber", 45], ["pub", 40], ["hospital", 60], ["sty", 34], ["fold", 34], ["stable", 60], ["kennel", 60], ["playground", 50], ["inn", 70], ["jail", 90], ["green", 1000]]: if pop >= 14 and s.of(q[0]).size() * q[1] < pop and (q[0] != "fishing" or s.near_water()): c.append(q[0])
 			if s.of("tower").size() * 40 < pop: c.append("tower")
 			if s.of("church").size() * 60 < pop: c.append("church")
 			if s.of("pasture").size() * 14 < pop: c.append("pasture")

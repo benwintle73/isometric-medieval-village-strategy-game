@@ -18,3 +18,6 @@ def boom():
     d=3.4; x=t(d); low=np.sin(2*np.pi*(34*x+46*(1-np.exp(-x*7))/7))*np.exp(-x*2.6); body=filt(noise(d),30,420)*np.exp(-x*2.3); crack=filt(noise(d),700,9000)*np.exp(-x*22)
     return np.tanh(1.6*mix(d,[(0,low,1.3),(0,body/np.max(np.abs(body)),1.1),(0,crack,.35)]+[(rng.uniform(.7,2.7),knock(rng.uniform(90,520),.14,.7),rng.uniform(.10,.30)) for _ in range(26)]))
 save('boom',boom(),.8,5)
+# the constable has a whistle, with a pea in it
+def whistle(d): x=t(d); f=2450*(1+.035*np.sign(np.sin(2*np.pi*27*x))); return (np.sin(2*np.pi*np.cumsum(f)/SR)+.25*np.sin(4*np.pi*np.cumsum(f)/SR)+.10*filt(noise(d)[:len(x)],1800,6000))*env(len(x),.02,.06)
+save('whistle',mix(.95,[(0,whistle(.22),1),(.30,whistle(.60),1)]),.30,4)

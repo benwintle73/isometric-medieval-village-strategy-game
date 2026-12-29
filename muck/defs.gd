@@ -61,7 +61,7 @@ const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never n
 const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
 const VICARS := [["Reverend Pew", "He has lost his trousers. He says it was the wind."], ["Father Goodbody", "He does a wedding in under a minute if he is hungry."], ["Reverend Mumble", "Nobody has ever heard the end of his sermon."], ["Canon Thunder", "He is deaf, so you will hear him coming."]]
 const DOCS := [["Dr Leech", "He washed his hands last year."], ["Dr Quill", "She has read half of a book about it.", true], ["Dr Bonesaw", "It is a family name. He hopes."], ["Dr Pox", "She has had most of it herself.", true]]
-const CREW := {"undertaker": ["cemetery", UNDER], "vicar": ["church", VICARS], "doctor": ["hospital", DOCS], "witch": ["cot", Hag.NAMES], "guest": ["", Town.NAMES], "police": ["jail", Law.COPS], "thief": ["", Law.THIEVES]}      # who comes with which building. A third entry means a woman
+const CREW := {"undertaker": ["cemetery", UNDER], "vicar": ["church", VICARS], "doctor": ["hospital", DOCS], "witch": ["cot", Hag.NAMES], "guest": ["", Town.NAMES], "police": ["jail", Law.COPS], "fireman": ["", Doom.FIREMEN], "thief": ["", Law.THIEVES]}      # who comes with which building. A third entry means a woman
 const EXTRA := ["dairy", "market", "cot", "fishing", "gym", "beauty", "barber", "pub", "hospital", "sty", "fold", "stable", "kennel", "playground"]      # always allowed, and they change with the ages
 const OUTING := {"gym": 9.0, "beauty": 9.0, "barber": 7.0, "pub": 11.0}      # how long each takes
 const PLOTS := 13      # one cemetery holds this many
@@ -77,6 +77,7 @@ const UNIT := {
 	"undertaker": {"name": "Undertaker", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.35},
 	"vicar": {"name": "Vicar", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.0},
 	"witch": {"name": "Hedge Witch", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.9},
+	"fireman": {"name": "Fireman", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 1.5},
 	"police": {"name": "Constable", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},
 	"thief": {"name": "Thief", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},
 	"guest": {"name": "Visitor", "hp": 100, "dmg": 0, "rate": 1.0, "speed": 2.2},

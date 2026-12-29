@@ -29,6 +29,8 @@ var time := 0.0
 var gold := 0
 var wood := 40
 var stone := 12
+var doom := {}                   # what nature is up to. See Doom
+var fly := {}                    # who the twister has got
 var wave := -1.0                 # when a new age set out from the middle, until it has got everywhere
 var marks := {}                  # tiles to be cleared by whoever is free
 var plans: Array = []            # {type, tile}: goes up as soon as the ground is clear
@@ -766,6 +768,7 @@ func meaning(u: U, p: Vector2, target: int, sid: int, item: int) -> Dictionary:
 	for i in items: if i.id == item and i.seen and i.t != "trap": return {"k": "pick", "i": i.id, "say": "Pick it up"} if _reach(u.pos, i.pos) else {"err": "Nobody can get to that"}
 	var s := site(sid)
 	if s:
+		if s.fire > 0: return {"k": "douse", "b": s.id, "st": 0, "say": "Put it out"} if u.grown() else {"err": "%s is only a child" % u.name}
 		if not s.done: return {"k": "build", "b": s.id, "say": "Build"}
 		if s.hp < D.B[s.type].hp - 1 and s.type != "field": return {"k": "build", "b": s.id, "say": "Mend"}
 		if Hag.on(self, "eggs") and s.stock > 0 and u.grown() and not s.type in ["coop", "hut"]: return {"k": "shoo", "b": s.id, "say": "Keep the hens out"}
@@ -867,6 +870,7 @@ func step(dt: float) -> void:
 	for u in units:
 		if not u.alive: continue
 		u.merry = maxf(0, u.merry - dt); u.hit = maxf(0, u.hit - dt); u.cool = maxf(0, u.cool - dt)
+		if fly.size() and Doom.flying(self, u, dt): continue
 		if leaving.size() and _going(u, dt): continue
 		match u.kind:
 			"folk": _do_folk(u, dt)
@@ -880,14 +884,15 @@ func step(dt: float) -> void:
 			"guest": Town.walk(self, u, dt)
 			"police": Law.beat(self, u, dt)
 			"thief": Law.thief(self, u, dt)
+			"fireman": Doom.engine(self, u, dt)
 			_: _do_beast(u, dt)
-	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt); River.flow(self, dt); Wreck.tick(self, dt)
+	_grow(dt); _undertake(); _mingle(dt); Wed.tick(self, dt); River.flow(self, dt); Wreck.tick(self, dt); Doom.tick(self, dt)
 	_raids(dt)
 	_slow -= dt
 	if _slow <= 0:
 		_slow = 0.5
 		_explore(); _plenty()
-		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5); Hag.tick(self); Town.tick(self); Dream.tick(self); Folly.tick(self, 0.5); Law.tick(self)
+		_traps(); _try_plans(); _crew(); Ward.tick(self, 0.5); Hag.tick(self); Town.tick(self); Dream.tick(self); Folly.tick(self, 0.5); Law.tick(self); Doom.due(self)
 		if units.any(func(u): return not u.alive):
 			units = units.filter(func(u): return u.alive)
 			_byid = {}
@@ -1451,7 +1456,7 @@ func nice(home: int) -> float:
 	return _nice.get(home, 0.0)
 func _best_site(u: U, f: Callable) -> Site:
 	var all: Array = []
-	for s in sites: if s.done and f.call(s): all.append([u.pos.distance_to(s.mid()), s])
+	for s in sites: if s.done and s.fire <= 0 and f.call(s): all.append([u.pos.distance_to(s.mid()), s])
 	if all.is_empty(): return null
 	all.sort_custom(func(a, b): return a[0] < b[0])
 	var best: Site = all[0][1]; var bd := 1e9; var from := Vector2i(u.pos)
@@ -1476,6 +1481,7 @@ func _jobs(u: U) -> Array:
 	var add := func(p: float, s: Site, t: Dictionary): o.append({"at": s.mid(), "p": p, "t": t})
 	var glut := 12.0 if long and meals() > keeps() * 0.8 and not jobs.any(func(j): return j.k == "bread") else 1e9      # plenty put by. Only the emptier larders get filled
 	for s in sites:
+		if s.fire > 0: continue      # that is not mending, that is Doom.douse
 		if s.fell:
 			if not kid and s.fuse <= 0 and _claims("fell", "b", s.id, u) < Wreck.hands(s): add.call(-7.0, s, {"k": "fell", "b": s.id})
 			continue
@@ -1535,6 +1541,7 @@ func _work(u: U, dt: float) -> void:
 		"dig": River.work(self, u, dt, slow)
 		"fell": Wreck.work(self, u, s, dt, slow)
 		"cover": Wreck.cover(self, u, dt)
+		"douse": Doom.douse(self, u, s, dt)
 		"idle", "guard":
 			if _walk(u, Vector2i(t.at), dt, 0.6 if t.k == "idle" else 0.8): u.wait -= dt
 			u.doing = "Keeping watch" if t.k == "guard" else ("Playing" if not u.grown() else "Taking the air")
@@ -2109,7 +2116,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["saps", "law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["doom", "fly", "saps", "law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

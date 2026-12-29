@@ -492,6 +492,7 @@ func open_site(s: Site) -> void:
 		for k in Folly.TOPS: if k != s.top: r.add_child(grow(button(Folly.TOPS[k], GREEN, func(): main.ui("crown", [s.id, k]), "", 17, Vector2(8, 9))))
 	if sim.can_upgrade(s): live["up"] = button("Upgrade now  %d" % sim.upgrade_price(s), GREEN, func(): main.ui("upgrade", s.id), "icoin", 18, Vector2(12, 9)); grow(live.up); r.add_child(live.up)
 	if s.done and s.fell == 0 and not s.type in Site.FIXED: r.add_child(button("Turn", BLUE, func(): main.ui("turn", s.id), "", 17, Vector2(12, 9)))
+	if s.fire > 0 and not sim.doom.get("bell", false): r.add_child(button("Fire brigade  %d" % Doom.FEE if Doom.brigade(sim) else "Ring the bell", RED, func(): main.ui("bell"), "iflame", 17, Vector2(12, 9)))
 	if not s.done: r.add_child(button("Call it off  %d" % Long.price(s.type, s.style), PAPER, func(): main.ui("sell", s.id), "icoin", 17, Vector2(12, 9)))
 	elif s.fell == 0: r.add_child(button("Pull down  %d" % Wreck.pay(s), RED, func(): main.ui("fell", s.id), "icoin", 17, Vector2(12, 9)))
 	elif s.fuse <= 0: r.add_child(button("Leave it up", GREEN, func(): main.ui("spare", s.id), "", 17, Vector2(12, 9)))
@@ -703,6 +704,8 @@ func _hint() -> void:
 
 static func advice(s: Sim, touch: bool) -> Array:
 	if s.result != "": return ["", ""]
+	if s.long and Doom.hot(s).size(): return ["Fire! " + ("Call the fire brigade  %d" % Doom.FEE if Doom.brigade(s) else "Ring the bell"), "bell"] if not s.doom.bell else ["See the fire", "fire"]
+	if s.long and not Doom.busy(s) and s.doom.get("lost", []).size(): var bl := Doom.bill(s); return ["Rebuild what was lost  %d" % bl[0], "rebuild"]
 	if s.long and s.larder.size() and s.meals() < s.need() * 0.5 and s.larder[0] < s.need(): return ["Not enough food. See what to build", "larder"]
 	if s.wed.size() and not s.wed.has("kiss"): return ["See the wedding", "wedding"]
 	if s.free: return ["", ""]
@@ -812,6 +815,7 @@ func menu() -> void:
 	for q in [["Music", "music"], ["Sound", "sound"]]:
 		var on: bool = main.audio.get(q[1]) > 0; v.add_child(button("%s: %s" % [q[0], "on" if on else "off"], PAPER, func(): main.ui(q[1]); menu()))
 	v.add_child(button("Speed: %s" % main.PACES[main.pace].to_lower(), PAPER, func(): speeds()))
+	if sim.long: v.add_child(button("Disasters: %s" % ("off" if Doom.off else "on"), PAPER, func(): main.ui("dooms"); menu()))
 	v.add_child(button("How to play", PAPER, func(): help()))
 	if sim.long: v.add_child(button("Jobs", PAPER, func(): jobs()))
 	v.add_child(button("Start this mission again" if not sim.long else "Start a new village", PAPER, func(): main.ui("begin", sim.mission) if not sim.long else sure())); v.add_child(button("Save and leave", PAPER, func(): main.ui("leave")))

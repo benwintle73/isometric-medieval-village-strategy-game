@@ -79,8 +79,11 @@ func _init() -> void:
 
 func _mips(i: Image) -> Image: i.generate_mipmaps(); return i
 
+var sky: Weather
 func show_sim(s: Sim) -> void:
 	sim = s
+	if sky == null: sky = Weather.new(); sky.v = self; add_child(sky)
+	sky.clear()
 	for c in world.get_children(): c.queue_free()
 	for c in graves.get_children(): c.queue_free()
 	graves_n = {}
@@ -462,13 +465,14 @@ func _night_k() -> float:
 	return clampf(smoothstep(0.64, 0.74, f) - smoothstep(0.95, 1.0, f) * 0.85 + (1.0 - smoothstep(0.0, 0.05, f)) * 0.15, 0, 1)
 
 func _light() -> void:
-	var f := sim.frac(); var n := night_k()
+	var f := sim.frac(); var n := maxf(night_k(), Doom.gloom(sim) * 0.60)
 	var a := lerpf(-0.55, 0.75, clampf(f / 0.70, 0, 1))
 	var low := smoothstep(0.42, 0.66, f) * (1.0 - n) + (1.0 - smoothstep(0.0, 0.10, f)) * 0.5
 	sun.rotation = Vector3(lerpf(-0.98, -0.70, low), 0.95 + a, 0)
 	var day := Color(1.0, 0.95, 0.84).lerp(Color(1.0, 0.68, 0.40), low); if sim.season() == 3: day = day.lerp(Color(0.88, 0.94, 1.0), 0.5)
 	sun.light_color = day.lerp(Color(0.62, 0.70, 0.90), n); var white := 0.80 if sim.season() == 3 else 1.0; sun.light_energy = lerpf(0.86, 0.46 * white, n) * white
 	env.ambient_light_color = Color(0.62, 0.74, 0.90).lerp(Color(0.95, 0.70, 0.62), low * 0.6).lerp(Color(0.42, 0.48, 0.64), n); env.ambient_light_energy = lerpf(0.42, 0.46 * white, n) * white
+	if sky and sky.flash > 0.0: var fl: float = sky.flash * (0.6 + 0.4 * sin(sky.flash * 40.0)); sun.light_energy += 2.6 * fl; env.ambient_light_energy += 0.9 * fl; sun.light_color = sun.light_color.lerp(Color(0.82, 0.90, 1.0), fl)
 	Scan.tell("dark", n)
 	env.glow_intensity = lerpf(0.45, 0.9, n)
 
@@ -481,7 +485,7 @@ func refresh(dt: float, gs: float) -> void:
 	for q in stale.keys(): stale.erase(q); _part(q); break      # one a frame is plenty
 	_falls(dt * maxf(gs, 0.0))
 	if sim == null: return
-	_feast(dt * maxf(gs, 0.0))
+	_feast(dt * maxf(gs, 0.0)); sky.step(dt, gs)
 	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
 	Scan.tell("wind", clock)
 	var reach := (sim.time - sim.wave) * Long.SWEEP if sim.wave >= 0 else 1e9; _wave(reach)
@@ -522,6 +526,9 @@ func refresh(dt: float, gs: float) -> void:
 			if p.due > 0.3: p.strike = 0.0; p.pop = 0.0      # that blow is long over
 			if p.due > 0.1: p.due = 0.1; p.was = Vector3.INF
 			p.animate(u, p.due, gs); p.due = 0.0
+		var fly_ := Doom.height(sim, u) if sim.fly.size() else 0.0
+		if fly_ > 0.0: p.position.y = lerpf(p.position.y, fly_, 1.0 - exp(-dt * 12.0)); p.rotation.x = sin(clock * 2.3 + u.id) * 0.8; p.rotation.z = cos(clock * 1.9 + u.id) * 0.7
+		elif p.rotation.x != 0.0 or p.rotation.z != 0.0: p.rotation.x = 0.0; p.rotation.z = 0.0
 	for id in puppets.keys():
 		if not live.has(id): puppets[id].queue_free(); puppets.erase(id)
 	Puppet.era = Long.k(sim.era); Puppet.ago = mini(0, sim.era)
@@ -638,6 +645,12 @@ func burst(at: Vector3, col: Color, n := 14, speed := 2.4, size := 1.0, kind := 
 	p.direction = Vector3.UP; p.spread = 70 if up == 1.0 else 25; p.initial_velocity_min = speed * 0.5; p.initial_velocity_max = speed; p.gravity = Vector3(0, (-4.0 if not dust else -0.6) if up == 1.0 else 0.6, 0); p.scale_amount_min = size * 0.6; p.scale_amount_max = size * 1.3
 	if dust: p.damping_min = 2.0; p.damping_max = 3.0
 	add_child(p); p.emitting = true; p.finished.connect(p.queue_free)
+## Water, or most of it, from here to there
+func spray(a: Vector3, b: Vector3, n: int, wide: float, size: float, life := 0.55) -> void:
+	var p := _bits(puff(true), n, life); p.one_shot = true; p.explosiveness = 0.75; p.position = a; _fade(p, Color(0.72, 0.83, 0.92, 0.55), true)
+	var w := (b - a) / life + Vector3(0, 4.0 * life, 0); p.gravity = Vector3(0, -8.0, 0); p.direction = w.normalized(); p.spread = wide; p.initial_velocity_min = w.length() * 0.9; p.initial_velocity_max = w.length() * 1.06; p.scale_amount_min = size * 0.5; p.scale_amount_max = size
+	add_child(p); p.emitting = true; p.finished.connect(p.queue_free)
+	if n > 12: get_tree().create_timer(life).timeout.connect(func(): burst(b, Color(0.84, 0.86, 0.88), 12, 1.4, 1.8, "dust", 0.0))
 func shoot(a: Vector3, b: Vector3, col: Color, size: float, d: float, arc: float, end: Callable) -> void:
 	var m := MeshInstance3D.new(); m.mesh = Models.get_("dot"); m.scale = Vector3.ONE * size; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = col; mt.emission_enabled = true; mt.emission = col; m.material_override = mt
@@ -664,6 +677,21 @@ func event(e: Dictionary) -> void:
 		"boom":
 			shake = 1.6; _boom(v3.call(e.at, 0.6), e.big)
 		"rocket": _rocket(e)
+		"zeus": sky.bolt(e.at, e.y); shake = maxf(shake, 0.7)
+		"flash": sky.flash = maxf(sky.flash, 0.55)
+		"lift": sky.lift(e)
+		"quake":
+			shake = maxf(shake, 0.4 + 1.1 * e.k)
+			for i in 3: var q: Vector2 = sim.start + Vector2(randf_range(-9, 9), randf_range(-9, 9)); burst(v3.call(q, 0.1), Color(0.46, 0.38, 0.29), 10, 1.4, 1.8, "dust")
+		"split": burst(v3.call(e.at, 0.2), Color(0.36, 0.27, 0.18), 26, 3.0, 2.2, "dust"); shake = maxf(shake, 0.8)
+		"alight": burst(v3.call(e.at, 1.2), Color(1.0, 0.5, 0.12), 30, 3.0, 2.0)
+		"hiss": for i in 3: burst(v3.call(e.at + Vector2(randf_range(-0.6, 0.6), 0), 1.0), Color(0.80, 0.82, 0.84), 16, 1.6, 2.6, "dust", 0.0)
+		"douse": spray(v3.call(e.at, 0.9), v3.call(e.to, 1.0), 26, 9.0, 0.9)
+		"jet": spray(v3.call(e.at, 1.15), v3.call(e.to, 1.5), 12, 3.0, 0.75); if randf() < 0.12: burst(v3.call(e.to, 1.5), Color(0.84, 0.86, 0.88), 12, 1.4, 1.8, "dust", 0.0)
+		"beat": burst(v3.call(e.at.lerp(e.to, 0.5), 0.5), Color(0.25, 0.22, 0.20), 7, 1.2, 1.2, "dust")
+		"dip": burst(v3.call(e.at, 0.3), Color(0.55, 0.75, 0.90), 9, 1.6, 0.8)
+		"whisk": burst(v3.call(e.at, 0.3), Color(0.50, 0.42, 0.32), 16, 2.4, 1.6, "dust")
+		"bump": burst(v3.call(e.at, 0.2), Color(0.50, 0.42, 0.32), 22, 2.6, 1.8, "dust"); shake = maxf(shake, 0.25)
 		"merry": burst(v3.call(e.at, 1.2), Color(1.0, 0.86, 0.55), 10, 1.0, 1.0, "dot", 0.0)
 		"hearts": burst(v3.call(e.at, 1.0), Color(0.85, 0.30, 0.25), 9, 0.9, 1.0, "dot", 0.0)
 		"born": burst(v3.call(e.at, 0.8), Color(1, 0.78, 0.5), 12, 1.2, 1.0, "dot", 0.0)

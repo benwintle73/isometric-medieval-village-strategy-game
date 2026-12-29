@@ -105,6 +105,7 @@ func _person(u: U) -> void:
 	elif kind == "vicar": who = "robe"; main = Color(0.075, 0.07, 0.08); hose = Color(0.06, 0.06, 0.07); trim = Color(0.86, 0.84, 0.78); hair = Color(0.62, 0.60, 0.57); on = ["tonsure", ["", "beard_short", "", "beard_full"][l % 4]]
 	elif kind == "doctor": main = [Color(0.66, 0.62, 0.53), Color(0.74, 0.72, 0.66), Color(0.80, 0.79, 0.75), Color(0.84, 0.86, 0.86)][era]; hose = Color(0.16, 0.15, 0.16) if era < 3 else Color(0.20, 0.36, 0.42); trim = Color(0.42, 0.10, 0.09); who = ("matron" if u.girl else "stout"); on = ["fem_bun"] if u.girl else ["hair_bald", "beard_full"]
 	elif kind == "police": who = "stout" if not girl else "woman"; main = [Color(0.10, 0.16, 0.34), Color(0.08, 0.13, 0.32), Color(0.055, 0.075, 0.16), Color(0.10, 0.14, 0.26)][era]; hose = Color(0.07, 0.08, 0.12); trim = Color(0.86, 0.70, 0.30); hide = Color(0.10, 0.08, 0.07); on = ["helmet", "" if girl else "beard_short"]
+	elif kind == "fireman": who = "stout" if not girl else "woman"; main = [Color(0.50, 0.10, 0.07), Color(0.55, 0.08, 0.06), Color(0.10, 0.10, 0.13), Color(0.62, 0.42, 0.10)][era]; hose = Color(0.09, 0.09, 0.11); trim = Color(0.92, 0.72, 0.28); hide = Color(0.10, 0.08, 0.07); on = ["helmet", "" if girl else "beard_full"]
 	elif kind == "thief": who = "man" if not girl else "woman"; main = [Color(0.15, 0.14, 0.14), Color(0.13, 0.12, 0.15), Color(0.17, 0.15, 0.13), Color(0.11, 0.11, 0.12)][era]; hose = Color(0.12, 0.11, 0.11); trim = Color(0.55, 0.52, 0.46); on = ["hood", "" if girl else "beard_short"]
 	elif kind == "witch": who = "robe"; main = [Color(0.12, 0.15, 0.10), Color(0.17, 0.10, 0.17), Color(0.10, 0.12, 0.16), Color(0.19, 0.13, 0.08)][l % 4]; hose = main.darkened(0.3); trim = Color(0.34, 0.42, 0.16); hair = [Color(0.60, 0.59, 0.55), Color(0.30, 0.29, 0.28)][l % 2]; on = ["hat_wizard", "fem_long"]
 	elif u.fine:
@@ -152,6 +153,9 @@ func _person(u: U) -> void:
 		var hc: Array = body.info.hc; var hr: Array = body.info.hr; var j: Vector3 = body.joint(body.skel.find_bone("head"))
 		ve.transform = Transform3D(body.skel.get_bone_global_rest(body.skel.find_bone("head")).basis.inverse()) * Transform3D(Basis().scaled(Vector3.ONE * hr[0] / 0.098), Vector3(hc[0], hc[1] + hr[1] * 0.62, hc[2] - 0.012) - j)
 	if kind == "thief": _mask()
+	if kind == "fireman":
+		var c := MeshInstance3D.new(); c.mesh = Models.get_("a%dengine" % clampi(era, 1, 3)); add_child(c); cart = c; horse = null
+		if era < 2: var h2 := U.new(); h2.kind = "horse"; h2.look = 1; h2.anim = "walk"; horse = Puppet.new(); add_child(horse); horse.build(h2); horse.position.z = 1.42; horse.set_meta("u", h2)
 	if kind == "undertaker":
 		var top := BoneAttachment3D.new(); top.bone_name = "head"; body.skel.add_child(top); var h := MeshInstance3D.new(); h.mesh = Models.get_("tallhat"); top.add_child(h)
 		var hc: Array = body.info.hc; var hr: Array = body.info.hr; var j: Vector3 = body.joint(body.skel.find_bone("head"))
@@ -252,6 +256,7 @@ func animate(u: U, dt: float, gs: float) -> void:
 		for q in [["L", 1.0], ["R", -1.0]]:
 			var k: float = 0.5 + 0.5 * w * q[1]; b.rot("thigh." + q[0], Vector3(-0.10 * k, 0.12 * q[1], 0.05 * q[1] - 0.03 * w)); b.rot("shin." + q[0], Vector3(0.16 * k, 0, 0)); b.rot("foot." + q[0], Vector3(-0.06 * k, 0, 0)); b.rot("uarm." + q[0], Vector3(0.05 + 0.02 * br, 0, 0.13 * q[1])); b.rot("farm." + q[0], Vector3(-0.32, 0, 0))
 	if tl == "" and kind == "folk" and u.task.get("k", "") == "fight": tl = "axe"
+	if u.task.get("k", "") == "douse" and not u.task.get("dry", false): tl = "bucket"
 	if tl in ["staff", "crook"]: b.rot("uarm.R", Vector3(-0.35 + (0.15 * s if walk else 0.0), 0, -0.22)); b.rot("farm.R", Vector3(-1.22, 0, 0))
 	if tl == "sword" and not walk: b.rot("uarm.R", Vector3(-0.1, 0, -0.18)); b.rot("farm.R", Vector3(-0.75, 0, 0)); b.rot("uarm.L", Vector3(-0.25, 0, 0.20)); b.rot("farm.L", Vector3(-1.0, 0, 0))
 	match u.anim:
@@ -296,6 +301,11 @@ func animate(u: U, dt: float, gs: float) -> void:
 		"jig":
 			var k := sin(t * 7.5); var j := absf(sin(t * 7.5)); b.lift.y = 0.07 * j; b.rot("hips", Vector3(0, 0.25 * k, 0.05 * k)); b.rot("head", Vector3(-0.08, 0.15 * k, 0.10 * k))
 			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; var up := maxf(0, k * o); b.rot("thigh." + q, Vector3(-1.05 * up, 0, 0.05 * o)); b.rot("shin." + q, Vector3(1.25 * up, 0, 0)); b.rot("uarm." + q, Vector3(0.25, 0, o * 0.75)); b.rot("farm." + q, Vector3(-0.3, 0, o * -1.35))
+		"fly":
+			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-2.3 + 0.5 * sin(t * 11.0 + o * 1.3), 0, o * 0.8)); b.rot("farm." + q, Vector3(-0.3, 0, 0)); b.rot("thigh." + q, Vector3(-0.5 + 0.7 * sin(t * 8.0 + o * 1.6), 0, 0.25 * o)); b.rot("shin." + q, Vector3(0.6, 0, 0))
+		"pump":
+			if era < 2: var k := sin(t * 5.0); _bend(0.25 + 0.15 * k); for q in ["L", "R"]: b.rot("uarm." + q, Vector3(-1.15 + 0.35 * k, 0, 0)); b.rot("farm." + q, Vector3(-0.25, 0, 0))
+			else: b.rot("uarm.R", Vector3(-1.05, 0, 0.1)); b.rot("farm.R", Vector3(-0.45 + 0.04 * sin(t * 15.0), 0, 0)); b.rot("uarm.L", Vector3(-1.15, 0, -0.25)); b.rot("farm.L", Vector3(-0.35, 0, -0.3))
 		"boo":
 			var k := sin(t * 2.6); b.lift.y = 0.04 * absf(k)
 			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("uarm." + q, Vector3(-2.1 + 0.2 * k, 0, o * 0.55)); b.rot("farm." + q, Vector3(-0.7 + 0.15 * sin(t * 9.0 + o), 0, 0))
@@ -326,8 +336,8 @@ func animate(u: U, dt: float, gs: float) -> void:
 	if strike > 0:
 		var k := smoothstep(1.0, 0.72, strike) ; var h := smoothstep(0.75, 0.45, strike); var back := smoothstep(0.0, 0.35, strike)     # wind up, cut, recover
 		b.rot("uarm.R", Vector3(lerpf(-2.7 * k, -0.75, h) * back - 0.2, 0, -0.25 + 0.4 * h)); b.rot("farm.R", Vector3(lerpf(-1.5 * k, -0.15, h) - 0.25, 0, 0)); b.rot("spine", Vector3((-0.18 * k * (1.0 - h) + 0.34 * h) * back + stoop, 0, 0)); b.rot("chest", Vector3(0.1 * h, lerpf(-0.45 * k, 0.45, h) * back, 0))
-	if kind == "undertaker":
-		dead.visible = u.task.get("got", false) and u.anim != "mine"
+	if kind in ["undertaker", "fireman"]:
+		if dead and kind == "undertaker": dead.visible = u.task.get("got", false) and u.anim != "mine"
 		if horse: var h: U = horse.get_meta("u"); h.anim = "walk" if walk else "graze"; horse.t = t; horse.speed = speed; horse.body.firm = 1.0; horse._horse(h, walk, gone, gs)
 		var bust := get_parent() is SubViewport; rig.visible = bust or era < 3 or not walk; cart.visible = not bust; if horse: horse.visible = not bust
 		if bust: pass

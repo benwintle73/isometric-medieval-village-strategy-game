@@ -68,7 +68,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	touch = DisplayServer.is_touchscreen_available() or OS.has_environment("MUCK_PHONE")
 	var c := ConfigFile.new()
-	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); her = c.get_value("me", "maureen", ""); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); pace = clampi(c.get_value("me", "pace2", [3, 1, 3, 3, 4, 5][clampi(c.get_value("me", "pace", 3), 0, 5)]), 1, 5); last_speed = pace      # what was slow is now normal
+	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); her = c.get_value("me", "maureen", ""); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); Doom.off = c.get_value("me", "calm", false); pace = clampi(c.get_value("me", "pace2", [3, 1, 3, 3, 4, 5][clampi(c.get_value("me", "pace", 3), 0, 5)]), 1, 5); last_speed = pace      # what was slow is now normal
 	if unlocked == D.PART - 1 and not c.has_section_key("me", "parts"): unlocked = D.PART      # there was no telling who had finished the first part, so let them on
 	if OS.has_environment("MUCK_ALL"): unlocked = int(OS.get_environment("MUCK_ALL")) if OS.get_environment("MUCK_ALL") != "1" else D.M.size() - 1
 	add_child(icons); add_child(view); add_child(audio)
@@ -104,7 +104,7 @@ static func whole(p: String) -> PackedByteArray:
 	var b := FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else PackedByteArray()
 	return b if b.size() >= 8 and b.decode_u32(0) > 0 and b.decode_u32(0) <= b.size() - 4 else PackedByteArray()
 func prefs() -> void:
-	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "maureen", her); c.set_value("me", "pace2", pace); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
+	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "maureen", her); c.set_value("me", "pace2", pace); c.set_value("me", "calm", Doom.off); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
 func save() -> void:
 	if screen != "play" or sim == null or (sim.result != "" and not sim.free): return
 	var k := SAVE if not sim.long else SAVE2; var f := FileAccess.open(k + ".new", FileAccess.WRITE)
@@ -210,7 +210,8 @@ func _process(dt: float) -> void:
 			hud.ending()
 	view.between = acc / Sim.TICK; view.refresh(dt, gs)
 	if screen == "play": hud.refresh(dt); _noises(dt); _nookie(dt)
-	audio.mood(dt, view.night_k(), sim.season() == 3, sim.era if sim.long else 0); audio.rain(dt, River.rain(sim) if screen == "play" and speed > 0 else 0.0)
+	audio.mood(dt, view.night_k(), sim.season() == 3, sim.era if sim.long else 0); audio.rain(dt, River.rain(sim) if screen == "play" and speed > 0 else 0.0); var live_ := screen == "play" and speed > 0; var hot_ := Doom.hot(sim) if live_ else []
+	audio.weather(dt, maxf(Doom.gloom(sim) * (1.0 if Doom.on(sim) == "twister" else 0.35), 0.0) if live_ else 0.0, clampf(hot_.reduce(func(n, b): return n + b.fire / maxf(1.0, view.focus.distance_to(b.mid()) / 7.0), 0.0), 0.0, 1.0))
 
 func _keys(dt: float) -> void:
 	if hud.modal: return
@@ -380,6 +381,20 @@ func _event(e: Dictionary) -> void:
 		"nab": audio.play("stomp", 0.7 * near.call(e.at), 0.1)
 		"clang": audio.play("clang", 0.6 * near.call(e.at), 0.05)
 		"splat": audio.play("squirt", 0.45 * near.call(e.at), 0.15); if e.n % 2: audio.play("giggle%d" % (e.n % 6), 0.4 * near.call(e.at), 0.1)
+		"omen": audio.play("howl" if e.k == "quake" else "thunder1", 0.8)
+		"zeus": audio.play("thunder0", 1.0, 0.08)
+		"rumble": audio.play("thunder1", 0.8, 0.12)
+		"quake": if e.first: audio.play("quake", 1.0)
+		"split": audio.play("dig", 0.7, 0.15); audio.play("chip", 0.6, 0.2)
+		"bell": audio.play("firebell", 0.9)
+		"alight": audio.play("fire", 0.9)
+		"dip": audio.play("glug", 0.35 * near.call(e.at), 0.2)
+		"douse": audio.play("splash", 0.7 * near.call(e.at), 0.12)
+		"jet": audio.play("splash", 0.35 * near.call(e.at), 0.2, 0.3)
+		"hiss": audio.play("splash", 0.7, 0.0)
+		"lift": audio.play("timber", 0.9, 0.1); audio.play("boom", 0.3, 0.1)
+		"whisk": noise("moo" if e.kind == "cow" else "baa0" if e.kind == "sheep" else "oink0" if e.kind == "pig" else "boing", sim.unit(e.id))
+		"bump": audio.play("stomp", 0.9 * maxf(0.3, near.call(e.at)), 0.1); audio.play("boing", 0.5, 0.1)
 		"fuse": audio.play("fire", 0.6 * near.call(e.at), 0.0, 2.0)
 		"boom": audio.play("boom", 1.0 * maxf(0.35, near.call(e.at)), 0.05); audio.play("timber", 0.7 * near.call(e.at), 0.1)
 		"rocket": audio.play("rocket%d" % (randi() % 2), 0.75 * maxf(0.2, near.call(e.at)), 0.10, 0.12)
@@ -429,6 +444,11 @@ func ui(what: String, v = null) -> void:
 		"next": ui("campaign")
 		"speed": hud.speeds()
 		"pace": pace = v; speed = v; last_speed = v; prefs(); hud.shut()
+		"dooms": Doom.off = not Doom.off; prefs()
+		"bell":
+			var e := Doom.ring(sim); var l := Doom.hot(sim); if l.size(): go(l[0].mid())
+			if e != "": hud.say(e + ".", "bad")
+		"rebuild": audio.play("pick" if Doom.rebuild(sim) else "bad", 0.7)
 		"music": audio.music = 0.0 if audio.music > 0 else 0.5; prefs()
 		"sound": audio.sound = 0.0 if audio.sound > 0 else 0.8; prefs()
 		"close": reset_ui(); hud.close()
@@ -544,6 +564,9 @@ func ui(what: String, v = null) -> void:
 			if v == "first": var f := first(); if f: go(f.pos)
 			if v == "first": return
 			if v == "larder": ui("larder"); return
+			if v == "bell" or v == "rebuild": ui(v); return
+			if v == "fire": var l := Doom.hot(sim); if l.size(): go(l[0].mid())
+			if v == "fire": return
 			if v == "herd":
 				var loose := sim.cows().filter(func(c): return c.home < 0 and c.lure < 0 and sim.seen(Vector2i(c.pos)))
 				loose.sort_custom(func(a, b): return a.pos.distance_to(sim.start) < b.pos.distance_to(sim.start))

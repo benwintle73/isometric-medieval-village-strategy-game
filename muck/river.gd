@@ -9,7 +9,8 @@ const ROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)
 static func full(s: Sim, t: Vector2i) -> bool: return wet(s.ground(t)) and not s.beds.has(t)
 static func fed(s: Sim, t: Vector2i) -> bool: return ROUND.any(func(d): return full(s, t + d))
 ## One shower in every three days, never in winter. How hard it is coming down, 0 to 1
-static func rain(s: Sim) -> float:
+static func rain(s: Sim) -> float: return maxf(shower(s), Doom.wet(s))
+static func shower(s: Sim) -> float:
 	if s.season() == 3 or Fair.on(s) or s.day() % 3 != absi(hash([s.land, s.day() / 3])) % 3 or s.day() == 0: return 0.0
 	var x := s.frac() * D.DAY - 9.0; return smoothstep(0.0, 2.5, x) * (1.0 - smoothstep(17.0, 20.0, x))
 ## Water finds its way along a bed one tile at a time. What nothing runs into has to wait for the sky

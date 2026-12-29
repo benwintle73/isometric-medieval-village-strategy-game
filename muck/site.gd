@@ -28,6 +28,7 @@ var turn := 0                # which way the door faces, in quarter turns: 0 dow
 var fell := 0                # 1 to be pulled down, 2 and somebody has got hold of some gunpowder. See Wreck
 var down := 0.0              # how much of it is down
 var fuse := 0.0
+var fire := 0.0             # how hard it is burning, 0 to 1. See Doom
 var lit := -1                # who lit it
 var shoo := 0.0              # how long they have been shooing
 var style := 0               # which age it is built in; see Long

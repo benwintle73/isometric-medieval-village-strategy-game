@@ -44,7 +44,7 @@ func fetch(small: bool) -> void:
 			var got := JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices); JavaScriptBridge.eval("window.muckVoices=null", true); _hear(got); return
 var cast := 6            # how many men, and as many women
 var reel := 0            # where in the tape the sound starts
-const VOICES := 13       # add one when the recordings change, so nobody keeps the old ones
+const VOICES := 14       # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
@@ -71,6 +71,11 @@ func _tune(n: String) -> void:
 func rain(dt: float, k: float) -> void:
 	if k > 0.0: _tune("amb_rain")
 	if loops.has("amb_rain"): _to("amb_rain", k, dt, 0.42 * sound)
+## The wind of a twister, and a building on fire
+func weather(dt: float, wind: float, fire: float) -> void:
+	for q in [["amb_wind", wind, 0.85], ["amb_fire", fire, 0.8]]:
+		if q[1] > 0.0: _tune(q[0])
+		if loops.has(q[0]): _to(q[0], q[1], dt, q[2] * sound)
 func mood(dt: float, night: float, winter: bool, era := 0) -> void:
 	hush = move_toward(hush, 1.0 if mouth.playing else 0.0, dt * 3.0); var music := music * (1.0 - 0.55 * hush)
 	_to("amb_day", 0.0 if winter else 1.0 - night, dt, 0.5 * sound); _to("amb_night", 0.0 if winter else night, dt, 0.5 * sound); _to("amb_winter", 1.0 if winter else 0.0, dt, 0.5 * sound)

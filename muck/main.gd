@@ -379,6 +379,7 @@ func _event(e: Dictionary) -> void:
 		"party": _party(e)
 		"theft": audio.play("bad", 0.6)
 		"whistle": audio.play("whistle", 0.6 * maxf(0.3, near.call(e.at)), 0.04)
+		"beep": audio.play("beep%d" % (randi() % 3), 0.30 * near.call(e.at), 0.10, 0.5)
 		"nab": audio.play("stomp", 0.7 * near.call(e.at), 0.1)
 		"clang": audio.play("clang", 0.6 * near.call(e.at), 0.05)
 		"splat": audio.play("squirt", 0.45 * near.call(e.at), 0.15); if e.n % 2: audio.play("giggle%d" % (e.n % 6), 0.4 * near.call(e.at), 0.1)
@@ -748,6 +749,7 @@ func _choose(u: U) -> void:
 	elif u.kind == "sheep": audio.play("baa0", 0.6, 0.12)
 	elif u.kind == "police" or u.kind == "thief": sim.say(u, u.kind, 1.0, true)
 	elif u.kind == "vicar" or u.kind == "doctor": sim.say(u, "guest" if u.kind == "vicar" else "doc_flu")
+	elif u.kind == "robot": Robo.say(sim, u, Robo.SAYS)
 	elif u.kind == "undertaker": audio.play("huh", 0.5, 0.05)
 	elif u.kind in D.PETS: audio.play({"dog": "bark0", "cat": "meow0", "horse": "snort"}[u.kind], 0.6, 0.08)
 func _hold(p: Vector2) -> void:

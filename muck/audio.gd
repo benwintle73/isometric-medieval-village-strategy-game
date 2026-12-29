@@ -44,7 +44,7 @@ func fetch(small: bool) -> void:
 			var got := JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices); JavaScriptBridge.eval("window.muckVoices=null", true); _hear(got); return
 var cast := 6            # how many men, and as many women
 var reel := 0            # where in the tape the sound starts
-const VOICES := 15       # add one when the recordings change, so nobody keeps the old ones
+const VOICES := 16       # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
@@ -64,7 +64,7 @@ func voice(id: int, girl: bool, kid: bool, tx: String, v := 1.0, first := false)
 	mouth.volume_db = linear_to_db(v * sound * 1.15); mouth.pitch_scale = 1.0 + float((id * 37) % 9 - 4) * 0.011; mouth.play()
 	return q[2] / mouth.pitch_scale
 
-const TUNES := {-2: "music_cave", -1: "music_nile", 1: "music_wigs", 2: "music_soot", 3: "music_glass"}      # thatch keeps the lute
+const TUNES := {-2: "music_cave", -1: "music_nile", 1: "music_wigs", 2: "music_soot", 3: "music_glass", 4: "music_future"}      # thatch keeps the lute
 func _tune(n: String) -> void:
 	if loops.has(n): return
 	var p := AudioStreamPlayer.new(); var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; p.stream = s; p.volume_db = -60; add_child(p); p.play(); loops[n] = p

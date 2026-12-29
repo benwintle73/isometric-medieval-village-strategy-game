@@ -1,4 +1,4 @@
-"""The playground: swings along the back, a seesaw in front of them and a slide down the right, in six ages. What moves is made on its own. python tools/art/play.py"""
+"""The playground: swings along the back, a seesaw in front of them and a slide down the right, in seven ages. What moves is made on its own. python tools/art/play.py"""
 import os
 D_=os.path.dirname(os.path.abspath(__file__)); src=lambda f:open(os.path.join(D_,f)).read().replace('__file__',repr(os.path.join(D_,f)))
 exec(src('buildings.py').split('\nfresh()')[0]); exec(src('ages.py').split('\nfresh()')[0]); O=[]; fresh()
@@ -9,7 +9,8 @@ STY={
  'e': dict(post=(MUD,(1.15,.95,.66),.065),rope=(CLOTH,(1.0,.92,.74)),seat=(BOARDS,(1.1,.86,.56)),plank=(BOARDS,(1.15,.90,.58)),chute=(MUD,(1.25,1.06,.78)),floor=(MUD,(1.45,1.22,.86))),
  'a1':dict(post=(RENDER,(.92,.93,.90),.045),rope=(CLOTH,(.92,.84,.68)),seat=(BOARDS,(.72,.20,.15)),plank=(BOARDS,(.18,.36,.52)),chute=(BOARDS,(1.25,1.05,.82)),floor=(PAVE,(1.15,1.02,.86))),
  'a2':dict(post=(METAL,(.20,.24,.26),.035),rope=(METAL,(.52,.52,.55)),seat=(BOARDS,(.62,.42,.28)),plank=(BOARDS,(.50,.14,.11)),chute=(METAL,(.82,.86,.92)),floor=(COBBLE,(.85,.83,.82))),
- 'a3':dict(post=(RENDER,(.95,.24,.16),.05),rope=(METAL,(.72,.74,.78)),seat=(RENDER,(.10,.12,.14)),plank=(RENDER,(.98,.76,.12)),chute=(RENDER,(.12,.52,.92)),floor=(TARMAC,(.55,1.05,.62)))}
+ 'a3':dict(post=(RENDER,(.95,.24,.16),.05),rope=(METAL,(.72,.74,.78)),seat=(RENDER,(.10,.12,.14)),plank=(RENDER,(.98,.76,.12)),chute=(RENDER,(.12,.52,.92)),floor=(TARMAC,(.55,1.05,.62))),
+ 'a4':dict(post=(RENDER,(.93,.94,.96),.045),rope=(RENDER,(.25,.88,1.0)),seat=(RENDER,(.13,.15,.19)),plank=(RENDER,(.90,.92,.95)),chute=(RENDER,(.22,.55,.66)),floor=(PAVE,(.62,.70,.80)))}
 def swings(k,s,a):
     l,t,r=s['post']; J=.10 if a=='c' else 0
     for x in(-1.36,.10):
@@ -39,7 +40,7 @@ def slide(k,s,a):
     k.grid(P,3,12,cl,ct,lambda u,v:(u*.34,v*1.7),flip=True); k.grid(lambda u,v:(P(u,v)[0],P(u,v)[1]-.035,P(u,v)[2]),3,12,cl,tuple(c*.6 for c in ct))
     for q in(-1,1): k.grid(lambda u,v:(x+q*(w+.012),P(0,u)[1]-.04+.14*v,P(0,u)[2]),12,1,cl,tuple(c*.92 for c in ct)); k.grid(lambda u,v:(x+q*(w+.002),P(0,u)[1]-.04+.14*v,P(0,u)[2]),12,1,cl,tuple(c*.92 for c in ct),flip=True)
     if a not in('c','e'):
-        k.box((x,y-.04,z),(.40,.05,.38),cl if a=='a3' else BOARDS,ct if a!='a2' else (.6,.42,.3))
+        k.box((x,y-.04,z),(.40,.05,.38),cl if a in('a3','a4') else BOARDS,ct if a!='a2' else (.6,.42,.3))
         for q in(-1,1):
             [k.beam((x+q*.19,0,z+j),(x+q*.19,y+(.42 if j<0 else .30),z+j),r*1.5,layer=l,tint=t,jit=0) for j in(-.17,.17)]; k.beam((x+q*.19,y+.30,z-.17),(x+q*.19,y+.30,z+.17),r*1.1,layer=l,tint=t,jit=0); k.beam((x+q*.19,0,.20),(x+q*.19,.26,.20),r*1.1,layer=l,tint=t,jit=0)
             k.beam((x+q*.15,0,z-.52),(x+q*.15,y,z-.18),r*1.1,layer=l,tint=t,jit=0)
@@ -66,6 +67,10 @@ def extra(k,a):
     if a=='a3':      # a rocket, and a sign that says no to everything
         k.tube([(x,y+.34,z),(x,y+.62,z),(x,y+.86,z),(x,y+1.10,z)],[.27,.27,.19,.01],RENDER,(.96,.97,.98),16); k.tube([(x,y+.84,z),(x,y+1.10,z)],[.20,.01],RENDER,(.95,.24,.16),16); k.tube([(x-.20,y+.60,z+.10),(x-.31,y+.60,z+.16)],[.08,.08],RENDER,(.12,.52,.92),12); k.tube([(x+.02,y+.60,z+.2),(x+.02,y+.60,z+.285)],[.085,.085],RENDER,GLASS,12,tag=WINDOW)
         [k.beam((x+q*.19,y+.2,z+j),(x+q*.17,y+.40,z+j),.05,layer=RENDER,tint=(.98,.76,.12),jit=0) for q in(-1,1) for j in(-.17,.17)]; k.tube([(.40,0,1.30),(.40,.62,1.30)],[.018,.018],METAL,(.7,.72,.76),8); k.box((.40,.50,1.315),(.32,.26,.02),RENDER,(.97,.98,1)); [k.box((.40,.54+j*.055,1.328),(.24-.05*(j%2),.02,.006),RENDER,(.80,.14,.12)) for j in range(4)]
+    if a=='a4':      # a proper rocket. It has been checked. Nobody has said by whom
+        L=(.25,.88,1.0); k.tube([(x,y+.30,z),(x,y+.36,z),(x,y+.62,z),(x,y+.90,z),(x,y+1.12,z),(x,y+1.26,z)],[.20,.27,.29,.24,.12,.01],RENDER,(.93,.94,.96),16); k.tube([(x,y+.93,z),(x,y+1.12,z),(x,y+1.27,z)],[.24,.13,.01],RENDER,(1.0,.45,.16),16); k.tube([(x,y+.66,z+.2),(x,y+.66,z+.30)],[.10,.10],RENDER,GLASS,14,tag=WINDOW); k.tube([(x+C(i*T/14)*.115,y+.66+Sn(i*T/14)*.115,z+.295) for i in range(15)],[.014]*15,RENDER,L,5,False,tag=GLOW)
+        [k.face([(x+q*.26,y+.62,z),(x+q*.44,y+.16,z),(x+q*.24,y+.32,z)][::f],RENDER,(1.0,.45,.16)) for q in(-1,1) for f in(-1,1)]; [k.beam((x+q*.19,y+.2,z+j),(x+q*.17,y+.40,z+j),.05,layer=RENDER,tint=(.42,.46,.52),jit=0) for q in(-1,1) for j in(-.17,.17)]
+        [k.tube([(x_,.05,ZB-.42),(x_,.055,ZB+.42)],[.014,.014],RENDER,L,5,tag=GLOW) for x_ in(-1.36,.10)]; k.blob((-1.22,.22,1.18),(.20,.20,.20),RENDER,(.82,.62,.40),2,0); k.tube([(-1.22+C(i*T/20)*.31,.22+Sn(i*T/20)*.09,1.18+Sn(i*T/20)*.29) for i in range(21)],[.016]*21,RENDER,L,5,False,tag=GLOW)
 def ground(k,s,a):
     l,t=s['floor']; n=28
     k.grid(lambda u,v:(C(-u*T)*1.44*v**.8*(1+.03*Sn(u*T*5)),.012+.014*(1-v),Sn(-u*T)*1.44*v**.8*(1+.03*Sn(u*T*4))),n,4,l,t,lambda u,v:(C(u*T)*v*1.4,Sn(u*T)*v*1.4),flip=True)

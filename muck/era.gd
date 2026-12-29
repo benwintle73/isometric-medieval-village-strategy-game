@@ -1,7 +1,7 @@
 class_name Era
 ## What people say in each age, on top of the lines everybody knows in defs.gd. The letter is the age.
 ## Every person knows one line in three (see Sim.knows), so neighbours do not all tell the same joke.
-const LETTER := {-2: "c", -1: "p", 0: "t", 1: "b", 2: "s", 3: "g"}
+const LETTER := {-2: "c", -1: "p", 0: "t", 1: "b", 2: "s", 3: "g", 4: "f"}
 const THIRDS := ["risen", "raid", "pub", "tipsy", "xmas", "newyear", "easter", "paddy", "spook", "valentine", "harvest", "summer", "cheese", "race", "lodger", "wreck", "boom", "police", "thief", "fire", "quake", "storm", "twister", "mill", "smoke", "rats"]      # shared out in the same way, whatever the year
 const TALK := {
 	"c_idle": ["Ug. Rock.", "Me think. Head hurt.", "Big cat eat Grandad. Grandad taste bad.", "Sky go dark again. Every day it do this.", "Me paint cow on wall. Cow not like it.", "One day we have doors.", "Me invent hat. Is just a frog.", "Moon look at me funny.", "Me count to four once. Never again."],
@@ -64,6 +64,16 @@ const TALK := {
 	"g_dear": ["How much? Does it come with a house?", "I'll have to pay that off in three easy lifetimes.", "It says organic. So does the mud."],
 	"g_chop": ["I watched a video on this. Stand back.", "Sorry, tree. It's for a shelf. It'll fall down by Friday.", "Do I need a permit for that? Too late."],
 	"g_kid": ["Are we nearly there? What's the wifi?", "Mum, Dad's stuck in the beanbag.", "I'm bored. I've been outside for a whole minute."],
+	"f_idle": ["The robot did my ironing. It ironed the cat.", "My fridge and my front door aren't speaking.", "I'm two hundred and six. I feel a hundred and ninety.", "The house says I'm not allowed another biscuit. It's my house!", "I've had my knees updated. They play music now.", "The cow went over again this morning. Mind your hat.", "I asked the robot for a cup of tea. It's gone to China.", "I went to the moon for the weekend. Nice, but nowhere to sit.", "I bought a hover car. It hovers. That's all it does."],
+	"f_select": ["Hang on. I'm just charging.", "Do you need me, or the robot?", "What? I was in another dimension. It was shut.", "I've already told my watch, and it said no.", "Are you a real person? You'd have to say.", "Make it quick. I'm down to nine percent."],
+	"f_order": ["Beaming over. Oh. It's broken. I'll walk.", "On my way. The shoes know where it is.", "Fine. But I'm sending the robot next time."],
+	"f_fight": ["Set everything to stun! Which one's stun?", "I've got a laser, and I haven't read the instructions!", "Robot, get him! No, him! Not me!"],
+	"f_scared": ["Abandon planet! Abandon planet!", "Teleport! Teleport! Why am I still here?", "The robot's run off! It can run?"],
+	"f_hungry": ["Dinner's a pill again. I licked it, to make it last.", "I'd swap this robot for a sausage.", "The machine says I've eaten. The machine's a liar."],
+	"f_love": ["You make my batteries go all warm.", "I've switched the robot off. We're finally alone.", "I'd cross the galaxy for you. Not on a Monday."],
+	"f_dear": ["Nine hundred credits? It's an egg!", "I'll have to sell a kidney. I've got a spare in the fridge.", "That was cheaper on Mars!"],
+	"f_chop": ["A real tree! My great-grandad told me about these.", "I had a laser for this. I've cut the laser in half.", "Sorry, tree. The printer's run out of wood."],
+	"f_kid": ["Can the robot come to my party?", "I taught the robot to burp!", "Watch me hover! Ow. Watch me again!"],
 	"risen": ["That's my Uncle Norman! We buried him on Tuesday!", "He looks better than he did.", "He owes me four gold! Come here, you!", "I knew that box was too cheap!", "Grandad? Get back in the ground! You'll catch your death!", "He never got up this early when he was alive!"],
 	"raid": ["They've come for the cheese!", "It's that lot from up the road!", "To arms! And if you've no arms, legs!", "Hide the good bucket!", "They're here! And they haven't wiped their feet!", "Not again! I've only just mended the door!"],
 	"pub": ["The beer's off. I've had six to make sure.", "Same again. I don't know what it was.", "I only came in for the warm.", "That's not a stain. That's the history of the place.", "He waters it down. I've seen a fish.", "My wife said don't be late. She didn't say which day.", "Whose round is it? It's never mine. I checked.", "I'll just have the one. In each hand.", "There's a tooth in this. It's not mine. It's better than mine.", "The landlord barred me on Monday. He's forgotten. So had I.", "I'm not drinking alone. The pig's here.", "Put it on my slate. No, the other slate. That one's full."],

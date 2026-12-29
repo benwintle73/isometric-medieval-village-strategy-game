@@ -34,7 +34,7 @@ func _ready() -> void:
 	ok("nothing covers anything (%d looked at, %d waiting)" % [seen, m.hud.over.wait.size()], seen > 15)
 	m.pick([s.grown()[0].id]); await rest(5); await shot("3_sheet"); var c2 := clash(m.hud.over.laid); ok("nor with a card open", c2 == 0); m.ui("close"); m.hud.over.says.clear(); m.hud.over.floats.clear(); await rest()
 	m.go(Vector2(5, 5)); await still(); await tap(m.hud.mid.get_global_rect().get_center()); await still(); ok("the button goes back to the middle", m.view.focus.distance_to(m.middle()) < 0.5)
-	for n in range(-1, 4):
+	for n in range(-1, 5):
 		var was: Dictionary = {}; for u in s.folk(): was[u.id] = m.view.puppets[u.id].sig if m.view.puppets.has(u.id) else ""
 		s.time = Long.age(n).from / D.AGE + 1.0; if s.frac() > 0.5: s.time = ceilf(s.time / D.DAY) * D.DAY + 2.0
 		for u in s.folk(): u.food = 90; u.water = 90; u.inside = -1; u.ill = ""

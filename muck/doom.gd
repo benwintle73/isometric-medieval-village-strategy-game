@@ -175,7 +175,7 @@ static func ring(s: Sim) -> String:
 	s.gold -= FEE; var p := Town.road(s, 15.0)
 	if p.x >= 0: var u := Town.stranger(s, "fireman", p); u.task = {"st": 0}; u.wait = 0.0; s.note("%s is on the way with the engine. %s" % [u.name, FIREMEN[u.look][1]], "good", p)
 	return ""
-const HASTE := [1.2, 1.5, 2.1, 2.7]
+const HASTE := [1.2, 1.5, 2.1, 2.7, 3.0]
 static func engine(s: Sim, u: U, dt: float) -> void:
 	var t := u.task; var l := hot(s); u.wait += dt; var k: float = HASTE[Long.k(s.era)]
 	if l.is_empty():

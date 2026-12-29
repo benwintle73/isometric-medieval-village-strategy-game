@@ -643,7 +643,7 @@ func jobs(all := false) -> void:
 		if j.has("at") and j.k != "item": r.add_child(button("Show me", BLUE, func(): main.ui("resume"); main.go(j.at), "", 15, Vector2(10, 5)))
 		r.add_child(button("No thanks", PAPER, func(): main.ui("drop", j.id), "", 15, Vector2(10, 5)))
 	if sim.jobs.is_empty() and not all: v.add_child(fold(text("Nobody wants anything. Enjoy it. It will not last.", 17, INK)))
-	if sim.era < 3: v.add_child(fold(text("The next way of building turns up around year %d." % Long.age(sim.era + 1).from, 15, SOFT)))
+	if sim.era < Long.AGES.size() - 1: v.add_child(fold(text("The next way of building turns up around %s." % Almanac.when(Long.age(sim.era + 1).from / D.AGE), 15, SOFT)))
 
 func invent(n: int) -> void:
 	for c in root.get_children(): if c is Invent: c.queue_free()

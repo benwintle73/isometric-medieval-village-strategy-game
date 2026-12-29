@@ -110,6 +110,35 @@ for si,s in enumerate(form):
     if s!='i':
         for at,n,d in line({'A':A,'B':B}[s],u): L+=[(st+at,synth(hz(n),d*.92),.10),(st+at+3*u,synth(hz(n),d*.7),.03)]
 hall(turn(len(form)*4*bar,L),'music_glass',.7)
+# ---- domes: floating, with something singing over the top that may not be a person
+def pad_(f,d): x=t(d); s=sum(np.sin(2*np.pi*f*(1+q)*x+.6*np.sin(2*np.pi*f*(1-q)*x)) for q in(-.003,.0,.0035)); return filt(s,120,1800)*np.minimum(1,x/(d*.35))*np.minimum(1,(d-x)/(d*.3))
+def pip(f,d): x=t(d); return (np.sin(2*np.pi*f*x+1.1*np.exp(-x*14)*np.sin(2*np.pi*2*f*x)))*np.exp(-x*6.5)*env(len(x),.003,.05)
+def ghost(f,d,fr): x=t(d); q=fr+(f-fr)*(1-np.exp(-x*16)); v=1+.011*np.sin(2*np.pi*5.4*x)*np.minimum(1,x*2.5); ph=2*np.pi*np.cumsum(q*v)/SR; return (np.sin(ph)+.18*np.sin(2*ph)+.05*np.sin(3*ph))*env(len(x),.05,.14)
+u=60/92/2; bar=8*u; L=[]
+CH=[('D2','D4 F#4 A4 E5'),('B1','D4 F#4 B4 C#5'),('G2','D4 G4 B4 F#5'),('A2','E4 A4 B4 C#5')]
+A="F#5:3 E5:1 A5:4 | F#5:3 D5:1 C#5:4 | B4:2 D5:2 G5:3 F#5:1 | E5:6 -:2"; B="A5:2 B5:2 A5:3 F#5:1 | D5:2 F#5:2 B5:4 | B5:1 A5:1 G5:2 D5:4 | C#5:3 E5:1 A5:4"
+form='iAAiBBA'
+for si,s in enumerate(form):
+    st=si*4*bar
+    for b,(r,c) in enumerate(CH):
+        n=c.split(); L+=[(st+b*bar,pad_(hz(q),bar*1.15),.085) for q in n[:3]]
+        for e,d in ((0,2.6),(3,1.4),(5,2.2)): L.append((st+(b*8+e)*u,bass(hz(r),d*u),.45))
+        for e in range(16):
+            q=n[(0,2,1,3,2,1,3,2)[e%8]]; v=.10+.05*(e%4==0)+.03*np.sin(e+b); L+=[(st+(b*8+e*.5)*u,pip(hz(q,12 if e%8 in(3,6) else 0),.5),v),(st+(b*8+e*.5+1.5)*u,pip(hz(q,12),.4),v*.28)]
+        if s!='i' or b>1:
+            for e in(0,4): L.append((st+(b*8+e)*u,thump(48,.35),.62))
+            for e in(2,6): L.append((st+(b*8+e)*u,filt(noise(.16),1400,9000)*np.exp(-t(.16)*30),.18))
+            for e in(1,3,5,7): L.append((st+(b*8+e)*u,filt(noise(.04),8000)*np.exp(-t(.04)*90),.10))
+    if s!='i':
+        fr=hz('D5')
+        for at,n,d in line({'A':A,'B':B}[s],u): L.append((st+at,ghost(hz(n),d*1.02,fr),.13)); fr=hz(n)
+hall(turn(len(form)*4*bar,L),'music_future',1.1)
+# ---- robots: a word or two each
+def bip(f0,f1,d,m=3.0): x=t(d); f=np.interp(x,[0,d],[f0,f1]); ph=2*np.pi*np.cumsum(f)/SR; return np.sin(ph+m*np.sin(ph*.5)*np.exp(-x*6))*env(len(x),.006,.03)
+for i,w in enumerate((((520,700,.10),(700,640,.07),(880,1180,.13)),((900,620,.12),(560,760,.09)),((640,640,.06),(820,820,.06),(640,1000,.08),(1000,720,.15)))):
+    at=0; o=[]
+    for a,b,d in w: o.append((at,bip(a,b,d),.8)); at+=d+.035
+    save('beep%d'%i,mix(at+.1,o),.45,4)
 # ---- what each invention sounds like
 x=t(2.6); roar=filt(noise(2.6),60,1400)*np.interp(x,[0,.12,.6,2.6],[0,1,.55,0])*(1+.5*filt(rng.standard_normal(len(x)),hi=14)/.03*.2)
 save('inv_fire',mix(2.7,[(0,filt(noise(.12),1500,8000)*np.exp(-t(.12)*40),.7),(.28,filt(noise(.12),1500,8000)*np.exp(-t(.12)*40),.8),(.55,roar[:int(2.0*SR)],1)]+[(.8+i*.13+W(.05),tek(.04,1800),.5) for i in range(12)]+[(.6,thump(55,.9),1.2)]),.6,4)
@@ -122,3 +151,5 @@ save('inv_steam',mix(3.4,[(i*.19,filt(noise(.18),200,2600)*np.exp(-t(.18)*17),.9
 def zap(d): x=t(d); return filt(np.sign(np.sin(2*np.pi*100*x))*(rng.standard_normal(len(x))*.8+.6)*(filt(rng.standard_normal(len(x)),hi=30)>0),500,9000)*env(len(x),.002,.04)
 hum=sum(np.sin(2*np.pi*f*t(1.7))/k for k,f in enumerate((100,200,300,500),1))*np.interp(t(1.7),[0,.3,1.4,1.7],[0,1,.8,0])
 save('inv_zap',mix(3.0,[(0,zap(.12),.9),(.25,zap(.07),.7),(.55,zap(.38),1),(.95,thump(58,.6),.9),(1.0,hum,.22),(1.05,bell(1175,1.8),.22),(1.2,bell(1568,1.7),.22)]),.55,4)
+wake=[(0,filt(np.interp(t(1.1),[0,1.1],[0,1])*np.sin(2*np.pi*np.cumsum(np.interp(t(1.1),[0,1.1],[60,330]))/SR),60,1600)*env(int(1.1*SR),.05,.1),.45),(1.12,knock(260,.15,.6),.7),(1.2,bip(420,900,.16),.55),(1.42,bip(900,700,.10),.5),(1.56,bip(700,1250,.20),.6)]
+save('inv_robot',mix(3.0,wake+[(1.95,bell(1175,1.0),.20),(2.05,bell(1760,.9),.16)]),.55,4)

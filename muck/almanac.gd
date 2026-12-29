@@ -1,6 +1,6 @@
 class_name Almanac
 ## What day it is. The four seasons go round in 365 days, and the years run from 10,000 BC to now, quickly at first
-const POINTS := [[0, -10000], [30, -2600], [65, 1066], [200, 1700], [440, 1850], [700, 1980]]      # years played: year. The ages change at these
+const POINTS := [[0, -10000], [30, -2600], [65, 1066], [200, 1700], [440, 1850], [700, 1980]]      # years played: year. The ages change at these, and once more at 840, which is 2050
 const MONTHS := [["January", 31], ["February", 28], ["March", 31], ["April", 30], ["May", 31], ["June", 30], ["July", 31], ["August", 31], ["September", 30], ["October", 31], ["November", 30], ["December", 31]]
 ## Minus for BC. There was no year nought
 static func year(time: float) -> int:

@@ -286,12 +286,12 @@ func _sync_sites() -> void:
 			elif not s.done:
 				var f := MeshInstance3D.new(); f.mesh = Models.get_("site"); f.scale = Vector3(n0.x * 0.5, 1.0 if s.type != "field" else 0.25, n0.y * 0.5); b.node.add_child(f)
 			elif s.type in ["hut", "bakery"]:
-				var fl: Vector3 = {"hut": [Vector3(-0.44, 2.30, -0.32), Vector3(-0.62, 2.55, 0), Vector3(-0.70, 3.05, 0), Vector3.ZERO], "bakery": [Vector3(0.78, 2.52, 0.52), Vector3(0.78, 2.70, -0.10), Vector3(1.06, 3.15, -0.10), Vector3(0.86, 1.5, -0.5)]}[s.type][s.style] if s.style >= 0 else Vector3.ZERO
+				var fl: Vector3 = {"hut": [Vector3(-0.44, 2.30, -0.32), Vector3(-0.62, 2.55, 0), Vector3(-0.70, 3.05, 0), Vector3.ZERO, Vector3.ZERO], "bakery": [Vector3(0.78, 2.52, 0.52), Vector3(0.78, 2.70, -0.10), Vector3(1.06, 3.15, -0.10), Vector3(0.86, 1.5, -0.5), Vector3.ZERO]}[s.type][s.style] if s.style >= 0 else Vector3.ZERO
 				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl + Vector3(0, [0.0, 0.0, 0.85][s.size], 0)))
 			elif s.type == "coop":
 				if not hens.any(func(h): return h.s == s.id): for i in 3: _hen(s, i)
 			b.erase("wheel"); if s.type == "mill" and s.done: _wheel(s, b)
-			b.erase("reek"); if s.type == "smoke" and s.done: var rk := _smoke([Vector3(0, 1.3, 0), Vector3(-0.42, 0.95, 0.40), Vector3(-0.16, 2.2, -0.16), Vector3(-0.46, 2.5, -0.18), Vector3(0.24, 3.35, -0.44), Vector3(-0.5, 1.8, -0.5)][s.style + 2]); rk.amount = 22; rk.emitting = false; b.node.add_child(rk); b["reek"] = rk
+			b.erase("reek"); if s.type == "smoke" and s.done: var rk := _smoke([Vector3(0, 1.3, 0), Vector3(-0.42, 0.95, 0.40), Vector3(-0.16, 2.2, -0.16), Vector3(-0.46, 2.5, -0.18), Vector3(0.24, 3.35, -0.44), Vector3(-0.5, 1.8, -0.5), Vector3(-0.14, 1.6, -0.18)][s.style + 2]); rk.amount = 22; rk.emitting = false; b.node.add_child(rk); b["reek"] = rk
 			b.erase("fun"); if s.type == "playground" and s.done: b["fun"] = Playground.fit(s, b.node)
 			if s.type in D.PRETTY and s.done: var fl := MeshInstance3D.new(); b.node.add_child(fl); b["flora"] = fl; b["lv"] = -1
 			if s.type == "field": var sh := MeshInstance3D.new(); b.node.add_child(sh); sh.position = Vector3(1.6, 0.05, 1.55); b["sheaf"] = sh; b["sn"] = -1
@@ -321,7 +321,7 @@ func _wheel(s: Site, b: Dictionary) -> void:
 	for q in row: if River.full(sim, q): mid = mid.lerp(Vector2(q) + Vector2(0.5, 0.5), 0.0 if River.full(sim, row[0]) else 1.0); break
 	var at := mid - Vector2(way) * 0.38 - s.mid()      # just clear of the wall, with its feet in it
 	var arm := Node3D.new(); arm.position = Vector3(at.x, 0.70, at.y).rotated(Vector3.UP, -s.turn * PI / 2); arm.rotation.y = atan2(-way.y, way.x) - s.turn * PI / 2; b.node.add_child(arm)
-	var m := MeshInstance3D.new(); m.mesh = Models.get_("cmwheel" if s.style == -2 else ["mwheel", "mwheel", "a2mwheel", "a3mwheel"][maxi(0, s.style)]); arm.add_child(m); b["wheel"] = m
+	var m := MeshInstance3D.new(); m.mesh = Models.get_("cmwheel" if s.style == -2 else ["mwheel", "mwheel", "a2mwheel", "a3mwheel", "a4mwheel"][maxi(0, s.style)]); arm.add_child(m); b["wheel"] = m
 func _rats(at: Vector2, n: int) -> void:
 	for i in n:
 		var m := MeshInstance3D.new(); m.mesh = Models.get_("rat"); add_child(m); var way := Vector2.from_angle(TAU * i / n + randf()); var a := at + way * 0.9; m.position = Vector3(a.x, 0.02, a.y); m.rotation.y = atan2(way.x, way.y); m.scale = Vector3.ONE * 1.15
@@ -501,6 +501,26 @@ func _light() -> void:
 func pos_of(id: int) -> Vector3:
 	var p = puppets.get(id); return p.position if p else Vector3.ZERO
 
+# ---- from 2050 the traffic is upstairs
+var cars: Array = []
+func _traffic(dt: float) -> void:
+	var n := 0 if sim.era < 4 else clampi(sim.of("hut").size() / 3, 1, 3)
+	while cars.size() > n: cars.pop_back().node.queue_free()
+	while cars.size() < n:
+		var m := MeshInstance3D.new(); m.mesh = Models.get_("hovercar%d" % (cars.size() % 3)); add_child(m); m.hide(); cars.append({"node": m, "a": Vector3.ZERO, "b": Vector3.ZERO, "t": -1.0 - 5.0 * cars.size(), "d": 1.0, "h": 3.0})
+	for c in cars:
+		var m: MeshInstance3D = c.node; c.t += dt
+		if c.t < 0: continue
+		if c.t >= c.d or not m.visible:
+			var o := sim.sites.filter(func(q): return q.done and not q.type in D.FLAT and sim.seen(Vector2i(q.mid())))
+			if o.size() < 3 or m.visible:      # parked. It folds up and goes in somebody's pocket
+				m.hide(); c.t = -randf_range(4.0, 16.0); continue
+			var to: Site = o[randi() % o.size()]; var from: Vector2 = o[randi() % o.size()].front(0.9, 0.5) if c.b == Vector3.ZERO else Vector2(c.b.x, c.b.z); var end := to.front(0.9, 0.5)
+			if from.distance_to(end) < 5.0: c.t = -1.0; continue
+			c.a = Vector3(from.x, 0.0, from.y); c.b = Vector3(end.x, 0.0, end.y); c.t = 0.0; c.d = 4.5 + from.distance_to(end) / 3.4; c.h = 4.3 + randf(); m.show()
+		var k := smoothstep(0.0, 1.0, clampf((c.t - 1.6) / maxf(0.1, c.d - 3.2), 0.0, 1.0)); var up: float = smoothstep(0.0, 2.2, c.t) * smoothstep(0.0, 2.2, c.d - c.t)
+		var size_ := smoothstep(0.0, 0.5, c.t) * smoothstep(0.0, 0.5, c.d - c.t); m.scale = Vector3.ONE * maxf(size_, 0.01) * 0.95
+		var way: Vector3 = c.b - c.a; m.position = c.a.lerp(c.b, k) + Vector3(0, c.h * up + 0.05 * sin(clock * 3.0), 0); m.rotation = Vector3(-0.35 * (smoothstep(0.0, 1.4, c.t) - smoothstep(0.8, 2.4, c.t)) + 0.35 * (smoothstep(0.0, 1.4, c.d - c.t) - smoothstep(0.8, 2.4, c.d - c.t)), atan2(way.x, way.z), 0.10 * sin(clock * 1.3))
 func refresh(dt: float, gs: float) -> void:
 	for q in stale.keys(): stale.erase(q); _part(q); break      # one a frame is plenty
 	_falls(dt * maxf(gs, 0.0))
@@ -515,7 +535,7 @@ func refresh(dt: float, gs: float) -> void:
 	turn_ += 1; var on_ := is_inside_tree(); var screen_ := get_viewport().get_visible_rect().grow(90) if on_ else Rect2()
 	slow -= dt
 	if slow <= 0: slow = 0.25; _sprouts(); _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)
-	_light(); _fog(dt)
+	_light(); _fog(dt); _traffic(dt * maxf(gs, 0.0))
 	var riding := {}      # who is on what in the playgrounds
 	for u in sim.units: if u.anim == "ride" and u.alive and u.task.has("on"): riding.get_or_add(u.task.b, {})[int(u.task.slot)] = u.task
 	for id in builds: if builds[id].has("fun"): Playground.sway(builds[id].fun, riding.get(id, {}), sim.time, dt * maxf(gs, 0.0))

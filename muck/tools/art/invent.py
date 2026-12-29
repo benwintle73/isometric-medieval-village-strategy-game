@@ -1,4 +1,4 @@
-"""Photographs of six inventions, for the moment an age changes. python tools/art/invent.py [names]"""
+"""Photographs of seven inventions, for the moment an age changes. python tools/art/invent.py [names]"""
 import bpy,math,random,sys,os
 from mathutils import Vector as V, noise
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','assets','icons')
@@ -121,7 +121,30 @@ def ibulb():
     for i in range(121): u=i/120; q.append(V((-.24+.48*u,.10*math.sin(u*math.pi*9),1.02+.24*abs(math.sin(u*math.pi*4))**.8)))
     for a_,b_ in zip(q,q[1:]): cyl(a_,b_,.011,fi,None,8,0)
     return (0,0,.70),2.35
-A={f.__name__:f for f in(ifire,iwheel,ianvil,ipress,itrain,ibulb)}
+def irobot():
+    sh=mat('shell',(.80,.82,.84),.22,0,.05,3,.02); dk=mat('dark',(.02,.025,.035),.12,0,.05,3,0); me=mat('steel',(.50,.52,.55),.28,1,.12,8,.05); ey=mat('eye',(.1,.9,1),.4,emit=(.10,.85,1.0,7)); hb=mat('heart',(1,.6,.2),.4,emit=(1,.50,.12,5)); ty=mat('tyre',(.025,.025,.028),.75,0,.2,14,.3); co=mat('copper',(.72,.33,.16),.25,1,.12,8,.05)
+    def egg(c,s,m,pw=.7):
+        P=[];F=[];n=64;r=32; q=lambda v:math.copysign(abs(v)**pw,v)
+        for j in range(r+1):
+            b=(j/r-.5)*math.pi
+            for i in range(n): a=i/n*math.tau; P.append((c[0]+s[0]*q(math.cos(a))*q(max(math.cos(b),0)),c[1]+s[1]*q(math.sin(a))*q(max(math.cos(b),0)),c[2]+s[2]*q(math.sin(b))))
+        F=[(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i) for j in range(r) for i in range(n)]; d=bpy.data.meshes.new('e'); d.from_pydata(P,[],F); o=bpy.data.objects.new('e',d); bpy.context.collection.objects.link(o); put(o,m,0,False); [setattr(p,'use_smooth',True) for p in d.polygons]
+    ring((0,0,.34),.27,.085,ty,(0,math.pi/2,0)); cyl((-.05,0,.34),(.05,0,.34),.17,me,None,40,.01); cyl((-.075,0,.34),(.075,0,.34),.06,ey,None,24,.005)
+    for x in(-1,1): cyl((x*.14,0,.34),(x*.16,0,.80),.035,me,None,20,.005)
+    egg((0,0,1.12),(.40,.33,.42),sh,.82); cyl((0,-.30,1.16),(0,-.345,1.16),.115,me,None,40,.01); cyl((0,-.33,1.16),(0,-.358,1.16),.085,hb,None,40,.005); cyl((0,0,1.48),(0,0,1.66),.06,me,None,24,.005); [ring((0,0,1.53+i*.04),.064,.012,co) for i in range(3)]
+    egg((0,-.02,1.92),(.40,.33,.27),sh,.55); egg((0,-.17,1.92),(.33,.22,.18),dk,.5); [egg((x*.145,-.372,1.94),(.052,.03,.07),ey,.95) for x in(-1,1)]
+    for i in range(9): u=(i-4)/4; ball((u*.10,-.392+.02*u*u,1.80+.028*u*u),(.011,.008,.011),ey,0)
+    cyl((0,0,2.18),(.03,0,2.42),.011,me,None,10,0); ball((.03,0,2.45),(.045,.045,.045),mat('lamp',(1,.2,.15),.4,emit=(1,.12,.08,5)),0)
+    def arm(p):
+        for a_,b_ in zip(p,p[1:]): cyl(a_,b_,.05,sh,None,24,.008)
+        for q in p[:-1]: ball(q,(.078,.078,.078),me,0)
+    arm([(.44,0,1.36),(.66,-.10,1.12),(.62,-.42,1.20)]); arm([(-.44,0,1.36),(-.70,-.06,1.52),(-.74,-.16,1.86)])
+    for j in(-1,0,1): cyl((-.74+j*.03,-.16,1.87),(-.75+j*.075,-.17,2.02),.018,me,None,12,.004)
+    cyl((.60,-.50,1.24),(.60,-.50,1.262),.23,me,None,56,.006); cyl((.53,-.52,1.265),(.53,-.52,1.40),.062,mat('cup',(.86,.86,.84),.3,0,.04),.072,36,.006); ring((.45,-.54,1.335),.038,.012,mat('cup2',(.86,.86,.84),.3,0,.04),(math.pi/2,0,.3))
+    to=mat('toast',(.62,.34,.13),.85,0,.3,9,.4); o=None
+    for a_ in(-.05,.05): cyl((.70+a_*.5,-.50+a_,1.27),(.70+a_*.5+.10,-.50+a_-.03,1.40),.085,to,None,4,.02)
+    return (0,0,1.27),2.75
+A={f.__name__:f for f in(ifire,iwheel,ianvil,ipress,itrain,ibulb,irobot)}
 for nm in sys.argv[1:] or A:
     bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; at,size=A[nm]()
     w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.42,.50,.62,1); w.node_tree.nodes['Background'].inputs[1].default_value=.55

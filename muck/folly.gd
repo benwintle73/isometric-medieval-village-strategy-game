@@ -2,7 +2,7 @@ class_name Folly
 ## The great big thing that nobody needs. One to a village. Each storey is paid for and then built by hand, in the style of whatever year it is,
 ## so it ends up as a pile of history. Site.tiers is the pile, Site.sow says somebody is building the top one, Site.top is who stands on it
 const COST := [300, 800, 1800, 3500, 6000, 9000]
-const MESH := {-2: "follyc", -1: "follye", 0: "follyt", 1: "follyb", 2: "follys", 3: "follyg"}
+const MESH := {-2: "follyc", -1: "follye", 0: "follyt", 1: "follyb", 2: "follys", 3: "follyg", 4: "follyz"}
 const TOPS := {"cow": "Maureen", "king": "The King", "hen": "A Hen"}
 const TOPPED := {"cow": "Maureen is on top of the Folly, in gold. She has seen it. She would like it to be bigger.", "king": "The King is on top of the Folly, in gold, with his arms out. He says that is how he stands.", "hen": "There is an enormous golden hen on top of the Folly. Nobody asked for it. Everybody loves it."}
 const UP := ["The first storey of the Folly is up. People keep asking what it is for. You keep changing the subject.",
@@ -11,7 +11,7 @@ const UP := ["The first storey of the Folly is up. People keep asking what it is
 	"Four storeys. You can see the next village from the top. It is not worth it.",
 	"Five storeys. A pigeon has moved in and is charging the other pigeons.",
 	"The Folly is as high as anybody dares. It wants something on the top."]
-const PILE := ["some rocks", "a bit of a temple", "half an inn", "somebody's town house", "a railway station", "an office"]
+const PILE := ["some rocks", "a bit of a temple", "half an inn", "somebody's town house", "a railway station", "an office", "a space station"]
 
 static func cost(s: Site) -> int: return COST[mini(s.tiers.size(), COST.size() - 1)]
 static func wood(s: Site) -> int: return 10 + 5 * s.tiers.size()

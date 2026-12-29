@@ -7,6 +7,7 @@ uniform sampler2DArray bumps : filter_linear_mipmap, repeat_enable;
 uniform vec3 dye[9];
 uniform float hurt = 0.0;
 uniform float glow = 0.0;
+uniform float holo = 0.0;                        // the wizard has uploaded himself
 varying flat float slot;
 varying vec3 rest;
 varying vec3 wp;
@@ -24,6 +25,10 @@ void fragment() {
 	float f = seen_at(wp);
 	ALBEDO = c * f; ROUGHNESS = r; SPECULAR = sp * f; EMISSION = MIST * (1.0 - f);
 	if (!FRONT_FACING) NORMAL = -NORMAL;
+	if (holo > 0.5) {
+		float g = dot(c, vec3(0.35, 0.5, 0.15)), line = 0.5 + 0.5 * sin(wp.y * 110.0 - TIME * 5.0), slip = step(0.985, h3(vec3(floor(wp.y * 26.0), floor(TIME * 9.0), 2.0)));
+		vec3 k = mix(vec3(0.06, 0.40, 0.75), vec3(0.45, 0.95, 1.0), clamp(g * 1.6, 0.0, 1.0)); ALBEDO = k * 0.25 * f; EMISSION += k * (0.40 + 0.35 * line + slip) * f * (0.75 + 0.25 * dark);
+	}
 	if (s == 7) EMISSION += c * glow;
 	else { float e = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0); EMISSION += c * e * 0.22 * f * (1.0 - dark * 0.6); }
 }

@@ -1,4 +1,4 @@
-"""What people wear in the other ages, cut to the same bodies: furs, linen, coats and breeches, waistcoats, jeans. python tools/art/wardrobe.py <makehuman data folder>"""
+"""What people wear in the other ages, cut to the same bodies: furs, linen, coats and breeches, waistcoats, jeans, and whatever that is they wear in 2050. python tools/art/wardrobe.py <makehuman data folder>"""
 import os; H_DIR=os.path.dirname(os.path.abspath(__file__)); __file__=H_DIR+'/people.py'
 exec(open(H_DIR+'/people.py').read().split("if __name__=='__main__':")[0])
 who_=dict(T); T.clear(); ACC.clear()
@@ -51,14 +51,22 @@ def now(o,B,g=0,long=False,frock=False):
     else:
         skirt(o,B,hem=B.crotch+(.55 if not long else .15),flare=.10,folds=4,amp=.04,off=.15 if not long else .24,rows=2); legs(o,B,off=.15 if not g else .09,bot=.85,keep=.4); boots(o,B,top=1.0,off=.17,slot=TRIM)
     if long: n=B.J[3]; k=B.hr[0]/1.2; lathe(o,B,[(1.3*k,-.35),(1.55*k,.05),(1.30*k,.45),(1.0*k,.25)],MAIN,cloth(B),n+[0,-.05,-.28],14,mode='body',sz=1.15,wob=.12); box(o,B,(0,B.top+1.0,B.zc+float(np.nan_to_num(B.r(np.array([0.]),np.array([B.top+1.0])),nan=1.3)[0])+.22),(.85,.42,.08),MAIN,(.82,.82,.82))
+# --- one piece, wipes clean
+LIT=(.42,1.5,1.7)
+def nova(o,B,g=0,long=False):
+    head(o,B); hands(o,B); torso(o,B,off=.085,fold=.025,cuff=.03,neck=.18,grime=.2); legs(o,B,slot=SECOND,off=.10,bot=.95,keep=.4); skirt(o,B,hem=B.crotch+(.10 if not g else -.55),flare=.10 if not g else .55,folds=3,amp=.02,off=.10,rows=3)
+    lathe(o,B,[(B.hr[0]*.86,-.30),(B.hr[0]*.92,.05),(B.hr[0]*.84,.42),(B.hr[0]*.76,.40)],TRIM,(1,1,1),B.J[3]+[0,.05,.08],16,mode='body',sz=1.05); panel(o,B,.13,.13,B.J[3,1]-.15,B.top+.25,FIXED,.05,LIT,n=3); panel(o,B,.95,.62,B.J[3,1]-.35,B.J[3,1]-1.0,TRIM,.03,n=7,rows=5) if not g else bib(o,B,B.top+.05,B.crotch-.4,SECOND,wide=.55,off=.16,flare=.30)
+    ring(o,B,B.top+.05,w=.20,off=.15,slot=TRIM,buckle=False,sag=.02); ring(o,B,B.top+.05,w=.05,off=.18,slot=FIXED,color=LIT,buckle=False,sag=.02); boots(o,B,top=2.5 if not g else 3.0,off=.21,slot=TRIM)
+    if long: skirt(o,B,slot=TRIM,hem=B.knee-.4,flare=.75,folds=4,amp=.10,off=.22,open_=.75); panel(o,B,1.25,1.05,B.J[3,1]-.05,B.top,TRIM,.08,n=9); panel(o,B,.10,.10,B.J[3,1]-.1,B.top+.1,FIXED,.06,LIT,n=3)
 for nm,(rec,f) in who_.items():
     if nm in('soldier','robe','zombie','giant'): continue
     g=nm in('woman','matron','oldwoman','girl')
-    for a,fn in(('_c',cave),('_e',nile),('_1',coat),('_2',steam),('_3',now)):
+    for a,fn in(('_c',cave),('_e',nile),('_1',coat),('_2',steam),('_3',now),('_6',nova)):
         if nm in('stout','matron') and a in('_c','_e'): continue
         T[nm+a]=(rec,lambda o,B,fn=fn,g=g:fn(o,B,g))
     if nm in('man','woman','boy','girl'): T[nm+'_4']=(rec,lambda o,B,g=g:now(o,B,g,True))
     if nm in('woman','matron'): T[nm+'_5']=(rec,lambda o,B:now(o,B,1,False,True))
+    if nm in('man','woman','stout','matron'): T[nm+'_7']=(rec,lambda o,B,g=g:nova(o,B,g,True))
 plain=lambda q=1.0:cloth0((q,q,q))
 @acc('man')
 def tricorn(o,B):
@@ -89,6 +97,20 @@ def fem_tail(o,B):
     cap(o,B,HAIR,.16,(1,1,1),wide=.05,rough=.07); P=[]; n=8; rows=9
     for j in range(rows+1): t=j/rows; r=(.12+.42*math.sin(min(1,t*1.5)*math.pi*.62))*(1-t**4*.85); z=B.hc[2]-B.hr[2]*1.0-.75*math.sin(t*2.2)+.10; y=B.hc[1]+.55-2.7*t**1.35; P+=[[math.sin(i*math.tau/n)*r*.8,y+math.cos(i*math.tau/n)*r*.25,z+math.cos(i*math.tau/n)*r*.7] for i in range(n)]
     o.add(B,P,[[(j+1)*n+i,(j+1)*n+(i+1)%n,j*n+(i+1)%n,j*n+i] for j in range(rows) for i in range(n)],HAIR,lambda p:np.ones((len(p),3))*(1+.4*nz(p*[2,.5,2],2))[:,None],'body')
+@acc('man')
+def visor(o,B): c=B.hc; r,h=B.hr[0],B.hr[1]; lathe(o,B,[(r*1.10,-.02*h),(r*1.20,.02*h),(r*1.21,.30*h),(r*1.10,.34*h)],FIXED,(.10,.30,.40),c+[0,0,.10],18,sz=1.22); lathe(o,B,[(r*1.21,.12*h),(r*1.225,.13*h),(r*1.225,.18*h),(r*1.21,.19*h)],FIXED,LIT,c+[0,0,.11],18,sz=1.22)
+@acc('man')
+def hair_fin(o,B):      # it took an hour and a magnet
+    c=B.hc; r,h=B.hr[0],B.hr[1]; cap(o,B,HAIR,.10,(1,1,1),wide=.03,rough=.03); n=9; P=[]
+    for j in range(n):
+        a=-.55+j/(n-1)*2.5; y,z=math.cos(a),-math.sin(a)+.05; q=.55+.45*math.sin(min(1,(j+1.2)/n)*math.pi)
+        for x,k in((-.22,1.02),(0,1.02+.62*q),(.22,1.02)): P.append([c[0]+x*r*(1.25 if k<1.1 else 1),c[1]+y*h*k,c[2]+z*B.hr[2]*k])
+    o.add(B,P,[[j*3+i,j*3+i+1,j*3+i+4,j*3+i+3] for j in range(n-1) for i in range(2)],HAIR,plain(1.1),'body')
+@acc('woman')
+def fem_orb(o,B):      # two buns and a halo to hold them on
+    cap(o,B,HAIR,.18,(1,1,1),wide=.06,rough=.05); c=B.hc; r,h=B.hr[0],B.hr[1]
+    for q in(-1,1): lathe(o,B,[(.02,-.52),(.40,-.36),(.54,0),(.40,.36),(.02,.52)],HAIR,plain(1),c+[q*r*.78,h*.98,-.35],9,mode='body')
+    lathe(o,B,[(r*1.20,.52*h),(r*1.24,.53*h),(r*1.24,.60*h),(r*1.20,.61*h)],FIXED,LIT,c+[0,0,-.06],18,sz=1.20)
 bpy.ops.wm.read_factory_settings(use_empty=True); H=Human(sys.argv[1]); G={}; M={}; keep={}
 only=sys.argv[2:]
 for n,(rec,f) in T.items():

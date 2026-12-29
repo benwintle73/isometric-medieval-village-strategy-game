@@ -1,5 +1,5 @@
 class_name Long
-## The village that never ends: one bigger map, a stream of jobs, and four ages of building.
+## The village that never ends: one bigger map, a stream of jobs, and five ages of building.
 const S := 96                    # how wide its land is
 const CROWD := 170               # nobody is born past this, so a phone can keep up
 const LAND := {"id": "long", "name": "Forever", "seed": 1, "gold": 420, "men": 3, "women": 3, "cows": 5, "tame": 1, "goal": [],
@@ -11,40 +11,41 @@ const AGES := [      # eleven seconds to a year: about forty minutes each at the
 	{"name": "Brick and Slate", "from": 200, "say": "Somebody has found out how to bake mud. They are calling it brick and they will not stop talking about it.\n\nEvery house has been rebuilt overnight. The wizard has bought a telescope. He says it is for the stars."},
 	{"name": "Steam and Soot", "from": 440, "say": "A man has boiled a kettle so hard that it did some work. Now everybody wants one.\n\nThere will be chimneys. There will be a police station with a clock on it, so that people know exactly how late the police are. Two families can share a house if they do not mind hearing each other."},
 	{"name": "Glass and Concrete", "from": 700, "say": "Welcome to the modern world. It has flat roofs that leak, cars that do not start and bread in bags.\n\nThree families can share a building now. The cows have a solar panel. The wizard has a very large dish and has stopped explaining himself."},
+	{"name": "Domes and Robots", "from": 840, "say": "It is 2050. The houses are round, the cars hover and nobody has touched a door handle for years.\n\nThere are robots. They will build, mend and bring you a cup of tea, and now and then it is the right cup of tea. The cows have learned to fly. The wizard has uploaded himself and says there is plenty of room in there."},
 ]
 const NAMES := {
-	"hut": ["Hut", "Brick House", "Terraced House", "Modern Home"], "well": ["Well", "Village Pump", "Water Tank", "Water Tower"], "coop": ["Hen House", "Poultry House", "Egg Shed", "Egg Farm"],
-	"pasture": ["Pasture", "Paddock", "Dairy Yard", "Dairy Farm"], "field": ["Wheat Field", "Wheat Field", "Wheat Field", "Wheat Field"], "bakery": ["Bakery", "Bakehouse", "Bread Factory", "Supermarket"],
-	"fishing": ["Fishing Hut", "Fishmonger", "Fish Dock", "Seafood Bar"], "gym": ["Gym", "Boxing Club", "Iron Works Gym", "Fitness Club"], "beauty": ["Beauty Studio", "Hair Salon", "Beauty Parlour", "Beauty Bar"], "pub": ["Alehouse", "Tavern", "Gin Palace", "Craft Beer Bar"], "barber": ["Barber", "Barber Surgeon", "Barber Shop", "Barber Lounge"],
-	"inn": ["Inn", "Coaching Inn", "Station Hotel", "Motorway Hotel"],
-	"jail": ["Jail", "Lock-up", "Police Station", "Police HQ"],
-	"mill": ["Watermill", "Corn Mill", "Flour Works", "Power Mill"], "granary": ["Granary", "Corn Store", "Grain Elevator", "Cold Store"], "smoke": ["Smokehouse", "Kipper House", "Kipper Works", "Barbecue Joint"],
-	"playground": ["Playground", "Swing Green", "Iron Playground", "Adventure Park"],
-	"hospital": ["Hospital", "Cottage Hospital", "Infirmary", "Medical Centre"],
-	"stable": ["Stable", "Coach House", "Cab Yard", "Riding School"],
-	"tower": ["Guard Tower", "Watch House", "Barracks", "Army Base"], "church": ["Church", "Spired Church", "Brick Church", "Modern Church"], "wizard": ["Wizard's House", "Observatory", "Laboratory", "Science Centre"]}
+	"hut": ["Hut", "Brick House", "Terraced House", "Modern Home", "Smart Home"], "well": ["Well", "Village Pump", "Water Tank", "Water Tower", "Rain Maker"], "coop": ["Hen House", "Poultry House", "Egg Shed", "Egg Farm", "Egg Lab"],
+	"pasture": ["Pasture", "Paddock", "Dairy Yard", "Dairy Farm", "Cow Port"], "field": ["Wheat Field", "Wheat Field", "Wheat Field", "Wheat Field", "Wheat Field"], "bakery": ["Bakery", "Bakehouse", "Bread Factory", "Supermarket", "Food Printer"],
+	"fishing": ["Fishing Hut", "Fishmonger", "Fish Dock", "Seafood Bar", "Fish Tank"], "gym": ["Gym", "Boxing Club", "Iron Works Gym", "Fitness Club", "Zero-G Gym"], "beauty": ["Beauty Studio", "Hair Salon", "Beauty Parlour", "Beauty Bar", "Face Studio"], "pub": ["Alehouse", "Tavern", "Gin Palace", "Craft Beer Bar", "Moon Bar"], "barber": ["Barber", "Barber Surgeon", "Barber Shop", "Barber Lounge", "Laser Barber"],
+	"inn": ["Inn", "Coaching Inn", "Station Hotel", "Motorway Hotel", "Capsule Hotel"],
+	"jail": ["Jail", "Lock-up", "Police Station", "Police HQ", "Robo Jail"],
+	"mill": ["Watermill", "Corn Mill", "Flour Works", "Power Mill", "Fusion Mill"], "granary": ["Granary", "Corn Store", "Grain Elevator", "Cold Store", "Time Vault"], "smoke": ["Smokehouse", "Kipper House", "Kipper Works", "Barbecue Joint", "Flavour Lab"],
+	"playground": ["Playground", "Swing Green", "Iron Playground", "Adventure Park", "Rocket Park"],
+	"hospital": ["Hospital", "Cottage Hospital", "Infirmary", "Medical Centre", "Med Bay"],
+	"stable": ["Stable", "Coach House", "Cab Yard", "Riding School", "Hover Stable"],
+	"tower": ["Guard Tower", "Watch House", "Barracks", "Army Base", "Laser Fort"], "church": ["Church", "Spired Church", "Brick Church", "Modern Church", "Star Cathedral"], "wizard": ["Wizard's House", "Observatory", "Laboratory", "Science Centre", "Wizard's Cloud"]}
 const SAYS := {
-	"hut": ["", "Straight walls. One couple, four children and a door that shuts.", "Two couples, side by side, listening.", "Three couples. The car does not start."],
-	"well": ["", "You pump. Water comes out. It is usually water.", "A great big tub on legs. Do not look in it.", "Clean water from high up. Nobody trusts it."],
-	"coop": ["", "The hens have windows now. More eggs.", "Tin roof, more hens, more eggs.", "A great many hens. A very great many eggs."],
-	"pasture": ["", "Five cows and a painted fence.", "Five cows and an iron fence they cannot chew.", "Five cows and a solar panel."],
-	"bakery": ["", "A shop window, so you can see what you cannot afford.", "Three loaves from a sheaf, and a chimney you can see from the next county.", "Four loaves from a sheaf. All of them square."],
-	"fishing": ["", "The fish come with paper round them now. More fish.", "Bigger nets, more fish, and a smell you can lean on.", "Tiny fish on enormous plates. A great many of them."],
-	"gym": ["", "They hit each other and then shake hands. They come out tougher.", "Iron, sweat and one small window. They come out tougher.", "Open day and night. They come out tougher, and tell you about it."],
-	"beauty": ["", "The women come out with bigger hair. The men notice.", "Steam, curlers and scandal. The men notice.", "It takes three hours to look like that. The men notice."],
-	"pub": ["", "Gravy, gossip and a fiddle. They come out singing.", "Mirrors, brass and no sense at all. They come out singing.", "It tastes of grapefruit and costs a day's pay. They still come out singing."],
-	"barber": ["", "Hot towels and cold razors. The women notice.", "A shave, a trim and an opinion. The women notice.", "Two hours on one beard. The women notice."],
-	"inn": ["", "The coach stops here because it is stuck in the arch. Three beds.", "Forty windows, four beds and a clock that is always right about being late.", "Five rooms. They are all the same room. It smells of carpet."],
-	"jail": ["", "The constable has a proper hat. The prisoners have a proper bucket.", "A blue lamp, a big desk and a constable who writes everything down twice.", "There is a car. The constable is not allowed to drive it."],
-	"mill": ["", "Four floors, one river and a miller with a bad chest. Quicker flour.", "The wheel is iron now. So is the foreman. Quicker still.", "The river makes the electricity and the electricity makes the flour. Nobody has told the river."],
-	"granary": ["", "Brick, with steps. The rats use the steps. Holds more.", "You can see it from the next county. So can the rats. Holds a great deal more.", "A fridge you can walk into, and get shut in. Holds the most."],
-	"smoke": ["", "Two chimneys and a smell that gets there before you do. Quicker.", "Ten thousand kippers a week. The cats have moved in across the road.", "Slow cooked for fourteen hours by a man with a beard and opinions."],
-	"playground": ["", "Painted swings and a slide with a hat on. The parents pretend not to want a go.", "Everything is iron. It is freezing in winter and boiling in summer. They love it.", "Rubber floor, a rocket and a sign that says no to everything. They still come home muddy."],
-	"hospital": ["", "Clean sheets, some weeks. The doctor has a bell now.", "Forty beds and one saw. They boil it these days.", "Please take a number. Your number is four hundred and six."],
-	"stable": ["", "Bigger loads of wood and stone. The horses have a clock.", "Bigger loads, and a boy with a shovel who never stops.", "Bigger loads. The horses have better insurance than you."],
-	"tower": ["", "Trains soldiers. Has a nice little hat on.", "Trains soldiers. There is a clock, so you know how late they are.", "Trains soldiers. There is a car. Nobody has the keys."],
-	"church": ["", "Trains priests. Fewer of the dead get up.", "Trains priests. Most of the dead stay down, out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace."],
-	"wizard": ["", "Trains wizards. He says the telescope is for the stars.", "Trains wizards. Mind the green bit.", "Trains wizards. They call themselves scientists now. Same hats."]}
+	"hut": ["", "Straight walls. One couple, four children and a door that shuts.", "Two couples, side by side, listening.", "Three couples. The car does not start.", "Four couples. The house knows what you did."],
+	"well": ["", "You pump. Water comes out. It is usually water.", "A great big tub on legs. Do not look in it.", "Clean water from high up. Nobody trusts it.", "It squeezes the wet out of the air. The air was not asked."],
+	"coop": ["", "The hens have windows now. More eggs.", "Tin roof, more hens, more eggs.", "A great many hens. A very great many eggs.", "A hen designed it. You can tell. More eggs than anybody needs."],
+	"pasture": ["", "Five cows and a painted fence.", "Five cows and an iron fence they cannot chew.", "Five cows and a solar panel.", "Five cows, two runways and a great deal of ducking."],
+	"bakery": ["", "A shop window, so you can see what you cannot afford.", "Three loaves from a sheaf, and a chimney you can see from the next county.", "Four loaves from a sheaf. All of them square.", "Five loaves from a sheaf. Press the button. Not that button."],
+	"fishing": ["", "The fish come with paper round them now. More fish.", "Bigger nets, more fish, and a smell you can lean on.", "Tiny fish on enormous plates. A great many of them.", "The fish book their own appointments. More of them than ever."],
+	"gym": ["", "They hit each other and then shake hands. They come out tougher.", "Iron, sweat and one small window. They come out tougher.", "Open day and night. They come out tougher, and tell you about it.", "The weights do not weigh anything. They come out tougher anyway."],
+	"beauty": ["", "The women come out with bigger hair. The men notice.", "Steam, curlers and scandal. The men notice.", "It takes three hours to look like that. The men notice.", "You pick a face from the menu. The men notice, once they work out who it is."],
+	"pub": ["", "Gravy, gossip and a fiddle. They come out singing.", "Mirrors, brass and no sense at all. They come out singing.", "It tastes of grapefruit and costs a day's pay. They still come out singing.", "No atmosphere, but the beer is good. They come out singing, and floating."],
+	"barber": ["", "Hot towels and cold razors. The women notice.", "A shave, a trim and an opinion. The women notice.", "Two hours on one beard. The women notice.", "It takes one second. Keep still for that second. The women notice."],
+	"inn": ["", "The coach stops here because it is stuck in the arch. Three beds.", "Forty windows, four beds and a clock that is always right about being late.", "Five rooms. They are all the same room. It smells of carpet.", "You sleep in a drawer. They shut the drawer. Six beds."],
+	"jail": ["", "The constable has a proper hat. The prisoners have a proper bucket.", "A blue lamp, a big desk and a constable who writes everything down twice.", "There is a car. The constable is not allowed to drive it.", "The bars are made of light. Everybody leans on them once."],
+	"mill": ["", "Four floors, one river and a miller with a bad chest. Quicker flour.", "The wheel is iron now. So is the foreman. Quicker still.", "The river makes the electricity and the electricity makes the flour. Nobody has told the river.", "It could power the moon. It makes flour. The river still turns up every day out of habit."],
+	"granary": ["", "Brick, with steps. The rats use the steps. Holds more.", "You can see it from the next county. So can the rats. Holds a great deal more.", "A fridge you can walk into, and get shut in. Holds the most.", "Food goes in and time stops. So does anybody who goes in for a biscuit. Holds the most."],
+	"smoke": ["", "Two chimneys and a smell that gets there before you do. Quicker.", "Ten thousand kippers a week. The cats have moved in across the road.", "Slow cooked for fourteen hours by a man with a beard and opinions.", "It tastes of smoke. There is no smoke. Nobody will say what it is."],
+	"playground": ["", "Painted swings and a slide with a hat on. The parents pretend not to want a go.", "Everything is iron. It is freezing in winter and boiling in summer. They love it.", "Rubber floor, a rocket and a sign that says no to everything. They still come home muddy.", "The rocket is real. Nobody has told the parents."],
+	"hospital": ["", "Clean sheets, some weeks. The doctor has a bell now.", "Forty beds and one saw. They boil it these days.", "Please take a number. Your number is four hundred and six.", "It scans you, mends you and tells you off. All before you have sat down."],
+	"stable": ["", "Bigger loads of wood and stone. The horses have a clock.", "Bigger loads, and a boy with a shovel who never stops.", "Bigger loads. The horses have better insurance than you.", "The biggest loads yet. The horses have a car wash and use it daily."],
+	"tower": ["", "Trains soldiers. Has a nice little hat on.", "Trains soldiers. There is a clock, so you know how late they are.", "Trains soldiers. There is a car. Nobody has the keys.", "Trains soldiers. It has one big red eye and it is looking at you."],
+	"church": ["", "Trains priests. Fewer of the dead get up.", "Trains priests. Most of the dead stay down, out of respect for the brickwork.", "Trains priests. It looks like a tent and cost like a palace.", "Trains priests. All glass and light. The vicar now arrives by beam, sideways."],
+	"wizard": ["", "Trains wizards. He says the telescope is for the stars.", "Trains wizards. Mind the green bit.", "Trains wizards. They call themselves scientists now. Same hats.", "Trains wizards. He lives inside it now. Turn it off and on again and he sulks."]}
 const SWEEP := 6.0              # how fast a new age spreads out from the middle, in tiles a second
 # what somebody had to think of first: its name, its picture, its noise, its colour, and what they say about it
 const INVENT := {
@@ -53,7 +54,8 @@ const INVENT := {
 	0: ["Iron", "ianvil", "inv_iron", Color(1.0, 0.42, 0.20), "Somebody got a rock so hot that it turned into a shovel."],
 	1: ["Printing", "ipress", "inv_print", Color(0.95, 0.88, 0.66), "The first book was about bricks. The second was about the vicar."],
 	2: ["Steam", "itrain", "inv_steam", Color(0.90, 0.92, 0.95), "Somebody left the kettle on, and it left the station."],
-	3: ["Electricity", "ibulb", "inv_zap", Color(0.62, 0.86, 1.0), "Do not lick it. We have asked everybody not to lick it."]}
+	3: ["Electricity", "ibulb", "inv_zap", Color(0.62, 0.86, 1.0), "Do not lick it. We have asked everybody not to lick it."],
+	4: ["Robots", "irobot", "inv_robot", Color(0.35, 1.0, 0.90), "It rolls, it talks and it makes toast. It has already asked for Fridays off."]}
 const FIRST := -2                # where it all starts
 const EARLY := [      # before there was anything you would call a village. These go by quickly
 	{"name": "Fur and Clubs", "from": 0, "say": "Ug."},
@@ -73,9 +75,9 @@ const SAID := {
 static func age(e: int) -> Dictionary: return EARLY[e - FIRST] if e < 0 else AGES[e]
 static func k(style: int) -> int: return maxi(0, style)      # nothing before thatch counts as better or worse than thatch
 static func hold(style: int) -> int: return HOLD[k(style)]
-const HOLD := [1, 1, 2, 3]       # couples under one roof
-const DEAR := [1.0, 1.7, 2.8, 4.5]     # what building costs, age by age
-const LOAVES := [2, 2, 3, 4]
+const HOLD := [1, 1, 2, 3, 4]       # couples under one roof
+const DEAR := [1.0, 1.7, 2.8, 4.5, 6.5]     # what building costs, age by age
+const LOAVES := [2, 2, 3, 4, 5]
 const RANKS := [[0, "Puddle"], [14, "Hamlet"], [24, "Village"], [40, "Big Village"], [60, "Town"], [85, "Market Town"], [115, "City"], [150, "Great City"]]
 
 static func title(type: String, style: int) -> String: return WAS[type][style - FIRST] if style < 0 and WAS.has(type) else NAMES[type][style] if style > 0 and NAMES.has(type) else D.B[type].name

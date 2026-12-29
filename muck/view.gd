@@ -161,7 +161,22 @@ func _dug(e: Dictionary) -> void:
 	weeds.erase(t)
 	for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: _span(t + d)
 	burst(Vector3(t.x + 0.5, 0.1, t.y + 0.5), Color(0.45, 0.60, 0.66) if River.full(sim, t) else Color(0.42, 0.32, 0.22), 18, 2.0, 1.0, "dust")
+## Trees somebody planted, each on its own so that it can grow
+var young := {}
+func _sprouts() -> void:
+	for t in sim.saps:
+		if not stands.has(t):
+			var rg := RandomNumberGenerator.new(); rg.seed = hash([sim.land, t.x, t.y]); var put := {}; _add(put, "a", Vector3(t.x + 0.5 + rg.randf_range(-0.2, 0.2), 0, t.y + 0.5 + rg.randf_range(-0.2, 0.2)), rg.randf_range(0.85, 1.15), rg)
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Models.get_("tree", [0, 1, 2, 0, 3, 4][rg.randi() % 6]); mm.instance_count = 1
+			mm.set_instance_transform(0, put.a[0]); mm.set_instance_color(0, Color.WHITE); mm.set_instance_custom_data(0, Color.WHITE); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; world.add_child(mi); stands[t] = [mm, 0]
+			mm.custom_aabb = AABB(put.a[0].origin - Vector3(3, 1, 3), Vector3(6, 9, 6))
+		if not young.has(t): young[t] = stands[t][0].get_instance_transform(stands[t][1])
+	for t in young.keys():
+		if not stands.has(t): young.erase(t); continue
+		var k := River.size(sim, t); var at: Transform3D = young[t]; stands[t][0].set_instance_transform(stands[t][1], Transform3D(at.basis * (0.22 + 0.78 * k), at.origin))
+		if k >= 1.0: young.erase(t); sim.saps.erase(t)
 func _scenery() -> void:
+	young.clear()
 	# trees, rocks and small green things
 	var put := {}
 	var rg := RandomNumberGenerator.new(); rg.seed = sim.land
@@ -474,7 +489,7 @@ func refresh(dt: float, gs: float) -> void:
 	ground_mat.set_shader_parameter("paved", paved)
 	turn_ += 1; var on_ := is_inside_tree(); var screen_ := get_viewport().get_visible_rect().grow(90) if on_ else Rect2()
 	slow -= dt
-	if slow <= 0: slow = 0.25; _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)
+	if slow <= 0: slow = 0.25; _sprouts(); _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)
 	_light(); _fog(dt)
 	var riding := {}      # who is on what in the playgrounds
 	for u in sim.units: if u.anim == "ride" and u.alive and u.task.has("on"): riding.get_or_add(u.task.b, {})[int(u.task.slot)] = u.task

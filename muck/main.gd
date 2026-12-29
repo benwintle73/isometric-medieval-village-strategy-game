@@ -505,8 +505,12 @@ func ui(what: String, v = null) -> void:
 			else: audio.play("bad", 0.6)
 		"train":
 			var e := sim.train(v)
-			if e != "": hud.say(e, "bad")
+			if e != "": hud.say(e, "bad"); audio.play("bad", 0.6)
 			else: hud.say("Somebody is on their way to train.", "")
+		"train_who":
+			var e := sim.train(v[0], v[1]); audio.play("bad" if e != "" else "pick", 0.6)
+			if e != "": hud.say(e, "bad")
+			else: hud.say("Off to learn to be a %s." % D.TRAIN[sim.site(v[0]).type][0], "")
 		"sow": sim.set_sow(v)
 		"sort":
 			var fb := sim.site(v)
@@ -525,7 +529,7 @@ func ui(what: String, v = null) -> void:
 			else: spell = v; hud.open_aim(v)
 		"gather": reset_ui(); gathering = true; hud.open_gather()
 		"river": reset_ui(); river = v if v is String and v in River.TIME else "dig"; hud.open_river()
-		"river_off": River.off(sim, river in ["path", "unpath"]); bridge = Vector2i(-1, -1); moving = false; hud.open_river(); audio.play("click")
+		"river_off": River.off(sim, River.sort(river)); bridge = Vector2i(-1, -1); moving = false; hud.open_river(); audio.play("click")
 		"bridge": _bridge(v)
 		"gather_near":
 			var n := sim.mark_near(sim.start, v, 5); audio.play("pick" if n else "bad")

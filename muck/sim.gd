@@ -4,6 +4,7 @@ extends RefCounted
 
 enum {GRASS, WATER, ROCK, TREE, SAND, PATH, BRIDGE, DITCH}
 var digs := {}      # tile: dig, fill or bridge
+var saps := {}      # tile: when that tree was planted, until it is full grown
 var beds := {}      # dug and still dry: how full the rain has got it
 var flow_t := 0.0
 var dig_t := -1.0
@@ -483,7 +484,7 @@ func mark_near(p: Vector2, kind: String, n: int) -> int:
 	var all: Array = []
 	for y in range(2, D.S - 2): for x in range(2, D.S - 2):
 		var t := Vector2i(x, y)
-		if res_at(t) == kind and seen(t) and not marks.has(t): all.append(t)
+		if res_at(t) == kind and seen(t) and not marks.has(t) and not saps.has(t): all.append(t)
 	all.sort_custom(func(a, b): return p.distance_squared_to(Vector2(a)) < p.distance_squared_to(Vector2(b)))
 	var got_ := 0
 	for t in all.slice(0, 60):
@@ -512,7 +513,7 @@ func _next_res(u: U, p: Vector2, kind: String, r := 4) -> Vector2i:
 	return Vector2i(-1, -1)
 func _cleared(u: U, t: Vector2i, kind: String) -> void:
 	terrain[t.y * D.S + t.x] = GRASS; _a.set_point_solid(t, false); marks.erase(t); shut.clear(); if not River.stuck(self): dig_t = time
-	var got_: int = D.HAUL[kind]; if Farm.hauls(self, Vector2(t)): got_ += got_ / 2
+	var got_: int = maxi(1, int(D.HAUL[kind] * River.size(self, t))); saps.erase(t); if Farm.hauls(self, Vector2(t)): got_ += got_ / 2
 	set(kind, get(kind) + got_); count(kind, got_)
 	var c := Vector2(t) + Vector2(0.5, 0.5)
 	ev("felled", {"t": t, "at": c, "kind": kind, "dir": (c - u.pos).normalized()}); ev("float", {"at": c, "text": "+%d %s" % [got_, kind]})
@@ -2108,7 +2109,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["saps", "law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

@@ -346,7 +346,8 @@ func animate(u: U, dt: float, gs: float) -> void:
 			b.lift = Vector3.ZERO; b.rot("hips", Vector3.ZERO); b.rot("spine", Vector3(0.10, 0, 0)); b.rot("chest", Vector3(0.05, 0, 0))
 			for q in ["L", "R"]: var o := 1.0 if q == "L" else -1.0; b.rot("thigh." + q, Vector3(-1.45, 0.10 * o, 0)); b.rot("shin." + q, Vector3(1.25, 0, 0)); b.rot("foot." + q, Vector3(0.1, 0, 0)); b.rot("uarm." + q, Vector3(-0.55, 0, 0.10 * o)); b.rot("farm." + q, Vector3(-0.80, 0, 0))
 		else: rig.position = Vector3(-0.74, 0, -0.1)
-	elif u.carry > 0: tl = "wheat"; b.rot("uarm.R", Vector3(-0.55, 0, -0.05)); b.rot("farm.R", Vector3(-1.05, 0, 0.45)); b.rot("uarm.L", Vector3(-0.55, 0, 0.05)); b.rot("farm.L", Vector3(-1.05, 0, -0.45))
+	elif u.task.get("got", 0) is int and u.task.get("k", "") == "store" and u.task.got > 0: tl = "basket"
+	elif u.carry > 0: tl = "sack" if u.task.get("flour", false) else "wheat"; b.rot("uarm.R", Vector3(-0.55, 0, -0.05)); b.rot("farm.R", Vector3(-1.05, 0, 0.45)); b.rot("uarm.L", Vector3(-0.55, 0, 0.05)); b.rot("farm.L", Vector3(-1.05, 0, -0.45))
 	b.pose(1.0 - exp(-dt * 16.0 * maxf(gs, 1.0)) if dt > 0 else 1.0)
 	_tool(tl)
 

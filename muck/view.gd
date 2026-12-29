@@ -271,7 +271,7 @@ func _sync_sites() -> void:
 	var live := {}
 	for s in sim.sites:
 		live[s.id] = true
-		var state: String = "%d%s" % [s.turn, s.tile] + ("done" if s.done else "site" if s.begun else "pegs") + str(s.style) + "/" + str(s.size) + (str(s.tiers) + s.top if s.type == "folly" else "")
+		var state: String = "%d%s" % [s.turn, s.tile] + ("done" if s.done else "site" if s.begun else "pegs") + str(s.style) + "/" + str(s.size) + (str(s.tiers) + s.top if s.type == "folly" else str(Stores.wall(sim, s.tile, Vector2i(s.w, s.h))[0]) if s.type == "mill" else "")
 		if not builds.has(s.id):
 			var n := Node3D.new(); n.position = Vector3(s.mid().x, 0, s.mid().y); add_child(n)
 			builds[s.id] = {"node": n, "state": "", "type": s.type}
@@ -290,6 +290,8 @@ func _sync_sites() -> void:
 				if fl != Vector3.ZERO: b.node.add_child(_smoke(fl + Vector3(0, [0.0, 0.0, 0.85][s.size], 0)))
 			elif s.type == "coop":
 				if not hens.any(func(h): return h.s == s.id): for i in 3: _hen(s, i)
+			b.erase("wheel"); if s.type == "mill" and s.done: _wheel(s, b)
+			b.erase("reek"); if s.type == "smoke" and s.done: var rk := _smoke([Vector3(0, 1.3, 0), Vector3(-0.42, 0.95, 0.40), Vector3(-0.16, 2.2, -0.16), Vector3(-0.46, 2.5, -0.18), Vector3(0.24, 3.35, -0.44), Vector3(-0.5, 1.8, -0.5)][s.style + 2]); rk.amount = 22; rk.emitting = false; b.node.add_child(rk); b["reek"] = rk
 			b.erase("fun"); if s.type == "playground" and s.done: b["fun"] = Playground.fit(s, b.node)
 			if s.type in D.PRETTY and s.done: var fl := MeshInstance3D.new(); b.node.add_child(fl); b["flora"] = fl; b["lv"] = -1
 			if s.type == "field": var sh := MeshInstance3D.new(); b.node.add_child(sh); sh.position = Vector3(1.6, 0.05, 1.55); b["sheaf"] = sh; b["sn"] = -1
@@ -298,6 +300,8 @@ func _sync_sites() -> void:
 		elif b.has("pop") and b.pop > 0: pass
 		else: b.mesh.scale = Vector3.ONE
 		if b.has("last"): b.last.scale.y = b.wide * (1.0 if not s.sow else clampf(s.hp / D.B.folly.hp, 0.06, 1.0))
+		if b.has("reek"): b.reek.emitting = s.raw >= 1 and s.fell == 0
+		if b.has("wheel"): b["going"] = Stores.turns(sim, s)
 		if b.has("flora"):
 			var lv: int = Flora.level(s.raw, sim.season()) + 10 * s.sort
 			if b.lv != lv: b.lv = lv; b.flora.mesh = Flora.mesh(s.type, s.sort, lv % 10)
@@ -308,6 +312,22 @@ func _sync_sites() -> void:
 			builds[id].node.queue_free(); builds.erase(id)
 			for h in hens.duplicate(): if h.s == id: h.node.queue_free(); hens.erase(h)
 
+## On whichever wall has the water, whatever way the door faces
+func _wheel(s: Site, b: Dictionary) -> void:
+	var l: Array = Stores.wall(sim, s.tile, Vector2i(s.w, s.h)); var way: Vector2i = l[0]
+	if way == Vector2i.ZERO: way = Vector2i(1, 0)
+	var row: Array = Stores.along(s.tile, Vector2i(s.w, s.h), way); var mid := Vector2(row[row.size() / 2]) * 0.5 + Vector2(row[(row.size() - 1) / 2]) * 0.5 + Vector2(0.5, 0.5)
+	row.sort_custom(func(x, y): return (Vector2(x) + Vector2(0.5, 0.5)).distance_to(mid) < (Vector2(y) + Vector2(0.5, 0.5)).distance_to(mid))
+	for q in row: if River.full(sim, q): mid = mid.lerp(Vector2(q) + Vector2(0.5, 0.5), 0.0 if River.full(sim, row[0]) else 1.0); break
+	var at := mid - Vector2(way) * 0.38 - s.mid()      # just clear of the wall, with its feet in it
+	var arm := Node3D.new(); arm.position = Vector3(at.x, 0.70, at.y).rotated(Vector3.UP, -s.turn * PI / 2); arm.rotation.y = atan2(-way.y, way.x) - s.turn * PI / 2; b.node.add_child(arm)
+	var m := MeshInstance3D.new(); m.mesh = Models.get_("cmwheel" if s.style == -2 else ["mwheel", "mwheel", "a2mwheel", "a3mwheel"][maxi(0, s.style)]); arm.add_child(m); b["wheel"] = m
+func _rats(at: Vector2, n: int) -> void:
+	for i in n:
+		var m := MeshInstance3D.new(); m.mesh = Models.get_("rat"); add_child(m); var way := Vector2.from_angle(TAU * i / n + randf()); var a := at + way * 0.9; m.position = Vector3(a.x, 0.02, a.y); m.rotation.y = atan2(way.x, way.y); m.scale = Vector3.ONE * 1.15
+		var to := at + way * randf_range(4.0, 6.0) + way.orthogonal() * randf_range(-1.0, 1.0)
+		if sim.ground(Vector2i(to)) == Sim.WATER: m.queue_free(); continue      # they are not that keen
+		var tw := create_tween(); tw.tween_interval(randf() * 0.5); tw.tween_property(m, "position", Vector3(to.x, 0.02, to.y), randf_range(1.4, 2.2)); tw.tween_property(m, "scale", Vector3.ONE * 0.01, 0.3); tw.tween_callback(m.queue_free)
 ## Pegs and string: where something is going to be
 var string_: StandardMaterial3D
 func _pegs(s: Site) -> Node3D:
@@ -486,6 +506,7 @@ func refresh(dt: float, gs: float) -> void:
 	_falls(dt * maxf(gs, 0.0))
 	if sim == null: return
 	_feast(dt * maxf(gs, 0.0)); sky.step(dt, gs)
+	for id in builds: if builds[id].has("wheel") and builds[id].get("going", false) and is_instance_valid(builds[id].wheel): builds[id].wheel.rotation.x += dt * maxf(gs, 0.0) * 0.95
 	clock += dt * (0.4 + 0.6 * minf(gs, 2.0)) if gs > 0 else dt * 0.4
 	Scan.tell("wind", clock)
 	var reach := (sim.time - sim.wave) * Long.SWEEP if sim.wave >= 0 else 1e9; _wave(reach)
@@ -677,6 +698,7 @@ func event(e: Dictionary) -> void:
 		"boom":
 			shake = 1.6; _boom(v3.call(e.at, 0.6), e.big)
 		"rocket": _rocket(e)
+		"rats": _rats(e.at, e.n)
 		"zeus": sky.bolt(e.at, e.y); shake = maxf(shake, 0.7)
 		"flash": sky.flash = maxf(sky.flash, 0.55)
 		"lift": sky.lift(e)

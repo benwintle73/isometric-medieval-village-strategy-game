@@ -44,7 +44,7 @@ func fetch(small: bool) -> void:
 			var got := JavaScriptBridge.js_buffer_to_packed_byte_array(JavaScriptBridge.get_interface("window").muckVoices); JavaScriptBridge.eval("window.muckVoices=null", true); _hear(got); return
 var cast := 6            # how many men, and as many women
 var reel := 0            # where in the tape the sound starts
-const VOICES := 14       # add one when the recordings change, so nobody keeps the old ones
+const VOICES := 15       # add one when the recordings change, so nobody keeps the old ones
 func _hear(b: PackedByteArray) -> void:
 	if b.size() < 8: return
 	var n := b.decode_u32(0); var head: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
@@ -71,6 +71,10 @@ func _tune(n: String) -> void:
 func rain(dt: float, k: float) -> void:
 	if k > 0.0: _tune("amb_rain")
 	if loops.has("amb_rain"): _to("amb_rain", k, dt, 0.42 * sound)
+## A water wheel, if you are standing next to one
+func wheel(dt: float, k: float) -> void:
+	if k > 0.0: _tune("amb_mill")
+	if loops.has("amb_mill"): _to("amb_mill", k, dt, 0.55 * sound)
 ## The wind of a twister, and a building on fire
 func weather(dt: float, wind: float, fire: float) -> void:
 	for q in [["amb_wind", wind, 0.85], ["amb_fire", fire, 0.8]]:

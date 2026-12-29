@@ -36,6 +36,7 @@ func run(k: String, sd: int, ring := true) -> void:
 	if k == "fire": ok("people came with buckets", buckets > 2); ok("engine: %d" % engine, engine == int(s.era >= 1 and rung))
 	if k == "quake": ok("split %d" % seen_.get("split", 0), seen_.get("split", 0) > 2)
 	if k == "twister": ok("took %d up, all came down" % seen_.get("whisk", 0), seen_.get("whisk", 0) == seen_.get("bump", 0))
+	if k == "twister": ok("it knocked down %d buildings" % s.doom.lost.size(), s.doom.lost.size() >= 2)
 	if k == "storm": ok("lightning %d" % seen_.get("zeus", 0), seen_.get("zeus", 0) > 0)
 	check(s, n0, b0, k)
 	for i in 300: on(s)

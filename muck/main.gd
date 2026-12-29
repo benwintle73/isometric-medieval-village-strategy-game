@@ -212,6 +212,7 @@ func _process(dt: float) -> void:
 	if screen == "play": hud.refresh(dt); _noises(dt); _nookie(dt)
 	audio.mood(dt, view.night_k(), sim.season() == 3, sim.era if sim.long else 0); audio.rain(dt, River.rain(sim) if screen == "play" and speed > 0 else 0.0); var live_ := screen == "play" and speed > 0; var hot_ := Doom.hot(sim) if live_ else []
 	audio.weather(dt, maxf(Doom.gloom(sim) * (1.0 if Doom.on(sim) == "twister" else 0.35), 0.0) if live_ else 0.0, clampf(hot_.reduce(func(n, b): return n + b.fire / maxf(1.0, view.focus.distance_to(b.mid()) / 7.0), 0.0), 0.0, 1.0))
+	audio.wheel(dt, sim.of("mill").reduce(func(n, b): return maxf(n, clampf(1.2 - view.focus.distance_to(b.mid()) / 9.0, 0.0, 1.0) if Stores.turns(sim, b) else 0.0), 0.0) if live_ else 0.0)
 
 func _keys(dt: float) -> void:
 	if hud.modal: return
@@ -382,6 +383,7 @@ func _event(e: Dictionary) -> void:
 		"clang": audio.play("clang", 0.6 * near.call(e.at), 0.05)
 		"splat": audio.play("squirt", 0.45 * near.call(e.at), 0.15); if e.n % 2: audio.play("giggle%d" % (e.n % 6), 0.4 * near.call(e.at), 0.1)
 		"omen": audio.play("howl" if e.k == "quake" else "thunder1", 0.8)
+		"rats": audio.play("squeak", maxf(0.35, near.call(e.at)), 0.1)
 		"zeus": audio.play("thunder0", 1.0, 0.08)
 		"rumble": audio.play("thunder1", 0.8, 0.12)
 		"quake": if e.first: audio.play("quake", 1.0)
@@ -517,6 +519,7 @@ func ui(what: String, v = null) -> void:
 		"place":
 			reset_ui(); if v != last_put: facing = 0
 			last_put = v; placing = v; ghost_float = _spot_for(v); hud.open_place(v)
+			if v in ["mill", "fishing"] and ghost_float.distance_to(view.want_focus) > 4.0: go(ghost_float)
 		"cancel": placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.open_build()
 		"confirm":
 			if sim.in_way(placing, ghost, facing).size(): sim.plan(placing, ghost, facing); audio.play("place"); placing = ""; view.show_ghost("", Vector2i.ZERO, true); hud.close(); return
@@ -603,6 +606,9 @@ func pick_site(s: Site) -> void: reset_ui(); site_id = s.id; hud.open_site(s)
 func _spot_for(k: String) -> Vector2:
 	var c := view.want_focus
 	if k == "fishing": return sim.by_water(c)
+	if k == "mill":
+		var w := Stores.by_water(sim, c, facing); if w.x < 0: w = Stores.by_water(sim, sim.start, facing, 40)
+		if w.x >= 0: return w
 	for i in 500:
 		var q := c + Vector2.from_angle(i * 2.4) * (0.45 if i < 200 else 0.9) * sqrt(i); var t := Vector2i((q - Vector2(Site.span(k, facing)) * 0.5).round())
 		var e := sim.can_place(k, t, false, false, facing)

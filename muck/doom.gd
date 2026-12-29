@@ -34,10 +34,10 @@ static func begin(s: Sim, k: String) -> void:
 	var d := s.doom; d.last = k; d.n += 1; d.next = s.time + D.DAY * s.dice.randf_range(5.0, 9.0); d.hit = 0; d.bell = false; d.lost = []; d.erase("over"); d.erase("far"); d.cap = cap(s); s.count("dooms", 1)
 	if k == "fire":
 		var from := s.sites.filter(func(b): return may(s, b)); if from.is_empty(): return
-		var hot_ := from.filter(func(b): return b.type in ["bakery", "pub", "inn", "hut"]); if hot_.size(): from = hot_
+		var hot_ := from.filter(func(b): return b.type in ["bakery", "pub", "inn", "hut", "smoke"]); if hot_.size(): from = hot_
 		var b: Site = from[s.dice.randi() % from.size()]; light(s, b, 0.55); return
 	d.k = k; d.t = 0.0; s.note(COMES[k], "bad", s.start); s.ev("omen", {"k": k, "at": s.start})
-	if k == "twister": d.a = s.dice.randf() * TAU; d.lift = 0; d.up = 0; d.at = eye(s)
+	if k == "twister": d.a = s.dice.randf() * TAU; d.up = 0; d.cap = clampi(ceili(s.sites.filter(func(b): return b.done and not b.type in SPARE).size() * 0.3), 2, 8); d.way = _way(s); d.at = eye(s)
 	if k == "quake": d.crack = []; d.fall = 0; d.split = {}
 ## How many buildings one of these may take
 static func cap(s: Sim) -> int: var n := s.sites.filter(func(b): return b.done and not b.type in SPARE).size(); return 1 if n < 7 else clampi(ceili(n * 0.2), 2, 6)
@@ -247,14 +247,32 @@ static func _split(s: Sim, b: Site) -> Array:
 ## Where the foot of it is: right across the village, wandering about on the way
 static func eye(s: Sim) -> Vector2:
 	var d := s.doom; var t: float = clampf(d.t - OMEN, 0.0, LASTS.twister); var v := Vector2.from_angle(d.a)
+	if d.has("way"):
+		var l: Array = d.way; var far := 0.0; for i in l.size() - 1: far += l[i].distance_to(l[i + 1])
+		var go := far * t / LASTS.twister; var i := 0
+		while i < l.size() - 2 and go > l[i].distance_to(l[i + 1]): go -= l[i].distance_to(l[i + 1]); i += 1
+		return l[i].move_toward(l[i + 1], go)
 	return s.start - v * 24.0 + v * 48.0 * t / LASTS.twister + v.orthogonal() * (sin(t * 0.45) * 5.0 + sin(t * 1.3) * 1.2)
+## Not everybody's bed at once
+static func beds(s: Sim) -> int: return maxi(1, ceili(s.doom.cap * 0.5))
+## It comes in from one side, calls on as many buildings as it is allowed, and leaves by the other
+static func _way(s: Sim) -> Array:
+	var v := Vector2.from_angle(s.doom.a); var all := s.sites.filter(func(b): return may(s, b)).map(func(b): return b.mid())
+	all.sort_custom(func(a, b): return a.distance_squared_to(s.start) < b.distance_squared_to(s.start)); var homes := s.of("hut").map(func(b): return b.mid()); var n := 0
+	for p in all.duplicate(): if p in homes: n += 1; if n > beds(s): all.erase(p)
+	all = all.slice(0, s.doom.cap + 1)
+	all.sort_custom(func(a, b): return a.dot(v) < b.dot(v))
+	return [s.start - v * 22.0] + all + [s.start + v * 22.0]
 static func _twist(s: Sim, was: float, t: float, dt: float) -> void:
 	var d := s.doom; d.at = eye(s); var c: Vector2 = d.at
 	for b in s.sites.duplicate():
 		if not b.done or b.type in SPARE: continue
 		var far := Vector2(maxf(0, absf(c.x - b.mid().x) - b.w * 0.5), maxf(0, absf(c.y - b.mid().y) - b.h * 0.5)).length()
 		if far > WIDE: continue
-		if d.lift < 3 and b.w * b.h <= 6 and far < WIDE * 0.6 and may(s, b): d.lift += 1; s.ev("lift", {"at": b.mid(), "id": b.id, "turn": b.turn}); lose(s, b, "The %s has gone. Straight up."); continue
+		if far < WIDE * 0.6 and may(s, b) and (b.type != "hut" or d.lost.filter(func(q): return q.type == "hut").size() < beds(s)):
+			if b.w * b.h <= 6: s.ev("lift", {"at": b.mid(), "id": b.id, "turn": b.turn}); lose(s, b, "The %s has gone. Straight up.")
+			else: lose(s, b, "The %s has been blown flat.")
+			continue
 		b.hp = maxf(D.B[b.type].hp * 0.2, b.hp - dt * D.B[b.type].hp * 0.22)
 	if each(was, t, 0.9):
 		var q := Vector2i(c + Vector2.from_angle(s.dice.randf() * TAU) * s.dice.randf() * WIDE)

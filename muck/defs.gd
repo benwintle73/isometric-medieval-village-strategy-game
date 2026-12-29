@@ -31,6 +31,9 @@ const B := {
 	"bakery": {"name": "Bakery", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 10, "hp": 140, "work": 9.0, "say": "One sheaf of wheat, two loaves. Bread keeps all winter."},
 	"flowers": {"name": "Flower Bed", "w": 1, "h": 1, "cost": 10, "wood": 0, "stone": 2, "hp": 40, "work": 2.0, "say": "Cheers up the huts nearby. Pick the flowers once it is dug."},
 	"garden": {"name": "Garden", "w": 3, "h": 3, "cost": 45, "wood": 10, "stone": 10, "hp": 120, "work": 8.0, "say": "Hedges, a seat and a bath for birds. Everybody nearby cheers up, and they come to sit in it."},
+	"mill": {"name": "Watermill", "w": 3, "h": 2, "cost": 95, "wood": 25, "stone": 15, "hp": 170, "work": 10.0, "say": "Stands beside water. Turns wheat into flour, and flour makes half as much bread again."},
+	"granary": {"name": "Granary", "w": 2, "h": 2, "cost": 70, "wood": 25, "stone": 5, "hp": 150, "work": 8.0, "say": "Spare food goes in here and does not go off. Keep a cat, because the rats can read."},
+	"smoke": {"name": "Smokehouse", "w": 2, "h": 2, "cost": 60, "wood": 15, "stone": 10, "hp": 130, "work": 7.0, "say": "Fish and bacon go in. Half as much again comes out, and it never goes off."},
 	"jail": {"name": "Jail", "w": 3, "h": 2, "cost": 80, "wood": 15, "stone": 25, "hp": 200, "work": 9.0, "say": "The constable comes with it. Thieves go in the pillory, and then in the cell, and then they say sorry."},
 	"inn": {"name": "Inn", "w": 3, "h": 2, "cost": 85, "wood": 30, "stone": 10, "hp": 170, "work": 9.0, "say": "Strangers sleep in it and pay in the morning. Now and then one leaves by the window, and now and then one stays for good."},
 	"green": {"name": "Village Green", "w": 5, "h": 5, "cost": 60, "wood": 10, "stone": 5, "hp": 300, "work": 7.0, "say": "Every feast is held on it from now on. Once a year there is a cheese fair, and people come from miles off to be ill."},
@@ -56,7 +59,7 @@ const PENS := ["pasture", "sty", "fold"]           # fenced, with one gate
 const FLAT := ["field", "pasture", "sty", "fold", "green"]  # you can walk over it
 const STOCK := ["cow", "pig", "sheep"]
 const SAME := ["folly", "dairy", "market", "cot", "flowers", "garden", "cemetery", "sty", "fold", "kennel", "green"]      # built the same way whatever the year
-const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "inn", "green", "cot", "flowers", "garden", "playground", "hospital", "cemetery", "tower", "jail", "church", "wizard", "folly"]
+const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "mill", "granary", "smoke", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "inn", "green", "cot", "flowers", "garden", "playground", "hospital", "cemetery", "tower", "jail", "church", "wizard", "folly"]
 const ALWAYS := ["flowers", "garden", "cemetery"]      # always allowed, never needed, and the same through the ages
 const UNDER := [["Mr Moribund", "He measured you as you walked past."], ["Mr Graves", "It was that or baker."], ["Old Mr Coffin", "Never in a hurry. Nor are his customers."], ["Mr Berry", "He has heard the joke."]]
 const VICARS := [["Reverend Pew", "He has lost his trousers. He says it was the wind."], ["Father Goodbody", "He does a wedding in under a minute if he is hungry."], ["Reverend Mumble", "Nobody has ever heard the end of his sermon."], ["Canon Thunder", "He is deaf, so you will hear him coming."]]
@@ -129,7 +132,7 @@ const PALS := ["Koda"]          # and the first boy
 const KIN := ["Ruby", "Ella", "Tahlia", "Jazmin", "Octavia", "Emily", "Alisha", "Keira", "Koda", "Max", "Brenton", "Bob", "Archie", "Fraser", "Julian", "Oscar", "Julie", "Kelly", "Eliza", "Kylie", "Georgia", "Heather"]          # all of those. The rude jokes leave them out
 const DAUGHTERS := ["Ruby", "Ella", "Tahlia", "Jazmin"]          # the first girls born. Grown up, they may settle down with anyone not spoken for. The rude jokes leave them out
 
-const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4", "gym", "flex", "salon", "glow", "barber", "pub", "tipsy", "trim", "flirt", "coy", "ward", "pig", "sheep", "coat", "sick_leg", "sick_belly", "sick_rash", "sick_flu", "sick_itch", "doc_leg", "doc_belly", "doc_rash", "doc_flu", "doc_itch", "doc_hurt", "vicar", "vow", "guest", "propose", "yes", "no", "won", "lost", "valentine"]     # not in front of the children
+const GROWN := ["love", "baby", "milk", "fight", "soldier", "wizard", "priest", "select", "pester", "idle", "chop", "mine", "pardon", "nookie", "n0", "n1", "n2", "n3", "n4", "gym", "flex", "salon", "glow", "barber", "pub", "tipsy", "trim", "flirt", "coy", "ward", "pig", "sheep", "coat", "sick_leg", "sick_belly", "sick_rash", "sick_flu", "sick_itch", "doc_leg", "doc_belly", "doc_rash", "doc_flu", "doc_itch", "doc_hurt", "vicar", "vow", "guest", "propose", "yes", "no", "won", "lost", "valentine", "mill", "smoke", "rats"]     # not in front of the children
 const TALK := {
 	"nookie": ["Hey heyyy!", "Wahey!", "Oi oi!", "Ooh, you devil!", "Mind the candle!", "Not with the cow watching!"],
 	# how it went, from "is that it?" to the whole valley knowing. His and hers

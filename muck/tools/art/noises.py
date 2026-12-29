@@ -33,3 +33,10 @@ def crackle(): d=6.5; x=t(d); b=filt(noise(d)[:len(x)],60,500); y=.35*b/np.max(n
 save('amb_fire',loop(crackle()),.5,4)
 save('firebell',mix(3.6,[(i*.17,bell(1180 if i%2 else 1110,.9),.7+.2*(i%2)) for i in range(17)]),.45,4)
 save('splash',mix(.8,[(0,filt(noise(.7),700,5200)*np.exp(-t(.7)*7),.9),(.02,filt(noise(.3),200,900)*np.exp(-t(.3)*12),.6)]),.4,4)
+# rats, and a wheel going round
+def squeak(f,d): x=t(d); return np.sin(2*np.pi*np.cumsum(f*(1+.35*np.sin(np.pi*x/d)+.03*np.sin(2*np.pi*34*x)))/SR)*np.sin(np.pi*x/d)**.7
+save('squeak',mix(1.1,[(q,squeak(rng.uniform(1900,2900),rng.uniform(.06,.14)),rng.uniform(.4,1)) for q in(0,.13,.31,.44,.62,.80)]),.22,4)
+def paddles():
+    d=8.5; x=t(d); b=filt(noise(d)[:len(x)],350,3200); b/=np.max(np.abs(b)); y=.30*b*(1+.6*np.sin(2*np.pi*x/.8))
+    return mix(d,[(0,y,1)]+[(i*.8+rng.uniform(.0,.06),knock(rng.uniform(95,130),.18,.5),.40) for i in range(10)]+[(i*1.6+.4,np.sin(2*np.pi*np.cumsum(330+90*np.sin(2*np.pi*3*t(.4)))/SR)*np.sin(np.pi*t(.4)/.4)**2*filt(noise(.4),200,1200)[:len(t(.4))]*3,.25) for i in range(5)])
+save('amb_mill',loop(paddles()),.40,4)

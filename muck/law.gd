@@ -2,7 +2,7 @@ class_name Law
 ## Thieves off the road, a constable with bad knees, and somewhere to put one when he catches the other. Only in the endless village
 const COPS := [["Constable Stout", "He runs like a wardrobe. He always gets there."], ["Constable Birch", "She has a whistle and she is not afraid to blow it.", true], ["Constable Plod", "He has never lost a prisoner. He has only ever had one."], ["Constable Nettle", "She once arrested a goose. It confessed.", true]]
 const THIEVES := [["Fingers Malone", "He is only looking."], ["Light-Fingered Lil", "Count your spoons.", true], ["Slippery Sid", "He was never here."], ["Nick Knack", "It fell off a cart. He pushed the cart."], ["Mags the Magpie", "If it shines, she has it.", true], ["The Shadow", "Everybody can see him."], ["Swag Barry", "He brought his own sack."], ["Creeping Jenny", "Very quiet, apart from the bells.", true]]
-const ROB := ["hut", "bakery", "market", "pub", "inn", "coop", "dairy", "fishing", "barber", "beauty"]
+const ROB := ["hut", "bakery", "market", "pub", "inn", "coop", "dairy", "fishing", "barber", "beauty", "granary", "smoke"]
 const TERM := 1.3       # days
 const STOCKS := 26.0    # seconds with your head through a board, first
 const HOLE := Vector2(1.03, 0.44)      # where you stand for that, from the middle of the jail
@@ -14,7 +14,7 @@ static func tick(s: Sim) -> void:
 	if s.law.is_empty(): s.law = {"next": maxf(s.time + D.DAY * 1.5, D.DAY * 9.4), "n": 0, "caught": 0, "away": 0, "told": false}
 	if s.time < s.law.next or s.folk().size() < 14 or rogues(s).any(func(u): return u.task.get("st", 0) < 4): return
 	if s.war.get("on", false) or Fair.on(s) or s.frac() > 0.92: return
-	var all := s.sites.filter(func(b): return b.done and b.fell == 0 and b.type in ROB and (b.stock > 2 or not b.type in ["coop", "bakery", "dairy", "fishing"]))
+	var all := s.sites.filter(func(b): return b.done and b.fell == 0 and b.type in ROB and (b.stock > 2 or not b.type in ["coop", "bakery", "dairy", "fishing", "granary", "smoke"]))
 	var p := Town.road(s, 16.0); if all.is_empty() or p.x < 0: return
 	var u := Town.stranger(s, "thief", p); u.task = {"st": 0, "b": all[s.dice.randi() % all.size()].id}; u.wait = 0.0; s.law.n += 1
 	s.law.next = s.time + D.DAY * s.dice.randf_range(1.9, 3.4)

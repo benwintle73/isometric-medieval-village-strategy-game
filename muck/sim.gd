@@ -178,12 +178,12 @@ func fed(n: int) -> int: var x := n * plenty; var i := int(x) + int(dice.randf()
 ## What everybody eats in a day, near enough
 func need() -> int: return ceili(folk().size() * 0.9)
 ## Food only keeps so long. What is over a week's worth goes off a quarter at a time, or a big village has four thousand pies and no reason to do anything
-func keeps() -> int: return jobs.filter(func(j): return j.k == "meals").reduce(func(o, j): return maxi(o, int(j.n * 1.1)), maxi(60, need() * 7))
+func keeps() -> int: return jobs.filter(func(j): return j.k == "meals").reduce(func(o, j): return maxi(o, int(j.n * 1.1)), maxi(60, need() * 7)) + Stores.holds(self)
 func _stale() -> void:
-	var over := meals() - keeps()
+	var never := Stores.smoked(self); var over := meals() - never - keeps()
 	if not long or over < 12: return
 	var off := 0
-	for s in sites: if s.stock > 3: var n := mini(s.stock - 3, int(ceil(float(over) * 0.25 * s.stock / meals()))); s.stock -= n; off += n
+	for s in sites: if s.stock > 3 and s.type != "smoke": var n := mini(s.stock - 3, int(ceil(float(over) * 0.25 * s.stock / maxi(1, meals() - never)))); s.stock -= n; off += n
 	if off > 0 and time > rot: rot = time + D.DAY * 8.0; note("%d meals have gone off. There is more than anybody can eat. The pigs are delighted." % off, "coin")
 var rot := 0.0                   # when to mention it again
 ## What it costs each season to keep the place standing and the soldiers in boots. Nothing while it is small, and never more than a quarter of what there is
@@ -620,6 +620,7 @@ func can_place(type: String, t: Vector2i, early := false, clearing := false, tur
 		if type in D.PENS: _a.fence(me, false); _a.gates = had; _a.fenced = had.size() > 0
 		for q in shut_: _a.set_point_solid(q, false)
 		if stuck.any(func(g): return g == me.door() or _by_foot(g)): return "Nobody could get to the %s" % ("gate" if type in D.PENS or stuck.any(func(g): return had.has(g)) else "door")
+	if type == "mill" and not early and not Stores.fits(self, t, d): return "It has to stand right beside water"
 	if type == "fishing" and not early and _shore(Vector2(t) + Vector2.ONE).is_empty(): return "Too far from the water"
 	return "" if early or clearing or turning else short(type)
 
@@ -784,6 +785,7 @@ func meaning(u: U, p: Vector2, target: int, sid: int, item: int) -> Dictionary:
 			"hospital": return {"k": "ward", "b": s.id, "say": "See the doctor"} if Ward.poorly(u) else {"k": "move", "at": Vector2(s.door()) + Vector2(0.5, 0.5), "say": "Go"}
 			"pasture": return {"k": "milk", "b": s.id, "say": "Milk the cows"}
 			"sty", "fold": return Farm.means(self, u, s)
+			"mill", "granary", "smoke": return Stores.means(self, u, s)
 			"field":
 				if s.crop.any(func(c): return c >= 1.0): return {"k": "reap", "b": s.id, "say": "Harvest"}
 				if season() < 2 and s.crop.any(func(c): return c == -1.0): return {"k": "sow", "b": s.id, "say": "Sow"}
@@ -1095,7 +1097,7 @@ func _levy() -> void:
 	if owed > 1: _end("loss", "Mr Pinch has taken the village, the cows and the bucket. He left a receipt.")
 	else: note("You could not pay Mr Pinch. He is disappointed. Miss another and he takes the village.", "bad")
 func _dawn() -> void:
-	ev("dawn"); Dream.dawn(self); Home.dawn(self); larder = [made, ate]; made = 0; ate = 0; _stale()
+	ev("dawn"); Dream.dawn(self); Home.dawn(self); Stores.dawn(self); larder = [made, ate]; made = 0; ate = 0; _stale()
 	if m().has("levy"): _levy()
 	var few := 0; var big := folk().size() > Long.CROWD / 2      # in a big village only so many a day, or they are all the same age, and one week they all die of it
 	for u in folk():
@@ -1139,7 +1141,7 @@ func _dawn() -> void:
 ## When there is next to nothing to eat somebody comes round with a cart. Dear, but nobody starves on a heap of gold
 func _pies() -> void:
 	var n := folk().size(); var to: Site = null
-	for k in ["bakery", "market", "dairy", "coop", "pasture", "fishing"]: if to == null and of(k).size(): to = of(k)[0]
+	for k in ["bakery", "market", "dairy", "coop", "pasture", "fishing", "granary"]: if to == null and of(k).size(): to = of(k)[0]
 	if meals() >= n * 0.4: return
 	if to == null:      # nowhere to put a pie, so they are eaten off the back of the cart
 		var bite := mini(n, gold / 2); gold -= bite * 2
@@ -1239,6 +1241,8 @@ func _grow(dt: float) -> void:
 				for i in 16:
 					if b.crop[i] >= 0 and b.crop[i] < 1.0: b.crop[i] = minf(1.0, b.crop[i] + dt * damp / 170.0)
 			"sty", "fold": Farm.grow(self, b, dt)
+			"mill": Stores.grind(self, b, dt)
+			"smoke": Stores.puff(self, b, dt)
 			"pasture":
 				var h := herd(b)
 				var full: bool = h.size() >= 5      # no room, but if there is a pasture that has some, the calf is born by the gate and gets fetched
@@ -1498,8 +1502,9 @@ func _jobs(u: U) -> Array:
 					if _claims("reap", "b", s.id, u) < 4: add.call(-12.0, s, {"k": "reap", "b": s.id})
 				elif s.sow and season() < 2 and s.crop.any(func(c): return c == -1.0) and _claims("sow", "b", s.id, u) < 3: add.call(-7.0, s, {"k": "sow", "b": s.id})
 				if s.wheat > 0 and of("bakery").size() and _claims("haul", "b", s.id, u) < 2: add.call(-2.0, s, {"k": "haul", "b": s.id})
-			"bakery": if not kid and s.raw > 0 and s.stock < minf(glut, 60 * plenty) and _claims("bake", "b", s.id, u) < 1: add.call(-6.0, s, {"k": "bake", "b": s.id})
+			"bakery": if not kid and s.raw + s.wheat > 0 and s.stock < minf(glut, 60 * plenty) and _claims("bake", "b", s.id, u) < 1: add.call(-6.0, s, {"k": "bake", "b": s.id})
 			"sty", "fold": Farm.jobs(self, u, s, add)
+			"mill", "granary", "smoke": Stores.jobs(self, u, s, add)
 			"pasture":
 				if kid: continue
 				if s.stock < minf(glut, (14 + 6 * Long.k(s.style)) * plenty):
@@ -1651,23 +1656,34 @@ func _work(u: U, dt: float) -> void:
 					if sowing: s.crop[t.i] = 0.0
 					else: s.crop[t.i] = -2.0; s.wheat += 2
 		"haul":
-			u.doing = "Carrying wheat"
+			var ground_: bool = t.get("flour", false); u.doing = "Carrying flour" if ground_ else "Carrying wheat"
 			if u.carry == 0:
-				if _walk(u, Vector2i(s.mid()), dt):
-					u.carry = mini(8, s.wheat); s.wheat -= u.carry
+				if _beside(u, s, dt) if s.type == "mill" else _walk(u, Vector2i(s.mid()), dt):
+					var back: bool = s.type == "mill" and Stores.load_(self, s) == "wheat"; t["flour"] = s.type == "mill" and not back
+					u.carry = mini(8, int(s.raw) if back else s.wheat)
+					if back: s.raw -= u.carry
+					else: s.wheat -= u.carry
 					if u.carry == 0: _task(u, {})
+					elif s.type == "mill": say(u, "mill", 0.3)
 			else:
-				var b := _best_site(u, func(x): return x.type == "bakery" and x.raw < 24)      # not another load for the one that has a heap already
+				var b := Stores.miller(self, u) if s.type == "field" else null
+				if b == null: b = _best_site(u, func(x): return x.type == "bakery" and x.raw + x.wheat < 24)      # not another load for the one that has a heap already
 				if b == null: b = _best_site(u, func(x): return x.type == "bakery")
 				if b == null: s.wheat += u.carry; u.carry = 0; _task(u, {}); return
-				if _beside(u, b, dt): b.raw += u.carry; u.carry = 0; _task(u, {})
+				if _beside(u, b, dt):
+					if ground_: b.wheat += u.carry
+					else: b.raw += u.carry
+					u.carry = 0; _task(u, {})
 		"bake":
 			u.doing = "Baking"
-			if s.raw < 1: _task(u, {}); return
+			if s.raw < 1 and s.wheat < 1: _task(u, {}); return
 			if _beside(u, s, dt):
 				u.anim = "pick"; u.wait += dt * slow
 				if u.wait > 1.5:
-					u.wait = 0; s.raw -= 1; s.stock += fed(Long.LOAVES[Long.k(s.style)] * (2 if plenty > 1.3 else 1)); count("bread", Long.LOAVES[Long.k(s.style)])
+					u.wait = 0; var fine := s.wheat > 0; var lot := Stores.loaves(s, fine)
+					if fine: s.wheat -= 1
+					else: s.raw -= 1
+					s.stock += fed(lot * (2 if plenty > 1.3 else 1)); count("bread", lot)
 					if s.stock % 6 == 0: ev("float", {"at": s.mid(), "text": "+6 bread"})
 					if s.stock >= 60 * plenty: _task(u, {})
 		"eat":
@@ -1677,7 +1693,7 @@ func _work(u: U, dt: float) -> void:
 				u.anim = "eat"; u.wait += dt
 				if u.wait > 1.3:
 					s.stock -= 1; ate += 1; _pay(D.MEAL[price], u.pos)
-					u.food = minf(100, u.food + (62 if s.type == "bakery" else 52))
+					u.food = minf(100, u.food + (62 if s.type in ["bakery", "granary"] else 72 if s.type == "smoke" else 52))
 					if s.type == "pasture": u.water = minf(100, u.water + 40)
 					if price >= 2: say(u, "dear", 0.2)
 					_task(u, {})
@@ -1686,6 +1702,7 @@ func _work(u: U, dt: float) -> void:
 			if _beside(u, s, dt):
 				u.anim = "eat"; u.wait += dt
 				if u.wait > 1.1: u.water = 100; _pay(1 + price, u.pos); _task(u, {})
+		"store": Stores.work(self, u, s, dt)
 		"sleep", "rest":
 			u.doing = "Asleep"
 			var up: bool = not night() if t.k == "sleep" else u.wait > 14

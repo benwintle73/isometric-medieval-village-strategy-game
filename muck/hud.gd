@@ -218,7 +218,7 @@ func _head(v: Control, s: String, sub := "") -> void:
 	h.add_child(_x())
 
 ## Four to a page or so, and no sliding about. Anything not named here turns up under Homes
-const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "jail", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "path", "plant", "flowers", "garden", "green", "folly"]]]
+const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "mill", "granary", "smoke", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "jail", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "path", "plant", "flowers", "garden", "green", "folly"]]]
 const ONCE := ["folly", "green"]
 var shelf := "Homes"
 var told := ""
@@ -227,7 +227,7 @@ func shelf_of(k: String) -> String:
 	return "Homes"
 func can_build(k: String) -> bool:
 	if k in ["gather", "river", "path", "plant"]: return true
-	if k in ["folly", "green", "inn", "jail"]: return sim.long
+	if k in ["folly", "green", "inn", "jail", "mill", "granary", "smoke"]: return sim.long
 	if Dream.NEED.has(k): return Dream.is_(sim, Dream.NEED[k])
 	return k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free
 func open_build(on := "") -> void:
@@ -555,13 +555,14 @@ func _live() -> void:
 			else:
 				match s.type:
 					"coop": a = "%d eggs ready, %d still in the straw." % [s.stock, int(s.raw)] if s.stock + int(s.raw) > 0 else "First egg in about %d seconds." % maxi(1, ceili((1.0 - s.raw) / 0.105 / maxf(main.PACE[main.speed], 0.1)))
-					"bakery": a = "%d loaves ready, %d wheat to bake." % [s.stock, int(s.raw)]
+					"bakery": a = "%d loaves ready, %d wheat%s to bake." % [s.stock, int(s.raw), " and %d flour" % s.wheat if s.wheat else ""]
 					"pasture": a = "%d of 5 cows, %d pails of milk." % [sim.herd(s).size(), s.stock]
 					"hut": var ns := sim.folk().filter(func(u): return u.home == s.id).map(func(u): return u.name); a = ("Home to " + ", ".join(ns) + "." + Home.about(sim, s)) if ns.size() else "Empty. A couple will move in."
 					"field": a = _field_word(s)
 					"folly": a = Folly.about(s)
 					"sty", "fold", "stable", "kennel": a = Farm.about(sim, s)
 					"inn": a = Inn.about(sim, s)
+					"mill", "granary", "smoke": a = Stores.about(sim, s)
 					"jail": a = Law.about(sim, s)
 					"green": a = Fair.about(sim)
 					"playground": a = Playground.about(sim, s)
@@ -590,7 +591,7 @@ func _field_word(s: Site) -> String:
 	if s.crop.any(func(c): return c >= 1.0): return "Ripe. They will bring it in."
 	if s.crop.any(func(c): return c >= 0.0): return "Growing. %d%% there." % int(100 * s.crop.max())
 	if s.sow and sim.season() < 2: return "Told to sow. On their way."
-	if s.wheat > 0: return "%d wheat waiting for the bakery." % s.wheat
+	if s.wheat > 0: return "%d wheat waiting for the %s." % [s.wheat, "mill" if sim.of("mill").any(func(b): return Stores.turns(sim, b)) else "bakery"]
 	return "Bare earth. Sow it now." if sim.season() < 2 else "Too late in the year. Sow in spring."
 
 # ------------------------------------------------------------------ news, goals, hints
@@ -747,6 +748,9 @@ static func advice(s: Sim, touch: bool) -> Array:
 	for g in d.goal: if g[0] == "people" and s.folk().size() < g[1]: return ["Who is having a baby?", "grow"]
 	if s.long:
 		if s.law.get("n", 0) > 0 and s.of("jail", false).is_empty() and s.short("jail") == "": return ["Thieves about. Build a jail", "place:jail"]
+		if s.time < s.rot and s.of("granary", false).is_empty() and s.short("granary") == "": return ["Food is going off. Build a granary", "place:granary"]
+		if s.of("bakery").size() and s.of("field").size() > 1 and s.of("mill", false).is_empty() and s.short("mill") == "" and s.near_water(): return ["A watermill means more bread", "place:mill"]
+		if s.of("smoke", false).is_empty() and s.folk().size() > 30 and s.of("fishing").size() + s.of("sty").size() > 1 and s.short("smoke") == "": return ["Smoke the fish, so it keeps", "place:smoke"]
 		var f := s.of("folly", false)
 		if f.is_empty() and s.folk().size() > 24 and s.gold > 900 and s.short("folly") == "": return ["Gold to burn? Build a Folly", "place:folly"]
 		for b in f: if b.done and not b.sow and (Folly.full(b) and b.top == "" or Folly.short(s, b) == "" and s.gold > Folly.cost(b) * 1.6): return ["Who goes on top of the Folly?" if Folly.full(b) else "Put another storey on the Folly", "site:%d" % b.id]

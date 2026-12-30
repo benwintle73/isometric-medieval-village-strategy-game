@@ -65,7 +65,7 @@ func about(b: PackedByteArray, live := false) -> String:
 	var s := Sim.new(); var size := D.S; var d = bytes_to_var(b.slice(4)); var fine: bool = d is Dictionary and s.restore(d); D.S = size      # reading one in sets the size of the map
 	if not fine: return "A village"
 	return _say(s)
-static func _say(s: Sim) -> String: return (Almanac.when(s.time) if s.long else D.M[s.mission].name) + ", %d people" % s.folk().size()
+static func _say(s: Sim) -> String: return (Almanac.when(s.time) if s.long else s.m().name) + ", %d people" % s.folk().size()
 
 func nudge() -> void: if on() and Time.get_ticks_msec() * 0.001 - last > 60.0: sync()
 func sync() -> void:
@@ -89,10 +89,11 @@ func _sync() -> void:
 func _medals(rev: int) -> void:
 	if rev != int(revs.get("me", 0)):
 		var g := await ask("muck_get", {"token": token, "slot": "me"}); if g.has("error"): return
-		revs.me = int(g.rev); seen.me = str(g.body); var n := clampi(int(str(g.body)), 0, D.M.size() - 1); if n > main.unlocked: main.unlocked = n; main.prefs()
+		revs.me = int(g.rev); seen.me = str(g.body); var two := str(g.body).split("|", true, 1); var n := clampi(int(two[0]), 0, D.M.size() - 1); if n > main.unlocked: main.unlocked = n; main.prefs()
+		var there = JSON.parse_string(two[1]) if two.size() > 1 else null; if there is Dictionary: Ledger.join(there)
 		keep()
-	if str(main.unlocked) == seen.get("me", "0"): return
-	var v := str(main.unlocked); var r := await ask("muck_put", {"token": token, "slot": "me", "body": v, "note": "", "base": int(revs.get("me", 0))})
+	var v := str(main.unlocked) + ("|" + JSON.stringify(Ledger.load_()) if Ledger.load_().m.size() else ""); if v == seen.get("me", "0"): return
+	var r := await ask("muck_put", {"token": token, "slot": "me", "body": v, "note": "", "base": int(revs.get("me", 0))})
 	if r.has("rev"): revs.me = int(r.rev); seen.me = v; keep()
 func _put(k: String, b: PackedByteArray) -> void:
 	if b.size() and main.whole(_file(k)).is_empty(): return      # cut short: do not put that over a good one

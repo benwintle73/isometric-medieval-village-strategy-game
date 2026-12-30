@@ -1,0 +1,1606 @@
+[
+ {
+  "name": "Banished",
+  "icon": "hut",
+  "gold": 260,
+  "wood": 50,
+  "stone": 20,
+  "men": 2,
+  "women": 2,
+  "cows": 3,
+  "maureen": true,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture"
+  ],
+  "have": [
+   "hut",
+   "well"
+  ],
+  "land": {
+   "start": [
+    17,
+    37
+   ],
+   "far": [
+    42,
+    14
+   ],
+   "den": [
+    46,
+    44
+   ],
+   "wood": 0.42,
+   "rock": 0.12,
+   "do": [
+    [
+     "road",
+     1.6,
+     [
+      17,
+      41
+     ],
+     [
+      20,
+      30
+     ],
+     [
+      31,
+      24
+     ],
+     [
+      42,
+      14
+     ]
+    ],
+    [
+     "lake",
+     8,
+     24,
+     6
+    ],
+    [
+     "forest",
+     30,
+     44,
+     7,
+     0.7
+    ],
+    [
+     "stones",
+     28,
+     33,
+     2.6,
+     0.8
+    ],
+    [
+     "clear",
+     24,
+     40,
+     4
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "people",
+    7
+   ],
+   [
+    "cows",
+    4
+   ],
+   [
+    "maureen",
+    1
+   ]
+  ],
+  "bonus": [
+   [
+    "build",
+    "flowers",
+    2
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    7
+   ]
+  ],
+  "events": [
+   {
+    "k": "c1_chest",
+    "at": 1.3
+   },
+   {
+    "k": "found_wood",
+    "at": 2.2
+   }
+  ],
+  "letter": "To whom it may concern (you),\n\nYou were asked whether the King looked fat in his new armour. You said \"compared to what?\"\n\nYou are therefore banished to Lower Muckle, which has two couples, some loose cows and a smell. One of the cows is mine. She answers to Maureen, or rather she does not. Make something of it, and His Majesty may forget why he is cross.\n\nKing Osbert the Loud",
+  "won": "The King has forgotten why he was cross. He is now cross about something else."
+ },
+ {
+  "name": "Somebody Else's Trees",
+  "icon": "iaxe",
+  "gold": 280,
+  "wood": 20,
+  "stone": 16,
+  "men": 3,
+  "women": 3,
+  "cows": 2,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture"
+  ],
+  "have": [
+   "hut",
+   "well",
+   "coop"
+  ],
+  "by": 8,
+  "land": {
+   "start": [
+    28,
+    28
+   ],
+   "far": [
+    46,
+    10
+   ],
+   "den": [
+    8,
+    48
+   ],
+   "wood": 0.95,
+   "rock": 0.05,
+   "do": [
+    [
+     "road",
+     1.4,
+     [
+      28,
+      28
+     ],
+     [
+      36,
+      22
+     ],
+     [
+      46,
+      10
+     ]
+    ],
+    [
+     "lake",
+     10,
+     14,
+     5
+    ],
+    [
+     "stones",
+     20,
+     34,
+     2.2,
+     0.8
+    ],
+    [
+     "clear",
+     28,
+     28,
+     8
+    ],
+    [
+     "clear",
+     38,
+     36,
+     4
+    ],
+    [
+     "clear",
+     16,
+     24,
+     3.5
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "send",
+    "wood",
+    210
+   ],
+   [
+    "people",
+    9
+   ]
+  ],
+  "bonus": [
+   [
+    "made",
+    "planted",
+    12
+   ]
+  ],
+  "star": [
+   [
+    "died",
+    0
+   ],
+   [
+    "before",
+    6
+   ]
+  ],
+  "late": "The fleet has sailed without your masts. It has sailed in a circle.",
+  "events": [
+   {
+    "k": "c1_owl",
+    "at": 0.5
+   },
+   {
+    "k": "c1_forester",
+    "at": 2.2
+   },
+   {
+    "k": "c1_leg",
+    "at": 3.3
+   },
+   {
+    "k": "wolf_one",
+    "at": 4.4
+   }
+  ],
+  "letter": "To the Banished,\n\nHis Majesty is building a navy. He has no sea, but he feels it is the kind of thing a sea would turn up for.\n\nYou live in a wood. We need 210 of it. Chop some, then press Send. You will want to keep a little back for huts, or there will be nobody to do the chopping.\n\nThe Forester may call. Take no notice of him, and do not lean on Gerald.\n\nThe Admiralty (one man, one hat)",
+  "won": "The navy is finished. It is in a field. The King has been sick on it twice."
+ },
+ {
+  "name": "The Rent Is Due",
+  "icon": "icoin",
+  "gold": 240,
+  "wood": 40,
+  "stone": 20,
+  "men": 3,
+  "women": 3,
+  "cows": 3,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "tower"
+  ],
+  "have": [
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    38,
+    38
+   ],
+   "far": [
+    12,
+    12
+   ],
+   "den": [
+    8,
+    40
+   ],
+   "wood": 0.3,
+   "rock": 0.2,
+   "do": [
+    [
+     "road",
+     1.5,
+     [
+      38,
+      38
+     ],
+     [
+      30,
+      26
+     ],
+     [
+      12,
+      12
+     ]
+    ],
+    [
+     "river",
+     1.7,
+     [
+      55,
+      22
+     ],
+     [
+      44,
+      26
+     ],
+     [
+      40,
+      14
+     ],
+     [
+      30,
+      1
+     ]
+    ],
+    [
+     "forest",
+     26,
+     44,
+     6,
+     0.7
+    ],
+    [
+     "stones",
+     47,
+     42,
+     2.6,
+     0.8
+    ]
+   ]
+  },
+  "levy": [
+   110,
+   2
+  ],
+  "goal": [
+   [
+    "paid",
+    4
+   ],
+   [
+    "people",
+    11
+   ]
+  ],
+  "bonus": [
+   [
+    "gold",
+    600
+   ]
+  ],
+  "star": [
+   [
+    "price",
+    1
+   ]
+  ],
+  "events": [
+   {
+    "k": "c1_meeting",
+    "at": 2.4
+   },
+   {
+    "k": "merchant",
+    "at": 3.3
+   },
+   {
+    "k": "tax_extra",
+    "at": 5.3
+   },
+   {
+    "k": "cutpurse",
+    "at": 6.4
+   }
+  ],
+  "raid": [
+   "wolf",
+   170.0,
+   1
+  ],
+  "rule": "Mr Pinch comes every second morning for 110 gold. Miss him twice and he takes the village.",
+  "letter": "Dear Peasant-in-Chief,\n\nHis Majesty is delighted that you are thriving, because it means you can pay rent. Mr Pinch will be round every second morning. He is punctual. It is the only nice thing about him.\n\nYou make money the way everybody does, by selling people things they cannot live without. Set the price of food as high as you dare. They will tell you when it is too high. Then they will leave.\n\nThere is a wolf. We should have mentioned the wolf.\n\nThe Royal Treasury",
+  "won": "Mr Pinch has cried on your doorstep. Nobody has ever paid him four times before."
+ },
+ {
+  "name": "The Wrong Side",
+  "icon": "iriver",
+  "gold": 300,
+  "wood": 60,
+  "stone": 24,
+  "men": 3,
+  "women": 3,
+  "cows": 0,
+  "tame": 0,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery"
+  ],
+  "have": [
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    15,
+    30
+   ],
+   "far": [
+    42,
+    28
+   ],
+   "den": [
+    50,
+    50
+   ],
+   "wood": 0.38,
+   "rock": 0.15,
+   "do": [
+    [
+     "river",
+     2.0,
+     [
+      30,
+      -2
+     ],
+     [
+      27,
+      12
+     ],
+     [
+      31,
+      28
+     ],
+     [
+      27,
+      42
+     ],
+     [
+      30,
+      58
+     ]
+    ],
+    [
+     "road",
+     1.4,
+     [
+      15,
+      30
+     ],
+     [
+      25,
+      29
+     ]
+    ],
+    [
+     "clear",
+     42,
+     28,
+     8
+    ],
+    [
+     "clear",
+     38,
+     34,
+     5
+    ],
+    [
+     "forest",
+     13,
+     14,
+     6,
+     0.7
+    ],
+    [
+     "stones",
+     20,
+     40,
+     2.6,
+     0.8
+    ],
+    [
+     "road",
+     1.3,
+     [
+      34,
+      29
+     ],
+     [
+      42,
+      28
+     ]
+    ]
+   ]
+  },
+  "put": [
+   [
+    "cow",
+    42,
+    28,
+    6
+   ]
+  ],
+  "goal": [
+   [
+    "cows",
+    6
+   ],
+   [
+    "people",
+    10
+   ]
+  ],
+  "bonus": [
+   [
+    "made",
+    "chests",
+    2
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    8
+   ]
+  ],
+  "chests": [
+   [
+    45,
+    22
+   ],
+   [
+    46,
+    34
+   ],
+   [
+    38,
+    40
+   ]
+  ],
+  "events": [
+   {
+    "k": "c1_over",
+    "at": 0.12
+   },
+   {
+    "k": "c1_ferry",
+    "at": 2.6
+   },
+   {
+    "k": "flood",
+    "at": 4.4
+   },
+   {
+    "k": "wolf_one",
+    "at": 5.4
+   }
+  ],
+  "rule": "All six of your cows are on the far side of the river.",
+  "letter": "To the Village on the Left,\n\nA clerk has made a small mistake. Your cows have been delivered to the right side of the river. You are on the left side, which is the wrong side.\n\nCows do not swim. Ours was asked to, and gave us a look. You will need a bridge. It goes right across from bank to bank, and it costs wood.\n\nWe would send you a boat, but see last month's letter about the navy.\n\nThe Royal Post",
+  "won": "Six cows on the correct side of the river. The clerk has been moved to maps.",
+  "cut": true
+ },
+ {
+  "name": "Something Among the Hens",
+  "icon": "tower",
+  "gold": 300,
+  "wood": 60,
+  "stone": 34,
+  "men": 4,
+  "women": 3,
+  "cows": 2,
+  "tame": 3,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "tower",
+   "field",
+   "bakery"
+  ],
+  "have": [
+   "hut",
+   "well",
+   "coop",
+   "pasture"
+  ],
+  "land": {
+   "start": [
+    27,
+    40
+   ],
+   "far": [
+    28,
+    10
+   ],
+   "den": [
+    28,
+    10
+   ],
+   "wood": 0.6,
+   "rock": 0.25,
+   "do": [
+    [
+     "road",
+     1.4,
+     [
+      27,
+      40
+     ],
+     [
+      24,
+      26
+     ],
+     [
+      28,
+      12
+     ]
+    ],
+    [
+     "ridge",
+     2.2,
+     [
+      4,
+      24
+     ],
+     [
+      16,
+      20
+     ],
+     [
+      21,
+      24
+     ]
+    ],
+    [
+     "ridge",
+     2.2,
+     [
+      52,
+      22
+     ],
+     [
+      40,
+      19
+     ],
+     [
+      33,
+      24
+     ]
+    ],
+    [
+     "lake",
+     46,
+     42,
+     5
+    ],
+    [
+     "forest",
+     12,
+     34,
+     5,
+     0.8
+    ],
+    [
+     "clear",
+     28,
+     12,
+     5
+    ]
+   ]
+  },
+  "raid": [
+   "wolf",
+   105.0,
+   2
+  ],
+  "goal": [
+   [
+    "kill",
+    "wolf",
+    9
+   ],
+   [
+    "build",
+    "tower",
+    1
+   ]
+  ],
+  "bonus": [
+   [
+    "people",
+    12
+   ]
+  ],
+  "star": [
+   [
+    "cowdead",
+    0
+   ]
+  ],
+  "lose": [
+   [
+    "cowdead",
+    4
+   ]
+  ],
+  "lost": "You have run out of cows, and the wolves have run out of patience.",
+  "events": [
+   {
+    "k": "c1_dog",
+    "at": 2.0
+   },
+   {
+    "k": "found_cow",
+    "at": 4.2
+   },
+   {
+    "k": "row",
+    "at": 5.3
+   }
+  ],
+  "letter": "Dear Sir or Madam or Wolf,\n\nThere have been complaints from your hens. They have asked not to be named, because of what happened to the ones who were.\n\nThe wolves come down through the gap in the hills to the north, and they come more often when they have been fed. Try not to feed them. Build a tower and turn a farmhand or two into soldiers. Put them where the wolves will be, not where the tea is.\n\nNine pelts, please. The King is having a coat made.\n\nThe Royal Wardrobe",
+  "won": "The coat is finished. The King says it bites."
+ },
+ {
+  "name": "A Proper Loaf",
+  "icon": "bakery",
+  "gold": 330,
+  "wood": 60,
+  "stone": 40,
+  "men": 4,
+  "women": 4,
+  "cows": 2,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "mill",
+   "tower"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "by": 6,
+  "land": {
+   "start": [
+    30,
+    22
+   ],
+   "far": [
+    47,
+    8
+   ],
+   "den": [
+    8,
+    8
+   ],
+   "wood": 0.25,
+   "rock": 0.15,
+   "do": [
+    [
+     "river",
+     1.8,
+     [
+      -2,
+      30
+     ],
+     [
+      14,
+      29
+     ],
+     [
+      26,
+      33
+     ],
+     [
+      40,
+      30
+     ],
+     [
+      58,
+      36
+     ]
+    ],
+    [
+     "road",
+     1.4,
+     [
+      30,
+      22
+     ],
+     [
+      34,
+      12
+     ],
+     [
+      48,
+      8
+     ]
+    ],
+    [
+     "clear",
+     22,
+     20,
+     6
+    ],
+    [
+     "clear",
+     40,
+     22,
+     6
+    ],
+    [
+     "stones",
+     36,
+     13,
+     2.4,
+     0.8
+    ],
+    [
+     "forest",
+     12,
+     12,
+     6,
+     0.7
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "made",
+    "bread",
+    36
+   ],
+   [
+    "meals",
+    40
+   ]
+  ],
+  "bonus": [
+   [
+    "build",
+    "mill",
+    1
+   ]
+  ],
+  "star": [
+   [
+    "price",
+    0
+   ]
+  ],
+  "late": "Winter has come, and there is no loaf. The King has eaten the plate.",
+  "events": [
+   {
+    "k": "c1_mildew",
+    "at": 1.4
+   },
+   {
+    "k": "drought",
+    "at": 2.3
+   },
+   {
+    "k": "bumper",
+    "at": 3.3
+   },
+   {
+    "k": "blight",
+    "at": 4.1
+   }
+  ],
+  "rule": "Bake before the winter. Nothing grows in the snow.",
+  "letter": "To the Kitchen,\n\nHis Majesty has been told about bread. He has only ever had cake, and it was explained to him that there is something underneath it.\n\nSow a field now, in the spring. Cut it when it is gold, bake it, and have 36 loaves done and 40 dinners put by before the snow. The wheat takes about three days and it will not be hurried, so plant more than you think.\n\nA watermill makes more bread out of the same field, if you have the wood.\n\nThe Royal Taster",
+  "won": "He says it is not cake. He has asked for some more of it not being cake.",
+  "floor": 6
+ },
+ {
+  "name": "The King's Teapot",
+  "icon": "teapot",
+  "gold": 360,
+  "wood": 60,
+  "stone": 40,
+  "men": 4,
+  "women": 4,
+  "cows": 2,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "tower"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    14,
+    16
+   ],
+   "far": [
+    41,
+    40
+   ],
+   "den": [
+    50,
+    12
+   ],
+   "wood": 0.4,
+   "rock": 0.12,
+   "do": [
+    [
+     "marsh",
+     38,
+     38,
+     14
+    ],
+    [
+     "lake",
+     24,
+     44,
+     5
+    ],
+    [
+     "road",
+     1.7,
+     [
+      14,
+      16
+     ],
+     [
+      24,
+      22
+     ],
+     [
+      30,
+      32
+     ],
+     [
+      41,
+      40
+     ]
+    ],
+    [
+     "clear",
+     41,
+     40,
+     4.5
+    ],
+    [
+     "stones",
+     10,
+     27,
+     2.6,
+     0.8
+    ],
+    [
+     "forest",
+     26,
+     10,
+     6,
+     0.7
+    ]
+   ]
+  },
+  "find": "teapot",
+  "guard": [
+   "nest",
+   "wasp",
+   "wasp",
+   "wasp"
+  ],
+  "goal": [
+   [
+    "item",
+    "teapot"
+   ]
+  ],
+  "bonus": [
+   [
+    "made",
+    "chests",
+    3
+   ]
+  ],
+  "star": [
+   [
+    "died",
+    1
+   ],
+   [
+    "arms",
+    6
+   ]
+  ],
+  "chests": [
+   [
+    33,
+    46
+   ],
+   [
+    46,
+    33
+   ],
+   [
+    30,
+    26
+   ],
+   [
+    8,
+    40
+   ]
+  ],
+  "events": [
+   {
+    "k": "c1_sting",
+    "at": 1.3
+   },
+   {
+    "k": "c1_map",
+    "at": 2.3
+   },
+   {
+    "k": "wasps",
+    "at": 4.4,
+    "every": 3.2,
+    "times": 3
+   },
+   {
+    "k": "player",
+    "at": 3.4
+   }
+  ],
+  "letter": "TO WHOEVER IS NEAREST,\n\nThe King's Teapot has been stolen. He has had no tea since Thursday. We are all in a great deal of danger.\n\nIt was last seen in the marsh, in a wasps' nest. The wasps are the size of cats and they have opinions. Take soldiers. Take them together, because the last lot went one at a time and we have had to be very tactful with the mothers.\n\nMind the wet bits.\n\nThe Royal Butler",
+  "won": "The King has had his tea. It tasted of wasp. He wants to know if there is any more wasp."
+ },
+ {
+  "name": "The Bachelors",
+  "icon": "iheart",
+  "gold": 380,
+  "wood": 60,
+  "stone": 30,
+  "men": 6,
+  "women": 0,
+  "cows": 3,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "church",
+   "tower"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    40,
+    20
+   ],
+   "far": [
+    10,
+    42
+   ],
+   "den": [
+    8,
+    10
+   ],
+   "wood": 0.33,
+   "rock": 0.25,
+   "do": [
+    [
+     "lake",
+     28,
+     34,
+     6.5
+    ],
+    [
+     "road",
+     1.5,
+     [
+      40,
+      20
+     ],
+     [
+      42,
+      34
+     ],
+     [
+      30,
+      46
+     ],
+     [
+      10,
+      42
+     ]
+    ],
+    [
+     "stones",
+     48,
+     28,
+     2.8,
+     0.8
+    ],
+    [
+     "forest",
+     20,
+     18,
+     7,
+     0.65
+    ],
+    [
+     "clear",
+     34,
+     16,
+     5
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "kin",
+    3
+   ],
+   [
+    "born",
+    2
+   ]
+  ],
+  "bonus": [
+   [
+    "build",
+    "flowers",
+    3
+   ],
+   [
+    "build",
+    "garden",
+    1
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    9
+   ]
+  ],
+  "events": [
+   {
+    "k": "c1_sock",
+    "at": 0.6
+   },
+   {
+    "k": "c1_letter",
+    "at": 1.6
+   },
+   {
+    "k": "c1_woman",
+    "at": 2.0,
+    "if": [
+     "mood",
+     56
+    ]
+   },
+   {
+    "k": "c1_women",
+    "at": 2.9,
+    "every": 2.1,
+    "times": 2,
+    "if": [
+     "mood",
+     64
+    ]
+   },
+   {
+    "k": "idle",
+    "at": 4.4
+   },
+   {
+    "k": "wolf_one",
+    "at": 5.3
+   }
+  ],
+  "rule": "There are no women here. They will come when it is worth coming to: keep the men content.",
+  "letter": "Dear Gentlemen,\n\nWe sent six men to found a village, and it has been pointed out that we left something out.\n\nWord has gone round. There are women in the next valley who would consider it, but they have standards, and they have heard about the smell. Make the place nice. Feed the men, house them, keep the food cheap and plant something that is not a turnip.\n\nThree couples with a hut each and two babies, and we shall say no more about it.\n\nThe Registrar of Villages",
+  "won": "There is washing on the line, and it has been washed."
+ },
+ {
+  "name": "Stone Soup",
+  "icon": "church",
+  "gold": 340,
+  "wood": 45,
+  "stone": 40,
+  "men": 4,
+  "women": 4,
+  "cows": 2,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "church",
+   "tower",
+   "field",
+   "bakery"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    30,
+    32
+   ],
+   "far": [
+    48,
+    46
+   ],
+   "den": [
+    8,
+    8
+   ],
+   "wood": -0.6,
+   "rock": 0.75,
+   "bare": true,
+   "do": [
+    [
+     "lake",
+     44,
+     16,
+     5
+    ],
+    [
+     "road",
+     1.4,
+     [
+      30,
+      32
+     ],
+     [
+      18,
+      30
+     ],
+     [
+      1,
+      28
+     ]
+    ],
+    [
+     "stones",
+     22,
+     40,
+     4,
+     0.85
+    ],
+    [
+     "stones",
+     38,
+     24,
+     3.4,
+     0.85
+    ],
+    [
+     "stones",
+     38,
+     40,
+     3,
+     0.85
+    ],
+    [
+     "forest",
+     12,
+     46,
+     3,
+     0.7
+    ],
+    [
+     "clear",
+     30,
+     32,
+     9
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "build",
+    "church",
+    1
+   ],
+   [
+    "people",
+    12
+   ]
+  ],
+  "bonus": [
+   [
+    "send",
+    "stone",
+    100
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    9
+   ]
+  ],
+  "levy": [
+   70,
+   3
+  ],
+  "events": [
+   {
+    "k": "swap",
+    "at": 0.5,
+    "every": 1.7,
+    "times": 9
+   },
+   {
+    "k": "c1_soup",
+    "at": 1.4
+   },
+   {
+    "k": "c1_saint",
+    "at": 1.0,
+    "if": [
+     "build",
+     "church",
+     1
+    ]
+   },
+   {
+    "k": "quake",
+    "at": 5.4
+   },
+   {
+    "k": "wolves",
+    "at": 3.5
+   }
+  ],
+  "rule": "There are hardly any trees. Mr Pinch wants 70 gold every third morning.",
+  "letter": "To the People on the Rock,\n\nYou will have noticed that it is all rock. We were told it was a bargain.\n\nThe Bishop would like a church on it. He says a church on a rock is in the book. There is no wood to speak of, but a man called Flint comes by with a cart, and he will take stone for it. Dig it up, swap it, and mind what you spend it on. You cannot build a hut out of soup.\n\nIf there is any stone left over, the King wants a hundred for his other house.\n\nThe Bishop's Nephew",
+  "won": "The Bishop has been to see it. He said it was very churchy."
+ },
+ {
+  "name": "The King Is Coming",
+  "icon": "king",
+  "gold": 420,
+  "wood": 70,
+  "stone": 50,
+  "men": 4,
+  "women": 4,
+  "cows": 3,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "church",
+   "tower",
+   "mill"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "by": 12,
+  "land": {
+   "start": [
+    27,
+    30
+   ],
+   "far": [
+    27,
+    4
+   ],
+   "den": [
+    5,
+    42
+   ],
+   "wood": 0.45,
+   "rock": 0.22,
+   "do": [
+    [
+     "river",
+     1.7,
+     [
+      58,
+      18
+     ],
+     [
+      44,
+      20
+     ],
+     [
+      40,
+      34
+     ],
+     [
+      44,
+      46
+     ],
+     [
+      40,
+      58
+     ]
+    ],
+    [
+     "road",
+     1.8,
+     [
+      27,
+      30
+     ],
+     [
+      25,
+      18
+     ],
+     [
+      27,
+      2
+     ]
+    ],
+    [
+     "forest",
+     12,
+     30,
+     6,
+     0.75
+    ],
+    [
+     "stones",
+     20,
+     40,
+     3,
+     0.8
+    ],
+    [
+     "clear",
+     33,
+     38,
+     5
+    ],
+    [
+     "ridge",
+     2.0,
+     [
+      4,
+      14
+     ],
+     [
+      14,
+      12
+     ]
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "people",
+    20
+   ],
+   [
+    "meals",
+    80
+   ],
+   [
+    "build",
+    "garden",
+    1
+   ],
+   [
+    "made",
+    "paths",
+    20
+   ],
+   [
+    "mood",
+    65
+   ]
+  ],
+  "bonus": [
+   [
+    "made",
+    "bread",
+    30
+   ]
+  ],
+  "star": [
+   [
+    "died",
+    0
+   ],
+   [
+    "cowdead",
+    0
+   ]
+  ],
+  "late": "The King has been, and has gone. He stepped in something. He took it personally.",
+  "raid": [
+   "wolf",
+   190.0,
+   2
+  ],
+  "levy": [
+   100,
+   4
+  ],
+  "events": [
+   {
+    "k": "c1_king1",
+    "at": 0.3
+   },
+   {
+    "k": "inspector",
+    "at": 2.4
+   },
+   {
+    "k": "wolves",
+    "at": 3.4
+   },
+   {
+    "k": "sick",
+    "at": 4.5
+   },
+   {
+    "k": "c1_king2",
+    "at": 6.3
+   },
+   {
+    "k": "bandits",
+    "at": 7.2
+   },
+   {
+    "k": "c1_king3",
+    "at": 9.1
+   },
+   {
+    "k": "fire",
+    "at": 8.4
+   }
+  ],
+  "rule": "The King arrives in twelve days. Everything on the list must be so at once.",
+  "letter": "YOU LUCKY PEOPLE,\n\nHis Majesty is coming to stay. He has heard that there is a village where he put one, and he does not believe it.\n\nHe will want people, because he likes to be waved at. He will want dinner for eighty, because that is how many he has. He wants a garden to sit in and a path to walk on, because of his shoes, and he wants everybody to look pleased.\n\nYou have twelve days. Please do something about the wolves. He will want to stroke one.\n\nThe Lord Chamberlain (lying down)",
+  "won": "He waved. They waved. He has told everybody that Lower Muckle was his idea. You are not banished any more. You can go home, if you can remember where it was."
+ }
+]

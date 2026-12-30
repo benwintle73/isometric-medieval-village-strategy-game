@@ -29,6 +29,9 @@ var spell := ""
 var screen := "title"
 var her := ""                     # what was done about Maureen: "keep" or "give"
 var unlocked := 0
+var grade := 1                    # how hard the campaign is, last time it was asked
+var old_map := false              # looking at the sixteen old letters
+var prize := {}                   # what the last win earned
 var touch := false
 var acc := 0.0
 var save_t := 30.0
@@ -72,7 +75,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	touch = DisplayServer.is_touchscreen_available() or OS.has_environment("MUCK_PHONE")
 	var c := ConfigFile.new()
-	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); her = c.get_value("me", "maureen", ""); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); Doom.off = c.get_value("me", "calm", false); pace = clampi(c.get_value("me", "pace2", [3, 1, 3, 3, 4, 5][clampi(c.get_value("me", "pace", 3), 0, 5)]), 1, 5); last_speed = pace      # what was slow is now normal
+	if c.load(PREFS) == OK: unlocked = c.get_value("me", "unlocked", 0); grade = clampi(c.get_value("me", "grade", 1), 0, 3); her = c.get_value("me", "maureen", ""); audio.music = c.get_value("me", "music", 0.5); audio.sound = c.get_value("me", "sound", 0.8); Doom.off = c.get_value("me", "calm", false); pace = clampi(c.get_value("me", "pace2", [3, 1, 3, 3, 4, 5][clampi(c.get_value("me", "pace", 3), 0, 5)]), 1, 5); last_speed = pace      # what was slow is now normal
 	if unlocked == D.PART - 1 and not c.has_section_key("me", "parts"): unlocked = D.PART      # there was no telling who had finished the first part, so let them on
 	if OS.has_environment("MUCK_ALL"): unlocked = int(OS.get_environment("MUCK_ALL")) if OS.get_environment("MUCK_ALL") != "1" else D.M.size() - 1
 	add_child(icons); add_child(view); add_child(audio)
@@ -99,7 +102,9 @@ func resize() -> void:
 func _redo() -> void:
 	match screen:
 		"title": hud.title(_has_save()); _title_cam()
-		"campaign": hud.campaign(unlocked)
+		"campaign":
+			if old_map: hud.campaign(unlocked)
+			else: hud.atlas()
 		"havoc": Havoc.door(hud); _title_cam()
 		"play":
 			var was: String = hud.tab
@@ -113,7 +118,7 @@ static func whole(p: String) -> PackedByteArray:
 	var b := FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else PackedByteArray()
 	return b if b.size() >= 8 and b.decode_u32(0) > 0 and b.decode_u32(0) <= b.size() - 4 else PackedByteArray()
 func prefs() -> void:
-	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "maureen", her); c.set_value("me", "pace2", pace); c.set_value("me", "calm", Doom.off); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
+	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "grade", grade); c.set_value("me", "parts", 2); c.set_value("me", "maureen", her); c.set_value("me", "pace2", pace); c.set_value("me", "calm", Doom.off); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
 func save() -> void:
 	if sim is Mirror: net.rest(); return
 	if screen != "play" or sim == null or (sim.result != "" and not sim.free): return
@@ -162,7 +167,7 @@ func start(n: int, s: Sim = null, forever := false) -> void:
 	if sim: sim.bodies.s = null      # the two hold on to each other, and neither would ever go
 	land_n = s.land_n if s is Mirror else 0
 	if s: sim = s
-	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever); Maureen.after(sim, her)
+	else: sim = Sim.new(); sim.hard = grade; sim.new_game(n, randi() % 100000 if forever else -1, false, forever); Maureen.after(sim, her)
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = pace; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)
 func reset_ui() -> void: line = []; line_bad = {}; gathering = false; river = ""; bridge = Vector2i(-1, -1); moving = false; _let_go(); stroke = Vector2(-1, -1); picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
@@ -219,7 +224,8 @@ func _process(dt: float) -> void:
 		save_t -= dt; if save_t <= 0: save_t = 30; save(); cloud.nudge()
 		if sim.result != "" and not ended and not sim.free:
 			ended = true; ui("close"); audio.play(sim.result if sim.result == "win" else "lose")
-			if sim.result == "win": unlocked = maxi(unlocked, mini(D.M.size() - 1, sim.mission + 1)); prefs()
+			if sim.result == "win" and Quest.is_(sim.mission): prize = Ledger.win(sim)
+			elif sim.result == "win": unlocked = maxi(unlocked, mini(D.M.size() - 1, sim.mission + 1)); prefs()
 			for k in [SAVE, SAVE + ".old"]: if FileAccess.file_exists(k): DirAccess.remove_absolute(k)
 			cloud.sync()
 			hud.ending()
@@ -433,7 +439,11 @@ func ui(what: String, v = null) -> void:
 	if sim is Mirror and screen == "play" and Havoc.does(self, what, v): return
 	match what:
 		"havoc": screen = "havoc"; reset_ui(); Havoc.page = "door"; Havoc.told = ""; Havoc.door(hud); _title_cam()
-		"campaign": save(); screen = "campaign"; reset_ui(); hud.campaign(unlocked)
+		"campaign":
+			save(); screen = "campaign"; old_map = v != null; reset_ui(); Ledger.welcome(unlocked)
+			if old_map: hud.campaign(unlocked)
+			else: hud.atlas()
+		"old_letters": ui("campaign", true)
 		"title": title()
 		"continue":
 			if cloud.busy: hud.fetching(); await cloud.done; if screen != "title" or hud.modal: return
@@ -441,9 +451,19 @@ func ui(what: String, v = null) -> void:
 			if s: start(s.mission, s)
 			else: hud.title(false)
 		"mission":
+			if Quest.is_(v): Atlas.brief(hud, v); return
 			if _has_save() and screen == "campaign": hud.swap(v); return
 			start(v); hud.letter(v, "begin_now")
-		"begin": start(v); hud.letter(v, "begin_now")
+		"begin":
+			if Quest.is_(v): start(v); ui("begin_now")
+			else: start(v); hud.letter(v, "begin_now")
+		"quest":
+			if _has_save() and screen != "play": hud.swap(v)
+			else: ui("begin", v)
+		"send": var n := Quest.send(sim, v, 100000); audio.play("coin" if n else "bad"); hud.sig = "-"
+		"again":
+			if Quest.is_(v): grade = sim.hard; Atlas.brief(hud, v)
+			else: ui("begin", v)
 		"forever":
 			if cloud.busy: hud.fetching(); await cloud.done; if screen != "title" or hud.modal: return
 			var s := _read(SAVE2)
@@ -460,9 +480,11 @@ func ui(what: String, v = null) -> void:
 		"menu": hud.menu()
 		"cloud": hud.cloud_box() if cloud.on() else cloud.form()
 		"leave": save(); title()
-		"quit": ui("campaign")
+		"quit": ui("campaign", null if Quest.is_(sim.mission) else true)
 		"free": sim.free = true; ended = false; hud.shut(); hud.sig = "-"
-		"next": ui("campaign")
+		"next":
+			if Quest.is_(sim.mission): Atlas.at = -1.0
+			ui("campaign", null if Quest.is_(sim.mission) else true)
 		"speed": hud.speeds()
 		"pace": pace = v; speed = v; last_speed = v; prefs(); hud.shut()
 		"dooms": Doom.off = not Doom.off; prefs()
@@ -583,6 +605,7 @@ func ui(what: String, v = null) -> void:
 				return
 			if v.begins_with("gather:"): ui("gather"); return
 			if v == "wedding": ui("wedding"); return
+			if v.begins_with("send:"): ui("send", v.substr(5)); return
 			if v == "first": var f := first(); if f: go(f.pos)
 			if v == "first": return
 			if v == "larder": ui("larder"); return
@@ -651,6 +674,7 @@ func under(p: Vector2, not_us := false) -> Dictionary:
 		var big: float = {"giant": 1.9, "nest": 1.8, "crypt": 2.2, "camp": 2.4, "cow": 1.2, "wolf": 1.5, "wasp": 1.5, "zombie": 1.4}.get(u.kind, 1.0)
 		var d := view.on_screen(view.puppets[u.id].position + Vector3(0, h, 0)).distance_to(p) / big
 		if u.kind in D.STOCK or u.kind in D.PETS: d += 3
+		if u == hud.aim: d -= 14      # the arrow is over this one, so that is who is meant
 		if u.id in picked: d += 999 if not_us else 14      # you are pointing at something for them, not at them
 		if d < bd: bd = d; best = {"u": u}
 	if best.is_empty():

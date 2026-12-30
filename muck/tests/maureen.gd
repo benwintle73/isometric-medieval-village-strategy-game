@@ -8,7 +8,7 @@ func run(n: int, until: Callable) -> void:
 		if until.call(): break
 	await rest()
 func begin() -> void:
-	await press("Play"); await tap(m.hud.root.find_children("*", "Button", true, false).filter(func(b): return b.size.x == 74 and not b.disabled)[0].get_global_rect().get_center()); await press("Begin")
+	await press("Play"); m.ui("old_letters"); await rest(5); await tap(m.hud.root.find_children("*", "Button", true, false).filter(func(b): return b.size.x == 74 and not b.disabled)[0].get_global_rect().get_center()); await press("Begin")
 	m.view.zoom = m.view.want_zoom; m.speed = 0
 	for k in ["coop", "pasture"]:
 		for i in 900: var t := Vector2i(m.sim.start + Vector2.from_angle(i * 2.4) * 0.45 * sqrt(i)); if m.sim.can_place(k, t) == "": m.sim._put(k, t, true); break

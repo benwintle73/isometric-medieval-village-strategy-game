@@ -120,7 +120,7 @@ static func answer(s: Sim, a: String) -> void:
 	elif c: s.gold += 90; s.earned += 90; s.ev("pay", {"at": c.pos, "n": 90}); s.note("Two knights came for Maureen. She sat on one of them.", "coin", c.pos); s.units.erase(c); s._byid.erase(c.id)
 ## What was decided in Lower Muckle goes with whoever decided it, to every village after
 static func after(s: Sim, was: String) -> void:
-	if s.long or s.mission == 0 or s.star.size(): return
+	if s.long or s.mission == 0 or Quest.is_(s.mission) or s.star.size(): return
 	if was == "give": s.gold += 60; s.note("A purse from the King. Sixty gold, for sending Maureen back. She has left him again.", "coin")
 	elif was == "keep": arrive(s); s.star.answer = "keep"; s.star.tries = 1; s.note("Maureen has followed you here. She would like it known that it is a coincidence.", "good", cow(s).pos)
 static func ending(s: Sim) -> String:

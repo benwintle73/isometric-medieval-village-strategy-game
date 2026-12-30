@@ -39,7 +39,7 @@ func _ready() -> void:
 	get_window().size = Vector2i(390, 700) if finger else Vector2i(1280, 720)
 	get_viewport().scaling_3d_scale = 0.25
 	m = load("res://main.tscn").instantiate(); add_child(m); await rest()
-	await press("Play"); ok("campaign opens", m.screen == "campaign")
+	await press("Play"); ok("campaign opens", m.screen == "campaign"); m.ui("old_letters"); await rest(5)
 	await tap(m.hud.root.find_children("*", "Button", true, false).filter(func(b): return b.size.x == 74 and not b.disabled)[0].get_global_rect().get_center()); ok("mission opens", m.screen == "play" and m.hud.modal != null)
 	await press("Begin"); ok("letter shuts", m.hud.modal == null)
 	m.view.zoom = m.view.want_zoom; m.speed = 0; await still()

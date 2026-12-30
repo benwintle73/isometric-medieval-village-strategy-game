@@ -10,6 +10,7 @@ static func on(s: Sim, k: String) -> bool: return s.hex.get("k", "") == k and s.
 static func waiting(s: Sim) -> bool: return s.hag.get("st", "") == "wait"
 static func tick(s: Sim) -> void:
 	if s.hex.size(): _hexed(s)
+	if s.quest.size() and not s.free: return      # she has a page of her own
 	if not s.long and (s.mission < 2 or s.free == false and s.m().get("ever", false)): return
 	if not s.hag.has("t"): s.hag = {"t": s.time + D.DAY * (2.2 if s.long else 1.6), "n": 0, "yes": 0}
 	var w := her(s)

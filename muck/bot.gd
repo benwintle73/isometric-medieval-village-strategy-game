@@ -12,7 +12,7 @@ static func act(s: Sim) -> void:
 	var plan: Array = []
 	var aim := {}
 	for g in d.goal: aim[g[0]] = g[1]
-	if s.of("coop", false).size() * (5 if not aim.has("meals") else 2) < ppl + 1: plan.append("coop")
+	if s.of("coop", false).size() * (5 if not aim.has("meals") or s.quest.size() and s.meals() > ppl * 2 else (4 if s.quest.size() else 2)) < ppl + 1: plan.append("coop")
 	if s.empty_hut() == null and s.of("hut", false).size() == s.of("hut").size(): plan.append("hut")
 	if s.of("pasture", false).size() * 5 < maxi(1, aim.get("cows", 1)) and (s.of("pasture", false).is_empty() or s.pasture_room() == null): plan.insert(maxi(0, plan.size() - 1), "pasture")
 	if want.call("tower") and s.of("tower", false).is_empty(): plan.append("tower")
@@ -22,6 +22,11 @@ static func act(s: Sim) -> void:
 	if s.long:
 		for j in s.jobs: if j.k == "build" and s.of(j.x, false).size() < j.base + j.n: plan.push_front(j.x)
 		if s.cows().any(func(c): return c.home < 0) and s.pasture_room() == null and s.of("pasture", false).size() * 14 < ppl: plan.append("pasture")
+	var extra: Array = _quest(s, d) if s.quest.size() else []
+	for x in extra:
+		if x == null or x in plan: continue
+		if x in ["field", "bakery"] and s.of("coop").size() > 1: plan.push_front(x)
+		else: plan.append(x)
 	if Hag.waiting(s): Hag.answer(s, true)
 	if s.caller.size(): var o: Array = Dream.words(s).opts.filter(func(q): return q[2]); Dream.answer(s, o[randi() % o.size()][1])
 	if s.gift != "": plan.push_front(s.gift)
@@ -30,15 +35,23 @@ static func act(s: Sim) -> void:
 		if g[1] < g[2] and Dream.NEED.has(g[0]) and s.of(g[0], false).size() < g[2]: plan.push_front(g[0])
 		if g[1] < g[2] and g[0] == "shops" and s.sites.all(func(b): return b.done): plan.push_front(["bakery", "beauty", "barber", "gym", "pub"].pick_random())
 		if g[1] < g[2] and g[0] == "cows" and s.pasture_room() == null and s.of("pasture", false).size() == s.of("pasture").size(): plan.push_front("pasture")
+	var save := 0      # what Mr Pinch will want tomorrow
+	if d.has("levy") and s.quest.size():
+		var left: float = d.levy[1] - fposmod(s.time / D.DAY - d.get("from", 0), d.levy[1])      # days until he is here
+		if left < 1.3: save = d.levy[0]
+		elif left < 2.0: save = d.levy[0] / 2
 	for t in plan:
 		if Dream.NEED.has(t) and not Dream.is_(s, Dream.NEED[t]): continue
 		if not t in allow and not t in D.ALWAYS and not t in D.EXTRA: continue
-		if s.gold < s.price_of(t): break
+		if s.gold - save < s.price_of(t): break
 		if s.wood < s.wood_of(t) or s.stone < s.stone_of(t):
 			if s.marks.is_empty(): s.mark_near(s.start, "wood" if s.wood < s.wood_of(t) else "stone", 4)
 			break
 		var had := s.sites.size()
 		if t == "fishing": var w := Vector2i(s.by_water(s.start) - Vector2.ONE); if s.can_place(t, w) == "": s.place(t, w); break
+		if t == "mill":
+			for f in 4: var w := Vector2i(Stores.by_water(s, s.start, f) - Vector2(Site.span("mill", f)) * 0.5); if w.x >= 0 and s.can_place(t, w, false, false, f) == "": s.place(t, w, f); break
+			continue
 		for i in 60:
 			var q := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(4, 11.0 if not s.long else 9.0 + 2.2 * sqrt(s.sites.size())))
 			if s.can_place(t, q) == "": s.place(t, q); break
@@ -50,14 +63,13 @@ static func act(s: Sim) -> void:
 				for i in 200:
 					var q := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(4, 16))
 					if s.in_way(t, q).size() in range(1, 7): s.plan(t, q); break
-	if ppl < 7: s.price = 1
-	else: s.price = 1
-	s.tax = 1
+	if s.quest.is_empty() or not d.goal.any(func(g): return g[0] in ["mood", "kin"]): s.price = 2 if s.hard > 1 and save > s.gold and Long.mood(s) > 45 else 1; s.tax = 1
 	var n := func(j: String) -> int: return s.folk().filter(func(u): return u.job == j or (u.task.get("k", "") == "train" and D.TRAIN[s.site(u.task.b).type][0] == j)).size()
 	if s.long: _long(s, adults, n)
 	var goal_fight: bool = d.has("guard")
 	var army := (2 if not s.long else maxi(2, ppl / 6)) if not goal_fight else (8 if d.guard[0] == "giant" else 6)
-	if goal_fight and d.guard.size() > 1: army += 4
+	if s.quest.size(): army = 6 if goal_fight else mini(army + (1 if d.has("raid") else 0), adults / 2)
+	elif goal_fight and d.guard.size() > 1: army += 4
 	if d.goal.size() and d.goal[0][0] == "kill" and d.goal[0][1] == "wolf": army = 4
 	for tr in [["wizard", 1], ["church", 1], ["tower", mini(army, adults - 5) if plan.is_empty() or not goal_fight else 1]]:
 		for b in s.of(tr[0]):
@@ -98,3 +110,59 @@ static func _long(s: Sim, adults: int, n: Callable) -> void:
 				var foe := s.unit(j.u); var men := s.folk().filter(func(u): return u.job in ["soldier", "wizard"] and not u.order and u.food > 45)
 				if foe and not s.night() and men.size() >= (9 if j.k == "giant" else 5): s.order(men.map(func(u): return u.id), foe.pos, foe.id)
 	if s.mark_near(s.start, "wood", 0) == 0 and s.marks.is_empty() and s.wood < 60: s.mark_near(s.start, "wood", 4); s.mark_near(s.start, "stone", 2)
+
+## The sixty missions: whatever the page asks for, and the extra star if there is anything to spare. What to build comes back, the rest is done here
+static func _quest(s: Sim, d: Dictionary) -> Array:
+	var plan: Array = []; var n := s.folk().size(); var calm := not s.night(); var keep := 45
+	for g in d.goal + (d.bonus if s.time - d.get("from", 0) * D.DAY > D.DAY * 1.5 else []):
+		if Quest.met(s, g): continue
+		match g[0]:
+			"build": if s.of(g[1], false).size() < g[2]: plan.append(g[1])
+			"job": plan.append(D.TRAIN.keys().filter(func(k): return D.TRAIN[k][0] == g[1])[0]) if s.of(D.TRAIN.keys().filter(func(k): return D.TRAIN[k][0] == g[1])[0], false).is_empty() else null
+			"made":
+				if g[1] in ["bread", "flour"]:
+					for q in [["field", clampi(g[2] / 14, 1, 4)], ["bakery", 1]]: if s.of(q[0], false).size() < q[1]: plan.append(q[0])
+				if g[1] in ["planted", "paths"] and s.time > 40.0 and s.digs.size() < 5 and calm:
+					for i in 60:
+						var t := Vector2i(s.start + Vector2.from_angle(randf() * TAU) * randf_range(3.0, 14.0))
+						if s.digs.size() >= 6: break
+						if s.ground(t) == Sim.GRASS: River.mark(s, t, "plant" if g[1] == "planted" else "path")
+				if g[1] == "chests" and calm: _fetch(s, "chest", n)
+				if g[1] in ["bacon", "wool", "coats"] and s.of("sty" if g[1] == "bacon" else "fold", false).is_empty(): plan.append("sty" if g[1] == "bacon" else "fold")
+			"send":
+				var have: int = s.meals() if g[1] == "meals" else s.get(g[1]); var spare: int = have - (n * 2 if g[1] == "meals" else keep)
+				if spare > 10: Quest.send(s, g[1], spare)
+				if g[1] in ["wood", "stone"] and s.marks.size() < 6: s.mark_near(s.start, g[1], 6)
+			"mood": s.price = 0; s.tax = 0; if s.of("flowers", false).size() < 4: plan.append("flowers")
+			"kin", "born": if s.of("hut", false).size() < mini(5, s.grown().size() / 2 + 1): plan.append("hut")
+			"item": pass
+	if s.wood < 45 and s.marks.size() < 4: s.mark_near(s.start, "wood", 5)
+	if s.stone < 25 and s.marks.size() < 6: s.mark_near(s.start, "stone", 3)
+	for g in d.star: if g[0] in ["price", "tax"]: s.set(g[0], mini(s.get(g[0]), g[1]))
+	if d.goal.any(func(g): return g[0] == "kin"): s.price = 0; s.tax = 0
+	# cows that cannot be got at want a bridge
+	if not s.sites.any(func(b): return b.type == "none") and s.digs.is_empty() and calm:
+		var over := s.cows().filter(func(c): return c.home < 0 and not Maureen.is_her(s, c) and not s._reach(c.pos, s.start))
+		if over.size():
+			var line := s.start; var to: Vector2 = over[0].pos; var hit := Vector2i(-1, -1)
+			for i in 200: line = line.move_toward(to, 0.4); if Span.river(s, Vector2i(line)): hit = Vector2i(line); break
+			if hit.x >= 0:
+				if not s.seen(hit):
+					var u: Array = s.grown().filter(func(v): return not v.order and v.food > 40)
+					if u.size(): s.order([u[0].id], s._free_near(Vector2(hit).move_toward(s.start, 4.0)))
+				elif s.wood >= 30:
+					var o := Span.best(s, hit, 1)
+					if not o.has("e"): Span.put(s, o)
+	if calm and s.pasture_room() and not s.folk().any(func(u): return u.task.get("k", "") == "herd"):
+		var loose := s.cows().filter(func(c): return c.home < 0 and not Maureen.is_her(s, c) and s._reach(c.pos, s.start)); var hands := s.grown().filter(func(u): return u.job == "" and not u.order and u.food > 45 and u.water > 45)
+		if loose.size() and hands.size(): s.order([hands[0].id], loose[0].pos, loose[0].id)
+	if d.goal.any(func(g): return g[0] == "meals" and not Quest.met(s, g)) and s.gold > 120 and s.sites.all(func(b): return b.done): plan.append("coop")
+	if s.units.any(func(u): return u.alive and u.kind in ["raider", "thief"]) and calm:
+		for u in s.army(): if not u.order: var b := s.units.filter(func(x): return x.alive and x.kind == "raider"); if b.size(): s.order([u.id], b[0].pos, b[0].id)
+	return plan
+static func _fetch(s: Sim, k: String, n: int) -> void:
+	if s.folk().any(func(u): return u.task.get("k", "") == "pick") or n < 6: return
+	var it := s.items.filter(func(i): return i.t == k and s._reach(i.pos, s.start) and not s.units.any(func(u): return u.alive and u.kind in D.BEASTS and u.pos.distance_to(i.pos) < 15.0)); if it.is_empty(): return
+	it.sort_custom(func(a, b): return a.pos.distance_to(s.start) < b.pos.distance_to(s.start))
+	var men := s.grown().filter(func(u): return u.food > 60 and u.water > 60 and u.mate < 0); if men.is_empty(): men = s.grown().filter(func(u): return u.food > 60 and u.water > 60)
+	if men.size(): s.order([men[0].id], it[0].pos, -1, -1, it[0].id)

@@ -83,6 +83,8 @@ var others: Array = []           # everybody else's people that can be seen from
 var abroad: Array = []           # and their buildings
 var _over := {}
 var clime := {"crop": 1.0, "egg": 1.0, "thirst": 1.0}
+var hard := 1                    # which of Quest.GRADES
+var quest := {}                  # how the mission is going, if it is one of the sixty
 func shared() -> bool: return homes.size() > 0
 func soft() -> bool: return long or homes.size() > 0
 const REACH := 29.0
@@ -99,7 +101,7 @@ func neighbour(t: Vector2i) -> Site: return _over.get(t)      # whose building t
 func turf(t: Vector2i, g: int) -> void:
 	terrain[t.y * D.S + t.x] = g
 	if realm: realm.turf(self, t, g)
-func m() -> Dictionary: return Realm.LAND if homes.size() else (Long.LAND if long else D.M[mission])
+func m() -> Dictionary: return Realm.LAND if homes.size() else (Long.LAND if long else Quest.of(mission, hard))
 func ev(e: String, d := {}) -> void:
 	d["e"] = e
 	events.append(d)
@@ -255,8 +257,9 @@ func new_game(n: int, sd := -1, is_free := false, forever := false) -> void:
 	rng.seed = d.seed if sd < 0 else sd
 	land = rng.seed if long else int(d.seed)
 	gold = d.gold; time = d.get("from", 0) * D.DAY
-	_make_land(d)
-	_outcrops()
+	if d.has("land"): Quest.draw(self, d)
+	else: _make_land(d)
+	if not d.get("land", {}).get("bare", false): _outcrops()
 	var homes: Array = []
 	var ring := [Vector2i(-1, -5), Vector2i(-6, -1), Vector2i(3, -4), Vector2i(-5, 4), Vector2i(4, 1), Vector2i(0, 5)]
 	var k := 0
@@ -286,7 +289,7 @@ func new_game(n: int, sd := -1, is_free := false, forever := false) -> void:
 	for g in d.get("guard", []):
 		var u := _spawn(g, _free_near(far + [Vector2(1.5, 2.0), Vector2(-2.8, 1.0), Vector2(0.5, -2.8)][gn % 3]))
 		u.hold = u.pos; u.wait = -150.0 * gn if g == "giant" else 0.0; gn += 1      # brothers do not come to dinner on the same night
-	for i in 5:
+	for i in 5 if not d.has("chests") else 0:
 		var p := _free_near(Vector2(rng.randf_range(5, D.S - 5), rng.randf_range(5, D.S - 5)))
 		if p.distance_to(start) > 12: _item("chest", p)
 	if d.get("maureen", false) and not long: Maureen.arrive(self)
@@ -294,6 +297,7 @@ func new_game(n: int, sd := -1, is_free := false, forever := false) -> void:
 	_explore()
 	_pets()
 	most = folk().size()
+	if d.has("land"): Quest.begin(self)
 
 ## There is always something to chop and something to dig close to home.
 func _outcrops() -> void:
@@ -417,6 +421,10 @@ func open(t: Vector2i) -> bool: return in_map(t) and not _a.is_point_solid(t)
 func _out(p: Vector2) -> Vector2:
 	var q := _free_near(p); if q.distance_to(p) < 14.0: return q
 	for i in 200: q = p + Vector2.from_angle(i * 2.4) * 0.5 * sqrt(i); if open(Vector2i(q)) and at(Vector2i(q)) == null: return q
+	return p
+## Open ground by there, whether or not anybody could walk to it
+func _near_open(p: Vector2) -> Vector2:
+	for r in 60: var q := p + Vector2.from_angle(dice.randf() * TAU) * r * 0.12; if open(Vector2i(q)) and at(Vector2i(q)) == null: return q
 	return p
 func _free_near(p: Vector2) -> Vector2:
 	var no := 0; var isle := {}      # after a few that cannot be reached it is worth finding out what can: water may be all round
@@ -542,7 +550,7 @@ func _next_res(u: U, p: Vector2, kind: String, r := 4) -> Vector2i:
 	return Vector2i(-1, -1)
 func _cleared(u: U, t: Vector2i, kind: String) -> void:
 	turf(t, GRASS); _a.set_point_solid(t, false); marks.erase(t); shut.clear(); if not River.stuck(self): dig_t = time
-	var got_: int = maxi(1, int(D.HAUL[kind] * River.size(self, t))); saps.erase(t); if Farm.hauls(self, Vector2(t)): got_ += got_ / 2
+	var got_: int = maxi(1, int(D.HAUL[kind] * clime.get("haul", 1.0) * River.size(self, t))); saps.erase(t); if Farm.hauls(self, Vector2(t)): got_ += got_ / 2
 	set(kind, get(kind) + got_); count(kind, got_)
 	var c := Vector2(t) + Vector2(0.5, 0.5)
 	ev("felled", {"t": t, "at": c, "kind": kind, "dir": (c - u.pos).normalized()}); ev("float", {"at": c, "text": "+%d %s" % [got_, kind]})
@@ -1051,7 +1059,7 @@ func _new_season() -> void:
 func _nightfall() -> void:
 	ev("night")
 
-	if (mission >= 3 or free) and not long:      # an endless village has its own arrangements: see Dead
+	if (mission >= 3 or free) and not long and (free or quest.is_empty() or m().get("dead", false)):      # an endless village has its own arrangements: see Dead
 		if of("church").is_empty():
 			var up := 0
 			for g in graves.duplicate():
@@ -1142,7 +1150,7 @@ func _trying(u: U) -> bool:
 func _levy() -> void:
 	var l: Array = m().levy; var n: int = day() - m().get("from", 0)
 	if free or n <= 0 or n % int(l[1]) != 0: return
-	if gold >= l[0]: gold -= l[0]; note("Mr Pinch has been. He took %d gold and a biscuit." % l[0], "coin"); return
+	if gold >= l[0]: gold -= l[0]; quest = Quest.paid(quest); note("Mr Pinch has been. He took %d gold and a biscuit." % l[0], "coin"); return
 	owed += 1
 	if owed > 1: _end("loss", "Mr Pinch has taken the village, the cows and the bucket. He left a receipt.")
 	else: note("You could not pay Mr Pinch. He is disappointed. Miss another and he takes the village.", "bad")
@@ -1206,6 +1214,7 @@ func _raids(dt: float) -> void:
 	raid_t -= dt
 	if raid_t > 0: return
 	var kind: String = d.raid[0]
+	if kind == "raider": raid_t = d.raid[1]; raid_n += 1; Quest.raid(self, d.raid[2] + raid_n / 3); note(War.HERE[raid_n % War.HERE.size()] % War.name_(self), "bad", den); return
 	if kind == "mix": kind = ["wolf", "zombie"][raid_n % 2]
 	if long:      # a night off now and then, and one trouble at a time
 		if war.get("on", false): raid_t = 30.0; return
@@ -1219,6 +1228,7 @@ func _raids(dt: float) -> void:
 		if c.is_empty(): return
 		from = c[0].pos
 	raid_n += 1
+	if quest.size() and kind == "wolf": from = Quest.side(self)
 	for i in mini(6, d.raid[2] + raid_n / 3) if not long else clampi(folk().size() / 14, 1, 7):
 		_spawn(kind, _out(from + Vector2(rng.randf_range(-2, 2), rng.randf_range(-2, 2))))
 	ev("howl" if kind == "wolf" else "groan")
@@ -1262,8 +1272,8 @@ func goal_text(g: Array) -> Array:       # text, have, want
 		"meals": return ["Meals put by", meals(), g[1]]
 		"born": return ["Babies born", born, g[1]]
 		"item": return ["Find the " + {"teapot": "Teapot", "shovel": "Shovel", "crown": "Crown", "cheese": "Cheese"}[g[1]], 1 if got.has(g[1]) else 0, 1]
-		"kill": return [{"crypt": "Knock down the crypt", "giant": "Fell the giant" if g[2] == 1 else "Giants felled", "nest": "Burn out the nest", "wolf": "Wolves killed"}[g[1]], kills.get(g[1], 0), g[2]]
-	return ["", 0, 1]
+		"kill": return [{"crypt": "Knock down the crypt", "giant": "Fell the giant" if g[2] == 1 else "Giants felled", "nest": "Burn out the nest", "wolf": "Wolves killed"}.get(g[1], str(g[1]).capitalize() + "s beaten"), kills.get(g[1], 0), g[2]]
+	return Quest.goal(self, g)
 
 func _goals() -> void:
 	if realm: return
@@ -1272,7 +1282,8 @@ func _goals() -> void:
 	var g := grown()
 	if g.is_empty(): _end("loss", "There is nobody left. The cows have formed a committee."); return
 	if not free and m().goal.all(func(x): var t := goal_text(x); return t[1] >= t[2]): _end("win", m().won); return
-	if days_left() == 0: _end("loss", m().late)
+	if days_left() == 0: _end("loss", m().late); return
+	if quest.size(): Quest.tick(self)
 
 func _end(r: String, w: String) -> void:
 	result = r; why = w
@@ -1366,7 +1377,7 @@ func _do_folk(u: U, dt: float) -> void:
 	u.age += D.AGE * dt * (D.ADULT / 14.0 if u.age < D.ADULT else (0.3 if soft() else 0.5))
 	u.baby = maxf(0, u.baby - dt)
 	var asleep: bool = u.task.get("k", "") in ["sleep", "rest"] and u.inside >= 0
-	u.food = maxf(0, u.food - dt * (0.45 if asleep else 1.0) * (100.0 / 105.0) * (1.4 if Bent.has(u, "iron") else 1.0))
+	u.food = maxf(0, u.food - dt * (0.45 if asleep else 1.0) * (100.0 / 105.0) * clime.get("hunger", 1.0) * (1.4 if Bent.has(u, "iron") else 1.0))
 	u.water = maxf(0, u.water - dt * clime.thirst * (0.45 if asleep else 1.0) * (100.0 / 95.0))
 	if u.food <= 0 or u.water <= 0:
 		if soft() and u.hp < 3.0:      # at death's door they still go and look, and nobody goes while they are on the way to it. A hungry village shrinks one at a time, with time to do something about it
@@ -1380,7 +1391,7 @@ func _do_folk(u: U, dt: float) -> void:
 	elif u.hp < u.top(): u.hp = minf(u.top(), u.hp + dt * (2.0 if asleep else 0.5))
 	if u.age > 74 and rng.randf() < dt * (0.005 if soft() else 0.012): _die(u, "died of old age"); return
 	if u.job in ["wizard", "priest"]: u.mana = minf(100, u.mana + dt * 1.6)
-	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home) + Folly.pride(self) + Bent.sulk(self, u) + (0 if not u.coat else (12 if season() == 3 else 4)) - (14 if u.ill != "" else 0)
+	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home) + Folly.pride(self) + Bent.sulk(self, u) + (0 if not u.coat else (12 if season() == 3 else 4)) - (14 if u.ill != "" else 0) + clime.get("mood", 0.0)
 	u.mood = lerpf(u.mood, clampf(want, 0, 100), dt * 0.03)
 	if u.mood < 9 and not u.order and u.job == "" and u.grown() and rng.randf() < dt * 0.02:
 		note("%s has left to find somewhere cheaper." % u.name, "bad", u.pos)
@@ -1583,7 +1594,7 @@ func _work(u: U, dt: float) -> void:
 	var t := u.task
 	var s: Site = site(t.b) if t.has("b") else null
 	if t.has("b") and s == null and not t.k in ["sleep", "hide"]: _task(u, {}); return
-	var slow := (1.0 if u.mood > 25 else 0.6) * (0.55 if u.ill != "" else 1.0) * Bent.pace(u, t.k)
+	var slow: float = (1.0 if u.mood > 25 else 0.6) * (0.55 if u.ill != "" else 1.0) * Bent.pace(u, t.k) * clime.get("work", 1.0)
 	match t.k:
 		"feast": Feast.work(self, u, dt)
 		"play": Playground.work(self, u, s, dt)
@@ -1853,7 +1864,7 @@ func _work(u: U, dt: float) -> void:
 				items.erase(i[0])
 				if i[0].t == "chest":
 					var n := rng.randi_range(5, 10) * 10
-					gold += n; ev("float", {"at": i[0].pos, "text": "+%d gold" % n}); ev("coin")
+					count("chests", 1); gold += n; ev("float", {"at": i[0].pos, "text": "+%d gold" % n}); ev("coin")
 					note("%s found %d gold. Finders keepers, and you are the finder." % [u.name, n], "coin", u.pos)
 				else:
 					got[i[0].t] = true
@@ -1909,7 +1920,7 @@ func _attack(u: U, b: U, dt: float, reach := 1.0) -> void:
 		if u.cool <= 0:
 			u.cool = D.UNIT[u.type()].rate
 			ev("strike", {"id": u.id, "to": b.id, "zap": reach > 2})
-			var n: float = D.UNIT[u.type()].dmg * rng.randf_range(0.8, 1.2) * (1.0 + u.fit * 0.004) * (2.0 if Bent.has(u, "brave") else 1.0) * u.might
+			var n: float = D.UNIT[u.type()].dmg * rng.randf_range(0.8, 1.2) * (1.0 + u.fit * 0.004) * (2.0 if Bent.has(u, "brave") else 1.0) * u.might * (clime.get("might", 1.0) if u.kind == "folk" else 1.0)
 			if u.job == "priest" and b.kind == "zombie": n *= 4
 			if Dead.risen(u): n *= 0.4
 			_hurt(b, n, u)
@@ -1938,7 +1949,9 @@ func _die(u: U, how: String) -> void:
 		var loose := graves.filter(func(g): return g.get("s", -1) < 0 and g.get("by", -1) < 0)
 		if loose.size() > (24 if not long or of("cemetery").size() else 8): graves.erase(loose[0])
 		note("%s %s, aged %d." % [u.name, how, int(u.age)], "bad", u.pos)
-	elif u.kind in D.STOCK: note("%s the %s has been eaten." % [u.name, u.kind], "bad", u.pos)
+	elif u.kind in D.STOCK:
+		if u.kind == "cow" and quest.size(): quest.cows += 1
+		note("%s the %s has been eaten." % [u.name, u.kind], "bad", u.pos)
 	else:
 		kills[u.kind] = kills.get(u.kind, 0) + 1
 		if u.kind in ["nest", "crypt", "giant"]: note({"nest": "The wasp nest is finished.", "crypt": "The crypt is rubble.", "giant": "The giant is down! Mind the turnips."}[u.kind], "good", u.pos)
@@ -2186,7 +2199,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["clime", "doom", "fly", "saps", "law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "robot_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["hard", "quest", "clime", "doom", "fly", "saps", "law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "robot_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:

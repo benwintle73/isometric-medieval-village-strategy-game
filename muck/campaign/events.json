@@ -1,0 +1,1909 @@
+{
+ "wolves": {
+  "note": "Wolves. They have brought a friend.",
+  "kind": "bad",
+  "fx": [
+   [
+    "wolf",
+    2
+   ]
+  ]
+ },
+ "wolf_one": {
+  "note": "A wolf has been seen. It was looking at the menu.",
+  "kind": "bad",
+  "fx": [
+   [
+    "wolf",
+    1
+   ]
+  ]
+ },
+ "bandits": {
+  "who": "A man with a scarf over his face",
+  "title": "Your eggs or your life",
+  "text": "We are the Muckle Lane Irregulars. There are quite a few of us, and one of us has a horse. We want eighty gold. Or we can come and get it, but then we have to do all the shouting.",
+  "opts": [
+   {
+    "say": "Pay them  -80",
+    "need": {
+     "gold": 80
+    },
+    "tip": "They go away. They tell their cousins you were very reasonable.",
+    "fx": [
+     [
+      "gold",
+      -80
+     ],
+     [
+      "note",
+      "They counted it twice and said thank you. Good manners cost nothing. This cost eighty.",
+      "coin"
+     ]
+    ]
+   },
+   {
+    "say": "\"Come and get it\"",
+    "tip": "Three of them do, tomorrow. Soldiers would help.",
+    "fx": [
+     [
+      "note",
+      "He has gone to tell the others. He seemed pleased.",
+      "bad"
+     ],
+     [
+      "soon",
+      "bandits_come",
+      0.8
+     ]
+    ]
+   },
+   {
+    "say": "Give them breakfast",
+    "need": {
+     "meals": 20
+    },
+    "tip": "Costs 15 meals. It might work.",
+    "fx": [
+     [
+      "meals",
+      -15
+     ]
+    ],
+    "odds": [
+     [
+      0.65,
+      [
+       [
+        "note",
+        "They have eaten, wept a bit and gone home to their mothers.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.35,
+      [
+       [
+        "note",
+        "They enjoyed it so much that they have come back with sacks.",
+        "bad"
+       ],
+       [
+        "soon",
+        "bandits_come",
+        0.4
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "bandits_come": {
+  "note": "Here are the Irregulars, with sacks!",
+  "kind": "bad",
+  "fx": [
+   [
+    "raider",
+    3
+   ]
+  ]
+ },
+ "robbers": {
+  "note": "Two men are walking about looking at the locks. They say they collect locks.",
+  "kind": "bad",
+  "fx": [
+   [
+    "thief",
+    2
+   ]
+  ]
+ },
+ "cutpurse": {
+  "note": "There is a stranger with very big pockets.",
+  "kind": "bad",
+  "fx": [
+   [
+    "thief",
+    1
+   ]
+  ]
+ },
+ "rustlers": {
+  "who": "Widow Clatter, who sees everything",
+  "title": "Somebody has had a cow",
+  "text": "Two men led it off in the night. It was wearing a hat. They thought I would not notice, but I know everybody who wears a hat.",
+  "when": [
+   [
+    "cows",
+    3
+   ]
+  ],
+  "opts": [
+   {
+    "say": "Buy it back  -60",
+    "need": {
+     "gold": 60
+    },
+    "tip": "They want sixty, and they want to keep the hat.",
+    "fx": [
+     [
+      "gold",
+      -60
+     ],
+     [
+      "mood",
+      3
+     ],
+     [
+      "note",
+      "The cow is back. It misses the hat.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Send somebody after them",
+    "tip": "They may find the cow. They may find the men.",
+    "fx": [],
+    "odds": [
+     [
+      0.55,
+      [
+       [
+        "note",
+        "They found the cow, and the men, and a very good hat.",
+        "good"
+       ],
+       [
+        "gold",
+        20
+       ]
+      ]
+     ],
+     [
+      0.45,
+      [
+       [
+        "cowgone",
+        1
+       ],
+       [
+        "note",
+        "They found the hat.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "Let it go",
+    "tip": "One cow fewer.",
+    "fx": [
+     [
+      "cowgone",
+      1
+     ],
+     [
+      "note",
+      "Everybody agrees it was never a very good cow. Nobody means it.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "woodthief": {
+  "who": "Your woodpile, what is left of it",
+  "title": "Some of it has walked",
+  "text": "There are footprints from the woodpile to the house of one Dennis Ditch, up the lane, who has a new shed.",
+  "opts": [
+   {
+    "say": "Take the shed",
+    "tip": "You get the wood back. Dennis has brothers.",
+    "fx": [
+     [
+      "wood",
+      10
+     ],
+     [
+      "note",
+      "It was a good shed. It is now a good pile of wood.",
+      "good"
+     ]
+    ],
+    "odds": [
+     [
+      0.5,
+      []
+     ],
+     [
+      0.5,
+      [
+       [
+        "soon",
+        "bandits_come",
+        1.2
+       ],
+       [
+        "note",
+        "Dennis has gone to fetch his brothers.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "Say nothing",
+    "tip": "Twenty wood gone, and a neighbour who owes you one.",
+    "fx": [
+     [
+      "wood",
+      -20
+     ],
+     [
+      "soon",
+      "dennis_pays",
+      2.5
+     ]
+    ]
+   }
+  ]
+ },
+ "dennis_pays": {
+  "note": "Dennis Ditch has left a ham on the step, and a note that says sorry about the shed.",
+  "kind": "good",
+  "fx": [
+   [
+    "meals",
+    12
+   ]
+  ]
+ },
+ "raiders": {
+  "note": "The next village has come for your cheese. All of them who could find a boot.",
+  "kind": "bad",
+  "fx": [
+   [
+    "raider",
+    4
+   ]
+  ]
+ },
+ "dead": {
+  "note": "Somebody has been digging in the churchyard, from the inside.",
+  "kind": "bad",
+  "fx": [
+   [
+    "zombie",
+    3
+   ]
+  ]
+ },
+ "wasps": {
+  "note": "Wasps. The big ones.",
+  "kind": "bad",
+  "fx": [
+   [
+    "wasp",
+    3
+   ]
+  ]
+ },
+ "drought": {
+  "note": "It has not rained for so long that the ducks are walking. Everybody will be thirsty, and the wheat is sulking.",
+  "kind": "bad",
+  "season": [
+   0,
+   1
+  ],
+  "fx": [
+   [
+    "for",
+    "thirst",
+    1.5,
+    2
+   ],
+   [
+    "for",
+    "crop",
+    0.4,
+    2
+   ]
+  ]
+ },
+ "flood": {
+  "who": "The river",
+  "title": "It is in the kitchen",
+  "text": "It has rained for a week in the hills and all of it has come here. The larder is under the table, and the table is floating.",
+  "season": [
+   0,
+   1,
+   2
+  ],
+  "opts": [
+   {
+    "say": "Save the food",
+    "tip": "Lose 15 wood and nobody does any work until tomorrow.",
+    "fx": [
+     [
+      "wood",
+      -15
+     ],
+     [
+      "for",
+      "work",
+      0.6,
+      0.8
+     ],
+     [
+      "note",
+      "They carried it all upstairs. Nobody has an upstairs. They built one.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Save the wood",
+    "tip": "Lose 20 meals.",
+    "fx": [
+     [
+      "meals",
+      -20
+     ],
+     [
+      "note",
+      "The wood is dry. Dinner has gone to the sea.",
+      "bad"
+     ]
+    ]
+   }
+  ]
+ },
+ "blight": {
+  "who": "Old Barley Fenn",
+  "title": "The wheat has spots",
+  "text": "I have seen this before. My grandfather's wheat had spots, and he was never the same. We can burn the bad half, or we can hope.",
+  "season": [
+   1,
+   2
+  ],
+  "when": [
+   [
+    "build",
+    "field",
+    1
+   ]
+  ],
+  "opts": [
+   {
+    "say": "Burn the bad half",
+    "tip": "Half of what is growing is gone. The rest is safe.",
+    "fx": [
+     [
+      "spoil",
+      0.5
+     ],
+     [
+      "note",
+      "Half a field, and a smell of toast.",
+      ""
+     ]
+    ]
+   },
+   {
+    "say": "Hope",
+    "tip": "An even chance: nothing at all, or all of it.",
+    "fx": [],
+    "odds": [
+     [
+      0.5,
+      [
+       [
+        "note",
+        "It was only mud. Old Barley needs spectacles.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.5,
+      [
+       [
+        "spoil",
+        1.0
+       ],
+       [
+        "note",
+        "It was spots.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "hardfrost": {
+  "note": "A hard frost. The hens have stopped laying and started complaining.",
+  "kind": "bad",
+  "season": [
+   3
+  ],
+  "fx": [
+   [
+    "for",
+    "egg",
+    0.35,
+    1.6
+   ],
+   [
+    "for",
+    "hunger",
+    1.15,
+    1.6
+   ]
+  ]
+ },
+ "bumper": {
+  "note": "Everything is growing. Even the fence has leaves on.",
+  "kind": "good",
+  "season": [
+   0,
+   1
+  ],
+  "fx": [
+   [
+    "for",
+    "crop",
+    1.7,
+    1.6
+   ],
+   [
+    "for",
+    "egg",
+    1.3,
+    1.6
+   ]
+  ]
+ },
+ "storm": {
+  "note": "That is a very dark cloud, and it is coming this way on purpose.",
+  "kind": "bad",
+  "season": [
+   0,
+   1,
+   2
+  ],
+  "fx": [
+   [
+    "doom",
+    "storm"
+   ]
+  ]
+ },
+ "fire": {
+  "note": "Somebody left a candle by the hay. Somebody always does.",
+  "kind": "bad",
+  "when": [
+   [
+    "people",
+    8
+   ]
+  ],
+  "fx": [
+   [
+    "doom",
+    "fire"
+   ]
+  ]
+ },
+ "quake": {
+  "note": "The ground is clearing its throat.",
+  "kind": "bad",
+  "fx": [
+   [
+    "doom",
+    "quake"
+   ]
+  ]
+ },
+ "twister": {
+  "note": "The sky has got a tail.",
+  "kind": "bad",
+  "season": [
+   0,
+   1,
+   2
+  ],
+  "fx": [
+   [
+    "doom",
+    "twister"
+   ]
+  ]
+ },
+ "sick": {
+  "who": "Goody Nettle, who is nearly a doctor",
+  "title": "It is going round",
+  "text": "Three of them have it now. It starts with a sneeze and it ends with me being fetched. I can make a broth. It wants twelve dinners in it, and an onion.",
+  "when": [
+   [
+    "people",
+    8
+   ]
+  ],
+  "opts": [
+   {
+    "say": "Make the broth",
+    "need": {
+     "meals": 14
+    },
+    "tip": "12 meals. Only one of them catches it.",
+    "fx": [
+     [
+      "meals",
+      -12
+     ],
+     [
+      "ill",
+      "flu",
+      1
+     ],
+     [
+      "note",
+      "The broth was horrible. They got better to avoid it.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Send them to bed",
+    "tip": "Free. Three of them are ill for a while.",
+    "fx": [
+     [
+      "ill",
+      "flu",
+      3
+     ],
+     [
+      "note",
+      "They are in bed, together, sneezing on each other.",
+      "bad"
+     ]
+    ]
+   }
+  ]
+ },
+ "row": {
+  "who": "Two people shouting",
+  "title": "Whose bucket is it?",
+  "text": "He says it is his bucket. She says it was her mother's bucket. It has a hole in it. They have been at it since breakfast and nobody else can think.",
+  "when": [
+   [
+    "people",
+    7
+   ]
+  ],
+  "opts": [
+   {
+    "say": "It is his",
+    "tip": "Half the village is delighted.",
+    "fx": [],
+    "odds": [
+     [
+      0.5,
+      [
+       [
+        "mood",
+        4
+       ],
+       [
+        "note",
+        "It was his. There is a B on the bottom, for Bucket.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.5,
+      [
+       [
+        "mood",
+        -7
+       ],
+       [
+        "note",
+        "It was her mother's. She has produced her mother.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "Buy them one each  -20",
+    "need": {
+     "gold": 20
+    },
+    "tip": "Everybody is happy, and you are out twenty gold.",
+    "fx": [
+     [
+      "gold",
+      -20
+     ],
+     [
+      "mood",
+      6
+     ],
+     [
+      "note",
+      "Now they are arguing about which is the better bucket, but quietly.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Saw it in half",
+    "tip": "A wise king did this once, with something else.",
+    "fx": [
+     [
+      "mood",
+      -2
+     ],
+     [
+      "note",
+      "Nobody has a bucket. Everybody has learned something. Nobody knows what.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "strike": {
+  "who": "Everybody, all at once",
+  "title": "We have had a meeting",
+  "text": "We work all day, we pay for our own dinner, and it is not even a good dinner. We are going to sit on this wall until something is done about it.",
+  "opts": [
+   {
+    "say": "A day off, and a pie",
+    "need": {
+     "meals": 15
+    },
+    "tip": "10 meals and a slow day. They come back cheerful.",
+    "fx": [
+     [
+      "meals",
+      -10
+     ],
+     [
+      "for",
+      "work",
+      0.5,
+      0.7
+     ],
+     [
+      "mood",
+      22
+     ],
+     [
+      "note",
+      "They have sat on the wall, eaten the pie and forgotten what it was about.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Pay them  -70",
+    "need": {
+     "gold": 70
+    },
+    "tip": "Back to work now.",
+    "fx": [
+     [
+      "gold",
+      -70
+     ],
+     [
+      "mood",
+      16
+     ],
+     [
+      "note",
+      "They are off the wall. One of them wants to know if there will be another wall.",
+      "coin"
+     ]
+    ]
+   },
+   {
+    "say": "\"Get off my wall\"",
+    "tip": "One of them will probably leave. The others will remember.",
+    "fx": [
+     [
+      "leave",
+      1
+     ],
+     [
+      "mood",
+      6
+     ],
+     [
+      "for",
+      "work",
+      0.8,
+      1.0
+     ]
+    ]
+   }
+  ]
+ },
+ "idle": {
+  "note": "Everybody has been to a wedding in the next village, and nobody can stand up. Work will be slow.",
+  "kind": "bad",
+  "when": [
+   [
+    "people",
+    7
+   ]
+  ],
+  "fx": [
+   [
+    "for",
+    "work",
+    0.55,
+    0.8
+   ],
+   [
+    "mood",
+    5
+   ]
+  ]
+ },
+ "badback": {
+  "note": "The heavy lifting was done all at once and by the wrong people. There are backs.",
+  "kind": "bad",
+  "when": [
+   [
+    "people",
+    8
+   ]
+  ],
+  "fx": [
+   [
+    "ill",
+    "leg",
+    2
+   ]
+  ]
+ },
+ "newcomer": {
+  "who": "Two people at the gate, with a pig on a string",
+  "title": "Is this the place with the food?",
+  "text": "We heard there was food. We can chop, dig and sing. She sings. We would not say that is a reason to have us.",
+  "opts": [
+   {
+    "say": "Come in",
+    "tip": "A man and a woman. Two more mouths.",
+    "fx": [
+     [
+      "men",
+      1
+     ],
+     [
+      "women",
+      1
+     ],
+     [
+      "note",
+      "They have moved in. The pig went home.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Not today",
+    "tip": "Nothing happens. The singing gets further away.",
+    "fx": [
+     [
+      "note",
+      "They have gone to ask the next village. You can still hear her.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "tax_extra": {
+  "who": "Mr Pinch, Royal Treasury",
+  "title": "The Tax on Tuesdays",
+  "text": "His Majesty has noticed that there is one every week, and that nobody has been paying for it. That will be sixty gold. I can also take it in wood. I have a cart. I have always got a cart.",
+  "opts": [
+   {
+    "say": "Sixty gold",
+    "need": {
+     "gold": 60
+    },
+    "tip": "He gives you a receipt.",
+    "fx": [
+     [
+      "gold",
+      -60
+     ],
+     [
+      "note",
+      "You have a receipt for a Tuesday.",
+      "coin"
+     ]
+    ]
+   },
+   {
+    "say": "Forty wood",
+    "need": {
+     "wood": 40
+    },
+    "tip": "He takes the straight bits.",
+    "fx": [
+     [
+      "wood",
+      -40
+     ],
+     [
+      "note",
+      "He has taken forty wood and some of the shade.",
+      "coin"
+     ]
+    ]
+   },
+   {
+    "say": "\"It is Wednesday\"",
+    "tip": "He has to go home and check. He may be cross.",
+    "fx": [],
+    "odds": [
+     [
+      0.4,
+      [
+       [
+        "note",
+        "It was Wednesday. He has apologised to the calendar.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.6,
+      [
+       [
+        "gold",
+        -90
+       ],
+       [
+        "note",
+        "It was Tuesday. There is a fine for that as well.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "inspector": {
+  "who": "The Royal Inspector of Smells",
+  "title": "I shall just have a look round",
+  "text": "I am here about the smell. There have been letters. I have a nose, a notebook and nobody waiting for me at home, so I can stay as long as it takes.",
+  "opts": [
+   {
+    "say": "Clean the whole village",
+    "tip": "Nobody does anything else for most of a day. Everybody feels better for it.",
+    "fx": [
+     [
+      "for",
+      "work",
+      0.55,
+      0.7
+     ],
+     [
+      "mood",
+      10
+     ],
+     [
+      "note",
+      "He could not smell a thing. He is going to see a doctor.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Give him lunch",
+    "need": {
+     "meals": 12
+    },
+    "tip": "8 meals. He goes to sleep in the hay.",
+    "fx": [
+     [
+      "meals",
+      -8
+     ],
+     [
+      "note",
+      "He wrote \"cheese\" in his notebook and drew a little heart.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Blame the next village",
+    "tip": "They will hear about it.",
+    "fx": [
+     [
+      "note",
+      "He has gone next door with his nose out.",
+      ""
+     ]
+    ],
+    "odds": [
+     [
+      0.6,
+      []
+     ],
+     [
+      0.4,
+      [
+       [
+        "soon",
+        "raiders",
+        1.5
+       ],
+       [
+        "note",
+        "Next door has heard who said it.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "merchant": {
+  "who": "Mrs Haggle, General Goods",
+  "title": "Everything must go",
+  "text": "It must go because somebody is coming to look for it. Wood, stone or pies. I do not do refunds and I was never here.",
+  "opts": [
+   {
+    "say": "40 wood  -50",
+    "need": {
+     "gold": 50
+    },
+    "tip": "It has been a door.",
+    "fx": [
+     [
+      "gold",
+      -50
+     ],
+     [
+      "wood",
+      40
+     ]
+    ]
+   },
+   {
+    "say": "40 stone  -55",
+    "need": {
+     "gold": 55
+    },
+    "tip": "Some of it has names on.",
+    "fx": [
+     [
+      "gold",
+      -55
+     ],
+     [
+      "stone",
+      40
+     ]
+    ]
+   },
+   {
+    "say": "25 pies  -60",
+    "need": {
+     "gold": 60
+    },
+    "tip": "Do not ask.",
+    "fx": [
+     [
+      "gold",
+      -60
+     ],
+     [
+      "meals",
+      25
+     ]
+    ]
+   },
+   {
+    "say": "Nothing, thank you",
+    "tip": "She will be back. They always are.",
+    "fx": []
+   }
+  ]
+ },
+ "swap": {
+  "who": "Old Flint, a man with a cart",
+  "title": "Stone for wood",
+  "text": "Where I come from it is all trees. You cannot see for trees. I would give my right arm for a stone. I have not got a right arm. Somebody took me up on it.",
+  "opts": [
+   {
+    "say": "30 stone for 40 wood",
+    "need": {
+     "stone": 30
+    },
+    "tip": "He loads it himself. It takes a while.",
+    "fx": [
+     [
+      "stone",
+      -30
+     ],
+     [
+      "wood",
+      40
+     ],
+     [
+      "note",
+      "Forty wood, and he has gone off patting the stones.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "60 stone for 85 wood",
+    "need": {
+     "stone": 60
+    },
+    "tip": "A better price for more.",
+    "fx": [
+     [
+      "stone",
+      -60
+     ],
+     [
+      "wood",
+      85
+     ],
+     [
+      "note",
+      "Eighty-five wood. He has named two of the stones.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Buy 30 wood  -45",
+    "need": {
+     "gold": 45
+    },
+    "tip": "He would sooner have had the stone.",
+    "fx": [
+     [
+      "gold",
+      -45
+     ],
+     [
+      "wood",
+      30
+     ]
+    ]
+   },
+   {
+    "say": "Not today",
+    "tip": "He will be back.",
+    "fx": []
+   }
+  ]
+ },
+ "found_chest": {
+  "note": "The dog has been digging. There is a chest out there with its lid sticking up.",
+  "kind": "good",
+  "fx": [
+   [
+    "chest",
+    1
+   ]
+  ]
+ },
+ "found_wood": {
+  "note": "A tree has fallen over by itself. It landed on two others. Everybody clapped.",
+  "kind": "good",
+  "fx": [
+   [
+    "wood",
+    30
+   ]
+  ]
+ },
+ "found_cow": {
+  "note": "There is a cow on the green that was not there yesterday. Nobody is asking questions.",
+  "kind": "good",
+  "fx": [
+   [
+    "cow",
+    1
+   ]
+  ]
+ },
+ "well_coin": {
+  "who": "A child with a wet sleeve",
+  "title": "There is something down the well",
+  "text": "It is shiny and I nearly had it. If somebody holds my feet I can get it. If it is a frog I am keeping it.",
+  "when": [
+   [
+    "people",
+    7
+   ]
+  ],
+  "opts": [
+   {
+    "say": "Lower a rope",
+    "tip": "It takes the morning. It is probably worth it.",
+    "fx": [],
+    "odds": [
+     [
+      0.6,
+      [
+       [
+        "gold",
+        70
+       ],
+       [
+        "note",
+        "It was a purse. There is seventy gold in it, and a frog.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.4,
+      [
+       [
+        "mood",
+        5
+       ],
+       [
+        "note",
+        "It was a frog. He is called Steven, and he is very popular.",
+        "good"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "Leave it alone",
+    "tip": "Nobody gets wet.",
+    "fx": [
+     [
+      "note",
+      "The child is staring at the well. The well is winning.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "player": {
+  "who": "A man with a lute",
+  "title": "One song, or several",
+  "text": "I play for my supper. I also stop for my supper. It is up to you which way round you want it.",
+  "when": [
+   [
+    "people",
+    6
+   ]
+  ],
+  "opts": [
+   {
+    "say": "Let him play  -6 meals",
+    "need": {
+     "meals": 10
+    },
+    "tip": "Everybody cheers up.",
+    "fx": [
+     [
+      "meals",
+      -6
+     ],
+     [
+      "mood",
+      9
+     ],
+     [
+      "note",
+      "He played the one about the goose. All forty verses.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Pay him to stop  -15",
+    "need": {
+     "gold": 15
+    },
+    "tip": "Everybody cheers up more.",
+    "fx": [
+     [
+      "gold",
+      -15
+     ],
+     [
+      "mood",
+      12
+     ],
+     [
+      "note",
+      "The silence was beautiful. Several people cried.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Neither",
+    "tip": "He plays anyway, a long way off, badly.",
+    "fx": [
+     [
+      "mood",
+      -3
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_chest": {
+  "note": "Somebody buried a chest near here and drew a map. Then they buried the map. Go and look for it.",
+  "fx": [
+   [
+    "chest",
+    1
+   ]
+  ]
+ },
+ "c1_forester": {
+  "who": "Sir Lionel Bough, Royal Forester",
+  "title": "Those are the King's trees",
+  "text": "Every one of them has a name. You have just been leaning on Gerald. His Majesty sent me to count them, and there were more this morning.",
+  "opts": [
+   {
+    "say": "\"He ordered the wood\"",
+    "tip": "It is true. Whether it helps is another matter.",
+    "fx": [],
+    "odds": [
+     [
+      0.5,
+      [
+       [
+        "note",
+        "He has gone to ask the King, who is out.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.5,
+      [
+       [
+        "gold",
+        -50
+       ],
+       [
+        "note",
+        "He has fined you fifty gold, for tone.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "Promise to plant some",
+    "tip": "He likes that. He gives you a bag of acorns and ten gold for them.",
+    "fx": [
+     [
+      "gold",
+      10
+     ],
+     [
+      "mood",
+      3
+     ],
+     [
+      "note",
+      "He has kissed Gerald goodbye and gone home.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Give him 10 wood",
+    "need": {
+     "wood": 10
+    },
+    "tip": "He wants to bury it.",
+    "fx": [
+     [
+      "wood",
+      -10
+     ],
+     [
+      "note",
+      "There was a short service.",
+      "good"
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_leg": {
+  "note": "A tree fell the wrong way. It fell on somebody who was telling people which way it would fall.",
+  "kind": "bad",
+  "fx": [
+   [
+    "ill",
+    "leg",
+    1
+   ]
+  ]
+ },
+ "c1_owl": {
+  "note": "The trees are so thick here that nobody has seen the sky since Tuesday. Something is hooting. It is probably an owl.",
+  "fx": []
+ },
+ "c1_meeting": {
+  "who": "Everybody who pays you",
+  "title": "About the price of an egg",
+  "text": "We have been talking. We think eggs should be free, and you think eggs should be six gold, so we thought we could meet in the middle, at free.",
+  "opts": [
+   {
+    "say": "Free eggs until tomorrow",
+    "tip": "It costs 40 gold. They will love you.",
+    "need": {
+     "gold": 40
+    },
+    "fx": [
+     [
+      "gold",
+      -40
+     ],
+     [
+      "mood",
+      14
+     ],
+     [
+      "note",
+      "Three cheers. Then a queue.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Tell them who gets the money",
+    "tip": "Mr Pinch gets it. They hate him more than they hate you.",
+    "fx": [],
+    "odds": [
+     [
+      0.6,
+      [
+       [
+        "mood",
+        6
+       ],
+       [
+        "note",
+        "They have made a Mr Pinch out of straw, and are not being kind to him.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.4,
+      [
+       [
+        "mood",
+        -6
+       ],
+       [
+        "note",
+        "They have asked why you do not just hit him.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "\"Seven gold, then\"",
+    "tip": "They will not enjoy that.",
+    "fx": [
+     [
+      "gold",
+      45
+     ],
+     [
+      "mood",
+      -12
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_over": {
+  "note": "There are cows on the far side of the river. They have seen you. They are not coming to you, so you had better go to them. You can build a bridge under Build, Rivers.",
+  "fx": []
+ },
+ "c1_ferry": {
+  "who": "Mr Wade, Ferryman",
+  "title": "You are putting me out of business",
+  "text": "Forty years I have carried people over that river on my back. Now there is a bridge. I would like you to know that I am upset, and that my back has never felt better.",
+  "opts": [
+   {
+    "say": "Give him a job",
+    "tip": "He joins the village. He still offers to carry people.",
+    "fx": [
+     [
+      "men",
+      1
+     ],
+     [
+      "note",
+      "Mr Wade's nephew has moved in. Mr Wade is having a lie down.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Buy his boat  -40",
+    "need": {
+     "gold": 40
+    },
+    "tip": "It is about sixty wood, if you look at it the right way.",
+    "fx": [
+     [
+      "gold",
+      -40
+     ],
+     [
+      "wood",
+      60
+     ]
+    ]
+   },
+   {
+    "say": "Wave",
+    "tip": "He waves back, slowly.",
+    "fx": [
+     [
+      "mood",
+      -2
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_dog": {
+  "who": "A shepherd with one arm and nine dogs",
+  "title": "Do you want a wolf seen to?",
+  "text": "I had two arms when I started. I know wolves. For fifty gold I will sit up with your cows for two nights and talk to anything that turns up.",
+  "opts": [
+   {
+    "say": "Hire him  -50",
+    "need": {
+     "gold": 50
+    },
+    "tip": "No wolves come for about a day and a half.",
+    "fx": [
+     [
+      "gold",
+      -50
+     ],
+     [
+      "calm",
+      1.6
+     ],
+     [
+      "note",
+      "He is sitting in the pasture. The cows are telling him their troubles.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "\"How did you lose the arm?\"",
+    "tip": "It is a long story and the moral is not to hire him.",
+    "fx": [
+     [
+      "mood",
+      4
+     ],
+     [
+      "note",
+      "He told it to everybody. It had a wolf in it, and a sandwich.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_mildew": {
+  "who": "The Royal Taster",
+  "title": "I am here about the loaf",
+  "text": "His Majesty wants to know how it is coming along. He has already buttered the plate. Is there anything I can taste in the meantime?",
+  "opts": [
+   {
+    "say": "Give him eggs",
+    "need": {
+     "meals": 8
+    },
+    "tip": "6 meals. He puts in a word, and sends 60 gold.",
+    "fx": [
+     [
+      "meals",
+      -6
+     ],
+     [
+      "gold",
+      60
+     ],
+     [
+      "note",
+      "He ate six eggs and wrote down \"promising\".",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Let him lick the flour",
+    "tip": "He is not a proud man.",
+    "fx": [
+     [
+      "note",
+      "He has gone home white all over, and very thoughtful.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_sting": {
+  "note": "Something the size of a cat has flown through the washing. It had stripes. It took a sock.",
+  "kind": "bad",
+  "fx": [
+   [
+    "wasp",
+    1
+   ]
+  ]
+ },
+ "c1_map": {
+  "who": "A man who used to have the teapot",
+  "title": "I know where it is",
+  "text": "I had it for a week. It is in the marsh, under the nest. They are very fond of it. If you want my advice, take soldiers, go in daylight and do not wear yellow.",
+  "opts": [
+   {
+    "say": "Buy his armour  -40",
+    "need": {
+     "gold": 40
+    },
+    "tip": "It has holes in the back. Everybody hits a third harder for two days and a half.",
+    "fx": [
+     [
+      "gold",
+      -40
+     ],
+     [
+      "for",
+      "might",
+      1.35,
+      2.5
+     ],
+     [
+      "note",
+      "It fits everybody a bit.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Thank him",
+    "tip": "He says you are welcome, and runs.",
+    "fx": []
+   }
+  ]
+ },
+ "c1_women": {
+  "note": "Two women have come down the lane. They say it does not smell as bad as they had heard.",
+  "kind": "good",
+  "fx": [
+   [
+    "women",
+    2
+   ]
+  ]
+ },
+ "c1_woman": {
+  "note": "Somebody's sister has arrived. She has looked round and has not left.",
+  "kind": "good",
+  "fx": [
+   [
+    "women",
+    1
+   ]
+  ]
+ },
+ "c1_sock": {
+  "who": "Six men, one of them holding a sock",
+  "title": "We were wondering",
+  "text": "We were wondering whether there is anything we could do about the village. To make it nicer. In case anybody were to come and look at it. Any sort of anybody.",
+  "opts": [
+   {
+    "say": "Have a wash",
+    "tip": "It takes most of a day. It makes all the difference.",
+    "fx": [
+     [
+      "for",
+      "work",
+      0.6,
+      0.7
+     ],
+     [
+      "mood",
+      12
+     ],
+     [
+      "note",
+      "The river has changed colour. The fish have moved out.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Plant something",
+    "need": {
+     "gold": 20
+    },
+    "tip": "Twenty gold of flowers. They are not sure which end goes in.",
+    "fx": [
+     [
+      "gold",
+      -20
+     ],
+     [
+      "mood",
+      8
+     ],
+     [
+      "note",
+      "Half of them are upside down. It is the thought.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "\"You are fine as you are\"",
+    "tip": "They are not.",
+    "fx": [
+     [
+      "mood",
+      3
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_letter": {
+  "who": "Mrs Thrubwell, Marriages Arranged",
+  "title": "I have nieces",
+  "text": "I have nieces the way other people have mice. Fifty gold and I will send two of them round. They can cook, they can plough, and one of them can lift a cow.",
+  "opts": [
+   {
+    "say": "Send them  -50",
+    "need": {
+     "gold": 50
+    },
+    "tip": "Two women, tomorrow.",
+    "fx": [
+     [
+      "gold",
+      -50
+     ],
+     [
+      "soon",
+      "c1_nieces",
+      0.8
+     ]
+    ]
+   },
+   {
+    "say": "They will come by themselves",
+    "tip": "They might, if it is nice enough here.",
+    "fx": [
+     [
+      "note",
+      "She looked at the socks on the line, and said nothing for some time.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_nieces": {
+  "note": "The nieces are here. One of them has already lifted a cow.",
+  "kind": "good",
+  "fx": [
+   [
+    "women",
+    2
+   ]
+  ]
+ },
+ "c1_soup": {
+  "who": "A tramp with a pot",
+  "title": "Stone soup",
+  "text": "I make it out of a stone. It is delicious. It is only wanting a few little things to bring it out: an egg, a loaf, and some of whatever that is.",
+  "opts": [
+   {
+    "say": "Give him a few little things",
+    "need": {
+     "meals": 12
+    },
+    "tip": "10 meals go in. Twenty-two come out. Nobody can explain it.",
+    "fx": [
+     [
+      "meals",
+      -10
+     ],
+     [
+      "meals",
+      22
+     ],
+     [
+      "mood",
+      8
+     ],
+     [
+      "note",
+      "Everybody has had soup. The stone is going to be in the next one.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "\"That is just soup\"",
+    "tip": "He is hurt.",
+    "fx": [
+     [
+      "mood",
+      -3
+     ],
+     [
+      "note",
+      "He has gone, with his stone. You could tell it was a good one.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_saint": {
+  "note": "The church is up. A man has walked forty miles to see it, and has left ten gold and a leg of ham.",
+  "kind": "good",
+  "fx": [
+   [
+    "gold",
+    10
+   ],
+   [
+    "meals",
+    8
+   ]
+  ]
+ },
+ "c1_king1": {
+  "note": "A rider has come. The King is on his way. He does not like mud, wolves, queues, or being asked if he is hungry.",
+  "fx": []
+ },
+ "c1_king2": {
+  "who": "The King's Cook, who has come on ahead",
+  "title": "He is allergic to nearly everything",
+  "text": "He cannot have eggs that have looked at him. He cannot have bread with corners. I will need a hand in the kitchen, and I will need it for a whole day.",
+  "opts": [
+   {
+    "say": "Lend him everybody",
+    "tip": "Work goes slowly for a day. He leaves 20 meals behind.",
+    "fx": [
+     [
+      "for",
+      "work",
+      0.65,
+      0.9
+     ],
+     [
+      "meals",
+      20
+     ],
+     [
+      "note",
+      "There are twenty pies with no corners.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Pay for a helper  -60",
+    "need": {
+     "gold": 60
+    },
+    "tip": "Nothing slows down.",
+    "fx": [
+     [
+      "gold",
+      -60
+     ],
+     [
+      "meals",
+      8
+     ],
+     [
+      "note",
+      "The helper is his mother. She is in charge now.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "\"He can have an egg\"",
+    "tip": "The cook will tell him you said that.",
+    "fx": [
+     [
+      "mood",
+      5
+     ],
+     [
+      "note",
+      "The cook has gone back to break it to him gently.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "c1_king3": {
+  "note": "The royal bed has arrived. It is bigger than the church, and nobody ordered a church.",
+  "fx": [
+   [
+    "wood",
+    20
+   ]
+  ]
+ }
+}

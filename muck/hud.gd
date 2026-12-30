@@ -228,7 +228,8 @@ func shelf_of(k: String) -> String:
 	return "Homes"
 func can_build(k: String) -> bool:
 	if k in ["gather", "river", "path", "plant"]: return k != "river" or not sim is Mirror
-	if k in ["folly", "green", "inn", "jail", "mill", "granary", "smoke"]: return sim.long
+	if k in sim.m().get("ban", []) and not sim.free: return false
+	if k in ["folly", "green", "inn", "jail", "mill", "granary", "smoke"]: return sim.long or k in sim.m().build
 	if Dream.NEED.has(k): return Dream.is_(sim, Dream.NEED[k])
 	if sim is Mirror: return Realm.allowed(k)
 	if k in D.HAVOC: return false
@@ -670,9 +671,9 @@ func welcome() -> void:
 func _goals() -> void:
 	if sim is Mirror: Havoc.todo(self); return
 	if sim.long: _jobs(); return
-	var s := ""; var list: Array = sim.m().goal if not sim.free else []
+	var s := ""; var list: Array = sim.m().goal if not sim.free else []; var extra: Array = sim.m().bonus + sim.m().star if sim.quest.size() and not sim.free else []
 	if sim.star.is_empty(): list = list.filter(func(g): return g[0] != "maureen")      # a village from before she came
-	for g in list: s += str(sim.goal_text(g))
+	for g in list + extra: s += str(sim.goal_text(g))
 	s += str(sim.days_left(), sim.owed, unfolded)
 	if s == sig: return
 	sig = s
@@ -681,11 +682,13 @@ func _goals() -> void:
 		var met := list.filter(func(g): var q := sim.goal_text(g); return q[1] >= q[2]).size()
 		goals.add_child(_folded(_near(list, met) + ("   %d days" % sim.days_left() if sim.days_left() >= 0 else ""), RED if sim.owed > 0 or sim.days_left() in [0, 1, 2] else CREAM, func(): unfolded = not unfolded; _goals()))
 	if not unfolded: _place_sheet(); return
-	for g in list:
-		var q := sim.goal_text(g); var ok: bool = q[1] >= q[2]
+	for g in list + extra:
+		var q := sim.goal_text(g); var ok: bool = q[1] >= q[2]; var lim: bool = g[0] in Quest.LIMITS; if lim: q[0] += "" if ok else ": lost"
 		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(GREEN if ok else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
 		if g[0] == "people": p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: main.audio.play("click"); main.ui("grow"))
-		p.add_child(text(("%s  %d / %d" % q) if q[2] > 1 else (q[0] + (": done" if ok else "")), 15, Color.WHITE, bold_font)); goals.add_child(p)
+		var tx: String = ("%s  %d / %d" % q) if q[2] > 1 else (q[0] + (": done" if ok and not lim else "")); var row := box(false, 5); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; if g in extra and not g in list: row.add_child(pic("istar", 17))
+		row.add_child(text(tx, 15, Color.WHITE, bold_font)); p.add_child(row); goals.add_child(p)
+	for g in list + extra: if g[0] == "send" and sim.goal_text(g)[1] < g[2] and (sim.meals() - 2 if g[1] == "meals" else sim.get(g[1])) > 0: var b := button("Send the %s" % g[1], GOLD, func(): main.ui("send", g[1]), "", 15, Vector2(10, 4)); b.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; goals.add_child(b)
 	var more: Array = []
 	if sim.days_left() >= 0: more.append(["Days left  %d" % sim.days_left(), sim.days_left() <= 2])
 	if sim.owed > 0 and not sim.free: more.append(["One payment missed", true])
@@ -712,12 +715,13 @@ func _hint() -> void:
 
 static func advice(s: Sim, touch: bool) -> Array:
 	if s.result != "": return ["", ""]
-	if s.long and Doom.hot(s).size(): return ["Fire! " + ("Call the fire brigade  %d" % Doom.FEE if Doom.brigade(s) else "Ring the bell"), "bell"] if not s.doom.bell else ["See the fire", "fire"]
-	if s.long and not Doom.busy(s) and s.doom.get("lost", []).size(): var bl := Doom.bill(s); return ["Rebuild what was lost  %d" % bl[0], "rebuild"]
+	if (s.long or s.quest.size()) and Doom.hot(s).size(): return ["Fire! " + ("Call the fire brigade  %d" % Doom.FEE if Doom.brigade(s) else "Ring the bell"), "bell"] if not s.doom.bell else ["See the fire", "fire"]
+	if (s.long or s.quest.size()) and not Doom.busy(s) and s.doom.get("lost", []).size(): var bl := Doom.bill(s); return ["Rebuild what was lost  %d" % bl[0], "rebuild"]
 	if s.long and s.larder.size() and s.meals() < s.need() * 0.5 and s.larder[0] < s.need(): return ["Not enough food. See what to build", "larder"]
 	if s.wed.size() and not s.wed.has("kiss"): return ["See the wedding", "wedding"]
 	if s.free: return ["", ""]
-	var bride := Maureen.cow(s) if s.mission == 0 and not s.long and s.star.size() else null      # Maureen comes first. She would say so herself
+	for g in s.m().goal: if g[0] == "send" and s.quest.size(): var left: int = g[2] - s.quest.sent.get(g[1], 0); if left > 0 and g[1] in ["wood", "stone"] and s.get(g[1]) >= mini(left, 40) + 15: return ["Send the King some %s" % g[1], "send:" + g[1]]
+	var bride := Maureen.cow(s) if s.m().get("maureen", false) and not s.long and s.star.size() else null      # Maureen comes first. She would say so herself
 	if bride and s.star.answer == "" and Maureen.unmet(s, bride) and s.time < 90.0:
 		return ["", ""] if s.folk().any(func(u): return u.task.get("k", "") == "herd" and u.task.u == bride.id) else ["Send somebody to Maureen", "first"]
 	var tap := "Tap" if touch else "Click"
@@ -808,6 +812,8 @@ func shut() -> void:
 	if sheet: _place_sheet()
 
 func letter(n: int, go: String) -> void:
+	if Quest.is_(n):
+		var e := Quest.of(n, sim.hard); var w := _modal(580, [button("Back to it", GREEN, func(): main.ui(go, n), "", 22)]); Atlas.head(self, w, n, e); w.add_child(fold(text(e.letter, 17, INK))); Atlas.wants(self, w, e, Quest.now(sim)); w.add_child(text("Playing on %s." % Quest.GRADES[sim.hard].name, 15, SOFT)); return
 	var d: Dictionary = D.M[n]
 	var v := _modal(560, [button("Begin" if go == "begin_now" else "Back to it", GREEN, func(): main.ui(go, n), "", 22)])
 	var h := box(false, 12); v.add_child(h); var c := box(true, -2); grow(c); h.add_child(c); c.add_child(text("Mission %d" % (n + 1), 15, SOFT, bold_font)); c.add_child(fold(text(d.name, 29, INK, head_font)))
@@ -830,7 +836,7 @@ func menu() -> void:
 	if sim.long: v.add_child(button("Disasters: %s" % ("off" if Doom.off else "on"), PAPER, func(): main.ui("dooms"); menu()))
 	v.add_child(button("How to play", PAPER, func(): help()))
 	if sim.long: v.add_child(button("Jobs", PAPER, func(): jobs()))
-	v.add_child(button("Start this mission again" if not sim.long else "Start a new village", PAPER, func(): main.ui("begin", sim.mission) if not sim.long else sure())); v.add_child(button("Save and leave", PAPER, func(): main.ui("leave")))
+	v.add_child(button("Start this mission again" if not sim.long else "Start a new village", PAPER, func(): main.ui("again", sim.mission) if not sim.long else sure())); v.add_child(button("Save and leave", PAPER, func(): main.ui("leave")))
 func speeds() -> void:
 	var v := _modal(300, [button("Back", GREEN, func(): main.ui("resume"), "", 20)]); v.add_child(text("How fast?", 28, INK, head_font))
 	for i in range(1, 6): v.add_child(button(main.PACES[i], GOLD if i == main.pace else PAPER, func(): main.ui("pace", i), "", 20))
@@ -840,7 +846,7 @@ func sure() -> void:
 func swap(n: int) -> void:
 	var s: Sim = main._read(main.SAVE); if s == null: main.ui("begin", n); return
 	var v := _modal(440, [button("Carry on", GREEN, func(): main.title(); main.ui("continue"), "", 20), button("Begin", RED, func(): main.ui("begin", n), "", 20)])
-	v.add_child(text("Leave the other one?", 25, INK, head_font)); v.add_child(fold(text("You are part way through %s. Begin %s and it is gone." % [D.M[s.mission].name, D.M[n].name], 17, INK)))
+	v.add_child(text("Leave the other one?", 25, INK, head_font)); v.add_child(fold(text("You are part way through %s. Begin %s and it is gone." % [s.m().name, Quest.of(n).name], 17, INK)))
 	v.add_child(button("Back to the map", PAPER, func(): shut(), "", 18))
 func help() -> void:
 	var v := _modal(560, [button("Got it", GREEN, func(): menu(), "", 21)]); v.add_child(text("How to play", 28, INK, head_font))
@@ -849,12 +855,28 @@ func help() -> void:
 		var r := box(false, 8); v.add_child(r); r.add_child(text("•", 17, BRASS, head_font)); r.add_child(grow(fold(text(s, 16, INK))))
 
 func ending() -> void:
+	if Quest.is_(sim.mission): _done(); return
 	var win := sim.result == "win"; var last := sim.mission == D.M.size() - 1
 	var foot := [button("Play on", PAPER, func(): main.ui("free"), "", 18), button("Next" if not last else "The end", GREEN, func(): main.ui("next"), "", 21)] if win else [button("Leave", PAPER, func(): main.ui("quit"), "", 18), button("Try again", GREEN, func(): main.ui("begin", sim.mission), "", 21)]
 	var v := _modal(480, foot); var c := pic("king" if win else "grave", 104); v.add_child(c)
 	for q in [text("Well done" if win else "Oh dear", 36, Color(0.90, 0.76, 0.45) if win else ALARM, head_font), fold(text(" ".join([sim.why, Maureen.ending(sim) if win and sim.mission == 0 else ""]), 18, INK))]: q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(q)
 	var l := text("%d people   %d born   %d buried   %d gold" % [sim.folk().size(), sim.born, sim.died, sim.gold], 15, SOFT, bold_font); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 
+## The end of one of the sixty: which stars, and what they bring
+func _done() -> void:
+	var win := sim.result == "win"; var d := sim.m(); var p: Dictionary = main.prize if win else {}
+	var foot := [button("Play on", PAPER, func(): main.ui("free"), "", 18), button("The map", GREEN, func(): main.ui("next"), "", 21)] if win else [button("Leave", PAPER, func(): main.ui("quit"), "", 18), button("Try again", GREEN, func(): main.ui("again", sim.mission), "", 21)]
+	var v := _modal(520, foot); var mid_ := func(l: Label) -> void: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	if win:
+		var r := box(false, 6); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r)
+		for b in [2, 1, 4]: var s := pic("istar", 74 if b == 1 else 54); s.size_flags_vertical = Control.SIZE_SHRINK_END if b != 1 else Control.SIZE_FILL; s.modulate = Color.WHITE if p.get("stars", 1) & b else Color(0.28, 0.26, 0.24, 0.8); r.add_child(s)
+	else: v.add_child(pic("grave", 104))
+	mid_.call(text("Well done" if win else "Oh dear", 36, Color(0.90, 0.76, 0.45) if win else ALARM, head_font)); mid_.call(fold(text(" ".join([sim.why, Maureen.ending(sim) if win and d.get("maureen", false) else ""]), 18, INK)))
+	if win: Atlas.wants(self, v, d, p.get("stars", 1))
+	for k in p.get("medals", []): var h := box(false, 10); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); h.add_child(pic(Ledger.MEDALS[k][1], 40)); h.add_child(text("Medal: " + Ledger.MEDALS[k][0], 18, Color(0.90, 0.76, 0.45), head_font))
+	if p.get("title", "") != "": mid_.call(fold(text("You are now called %s." % p.title, 18, Color(0.90, 0.76, 0.45), head_font)))
+	mid_.call(text("%s.   %d people   %d born   %d buried   %d gold" % [Quest.GRADES[sim.hard].name, sim.folk().size(), sim.born, sim.died, sim.gold], 15, SOFT, bold_font))
+func atlas() -> void: clear(); size_up(); Quest.load_(); var a := Atlas.new(); a.hud = self; root.add_child(a); a.build()
 func title(cont: bool) -> void:
 	clear(); size_up()
 	var v := box(true, 2); root.add_child(v); v.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -160,7 +160,8 @@ func start(n: int, s: Sim = null, forever := false) -> void:
 	frisky.clear(); busy = 0.0
 	reset_ui(); screen = "play"; ended = false
 	if sim: sim.bodies.s = null      # the two hold on to each other, and neither would ever go
-	if s: sim = s; if s is Mirror: land_n = s.land_n
+	land_n = s.land_n if s is Mirror else 0
+	if s: sim = s
 	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever); Maureen.after(sim, her)
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = pace; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)

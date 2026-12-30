@@ -10,16 +10,21 @@ var gap := 0.25                  # how long between one word from the server and
 var since := 0.0
 var from_ := {}
 var to_ := {}
+var after_ := {}                 # what they will be doing once they have finished walking there
 var lost := false                # missed something, so ask for the lot
 var land_n := 0
 
 func begin(d: Dictionary) -> void:
-	D.S = d.size; land = d.land; terrain = d.ground; fog = d.fog; start = d.start; den = start; far = start; units = []; sites = []; others = []; abroad = []; _byid.clear(); _sid.clear(); _over.clear(); from_.clear(); to_.clear(); next = 1
+	D.S = d.size; land = d.land; terrain = d.ground; fog = d.fog; start = d.start; den = start; far = start; units = []; sites = []; others = []; abroad = []; _byid.clear(); _sid.clear(); _over.clear(); from_.clear(); to_.clear(); after_.clear(); next = 1
 	settle_in(d.homes, d.slot); Realm.common(self, d.holes); _where_n = Vector2i(-1, -1); _looked.clear(); _grid(); fog_dirty = true; land_n += 1
 func take(d: Dictionary) -> bool:
 	if d.has("hi"): begin(d.hi); last_n = 0
 	if d.get("n", 0) != last_n + 1: lost = true; return false
 	last_n = d.n; lost = false; gap = clampf(lerpf(gap, since, 0.15), 0.1, 0.6) if since > 0.03 else gap; since = 0.0
+	for id in to_.keys():      # everybody carries on from where they are seen to be. Whoever has arrived is left alone, or they would take their last step again and again
+		var u: U = _byid.get(id)
+		if u == null or u.pos == to_[id]: to_.erase(id); from_.erase(id)
+		else: from_[id] = u.pos
 	time = d.t if absf(time - d.t) > 0.8 else lerpf(time, d.t, 0.3); clock_g = d.g
 	for q in d.get("tf", []): terrain[q[0].y * D.S + q[0].x] = q[1]; if ours(q[0]): _a.set_point_solid(q[0], q[1] in [WATER, ROCK, TREE, DITCH] or at(q[0]) != null and not at(q[0]).type in D.FLAT)
 	_take(d, "u", "ud", Wire.UF, units, _byid, U); _take(d, "o", "od", Wire.UO, others, _byid, U)
@@ -34,7 +39,7 @@ func _take(d: Dictionary, k: String, kd: String, keys: Array, l: Array, by: Dict
 	var folk_: bool = kind == U; var mine: bool = k in ["u", "s"]; var moved := false
 	for id in d.get(kd, []):
 		var o = by.get(id); if o == null: continue
-		if folk_: o.alive = false; from_.erase(id); to_.erase(id)
+		if folk_: o.alive = false; from_.erase(id); to_.erase(id); after_.erase(id)
 		elif mine: _block(o, false); moved = true
 		else: for y in o.h: for x in o.w: if _over.get(o.tile + Vector2i(x, y)) == o: _over.erase(o.tile + Vector2i(x, y))
 		l.erase(o); by.erase(id)
@@ -51,6 +56,10 @@ func _take(d: Dictionary, k: String, kd: String, keys: Array, l: Array, by: Dict
 					if fresh or o.pos.distance_to(v) > 4.0: o.pos = v; from_[o.id] = v
 					else: from_[o.id] = o.pos
 					to_[o.id] = v
+				"anim":
+					after_.erase(o.id)
+					if v != "walk" and o.anim == "walk" and to_.has(o.id) and o.pos.distance_to(to_[o.id]) > 0.06: after_[o.id] = v      # nobody slides the last bit standing up
+					else: o.anim = v
 				"face": o.face = Vector2.from_angle(v / 10.0)
 				"hit": o.hit = 0.25 if v else 0.0
 				_: o.set(keys[i], v)
@@ -62,11 +71,12 @@ func _take(d: Dictionary, k: String, kd: String, keys: Array, l: Array, by: Dict
 	if folk_ and mine: _kin_n = Vector2i(-1, -1)
 ## Nothing happens here but the clock and the walking about
 func step(dt: float) -> void:
-	time += dt * Realm.PACE; since += dt; var k := clampf(since / maxf(gap, 0.05), 0.0, 1.25)
+	time += dt * Realm.PACE; since += dt; var k := clampf(since / maxf(gap * 1.1, 0.05), 0.0, 1.0)
 	for id in to_:
 		var u: U = _byid.get(id); if u == null: continue
-		var a: Vector2 = from_[id]; var b: Vector2 = to_[id]; u.pos = a.lerp(b, k if u.anim in ["walk", "ride", "fly"] else minf(k, 1.0)); u.hit = maxf(0.0, u.hit - dt)
-	if since > gap: for id in to_: if from_[id] != to_[id] and since > gap * 1.3: from_[id] = to_[id]
+		var a: Vector2 = from_[id]; var b: Vector2 = to_[id]; u.pos = a.lerp(b, k) if k < 1.0 else b
+		if k >= 1.0 and after_.has(id): u.anim = after_[id]; after_.erase(id)
+	for l in [units, others]: for u in l: if u.hit > 0.0: u.hit = maxf(0.0, u.hit - dt)
 	_slow += dt; if _slow > 0.5: _slow = 0.0; _explore()
 func ask(d: Dictionary, then := Callable()) -> void: if send.is_valid(): send.call(d, then)
 func _ask(d: Dictionary) -> void: ask(d, func(a: Dictionary): if a.has("err"): ev("nope", {"text": a.err}))

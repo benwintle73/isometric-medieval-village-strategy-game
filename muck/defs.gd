@@ -52,11 +52,18 @@ const B := {
 	"tower": {"name": "Guard Tower", "w": 2, "h": 2, "cost": 90, "wood": 20, "stone": 15, "hp": 260, "work": 11.0, "say": "Turns a farmhand into a soldier for 30 gold."},
 	"church": {"name": "Church", "w": 3, "h": 3, "cost": 130, "wood": 25, "stone": 30, "hp": 240, "work": 13.0, "say": "Trains priests. Fewer of the dead get up."},
 	"wizard": {"name": "Wizard's House", "w": 2, "h": 2, "cost": 140, "wood": 20, "stone": 20, "hp": 160, "work": 13.0, "say": "Trains wizards. Fire, foresight and, in an emergency, a cow."},
+	# Havoc Mode only
+	"wall": {"name": "Wall", "w": 1, "h": 1, "cost": 2, "wood": 3, "stone": 0, "hp": 170, "work": 1.6, "say": "Sharp logs. Draw a line of them with your finger. Keeps out raiders, and most salesmen."},
+	"gate": {"name": "Gate", "w": 1, "h": 1, "cost": 10, "wood": 6, "stone": 2, "hp": 240, "work": 3.0, "say": "Opens for your own people, traders and friends. Everybody else has to knock, with an axe."},
+	"watch": {"name": "Watchtower", "w": 1, "h": 1, "cost": 60, "wood": 20, "stone": 8, "hp": 220, "work": 7.0, "say": "Sees a long way, shoots at raiders and has a good stare at anybody who might be a spy."},
+	"post": {"name": "Guard Post", "w": 2, "h": 1, "cost": 45, "wood": 14, "stone": 5, "hp": 180, "work": 5.0, "say": "There is a bell. When trouble comes near he rings it and every soldier you have comes running."},
 }
+const WALLS := ["wall", "gate"]
+const HAVOC := ["wall", "gate", "watch", "post"]
 const HAUL := {"wood": 6, "stone": 6}      # from one tree, from one rock
 const CHOP := {"wood": 4.0, "stone": 6.0}
 const PENS := ["pasture", "sty", "fold"]           # fenced, with one gate
-const FLAT := ["field", "pasture", "sty", "fold", "green"]  # you can walk over it
+const FLAT := ["field", "pasture", "sty", "fold", "green", "gate"]  # you can walk over it
 const STOCK := ["cow", "pig", "sheep"]
 const SAME := ["folly", "dairy", "market", "cot", "flowers", "garden", "cemetery", "sty", "fold", "kennel", "green"]      # built the same way whatever the year
 const BUILD := ["hut", "well", "coop", "pasture", "sty", "fold", "stable", "kennel", "field", "bakery", "mill", "granary", "smoke", "fishing", "gym", "beauty", "barber", "pub", "dairy", "market", "inn", "green", "cot", "flowers", "garden", "playground", "hospital", "cemetery", "tower", "jail", "church", "wizard", "folly"]

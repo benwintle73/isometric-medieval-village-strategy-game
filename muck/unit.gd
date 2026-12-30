@@ -57,6 +57,10 @@ var inside := -1
 var look := 0
 var doing := ""
 var hold := Vector2(-1, -1)
+# Havoc Mode only
+var away := false            # out with a party, or being led off by one. The Realm moves it, not its own village
+var might := 1.0             # how hard it hits, for whoever stands in for somebody else's soldier
+var team := -1               # whose it is, when it is not yours
 
 static var mine: Array = []      # what there is to save, looked up once
 func pack() -> Dictionary:

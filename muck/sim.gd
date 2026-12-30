@@ -74,7 +74,32 @@ var _byid := {}
 var _sid := {}
 var _slow := 0.0
 
-func m() -> Dictionary: return Long.LAND if long else D.M[mission]
+## Havoc Mode: one of these for each village, on the same land. See Realm
+var realm: Realm = null          # only where the rules are kept, never on anybody's screen
+var homes: Array = []            # where every village on the map began
+var slot := -1                   # and which of them this is
+var zone := PackedByteArray()    # the land that is ours to build on and work
+var others: Array = []           # everybody else's people that can be seen from here
+var abroad: Array = []           # and their buildings
+var _over := {}
+var clime := {"crop": 1.0, "egg": 1.0, "thirst": 1.0}
+func shared() -> bool: return homes.size() > 0
+func soft() -> bool: return long or homes.size() > 0
+const REACH := 29.0
+func ours(t: Vector2i) -> bool: return zone.is_empty() or in_map(t) and zone[t.y * D.S + t.x] == 1
+func settle_in(at_: Array, me: int) -> void:
+	homes = at_; slot = me; zone.resize(D.S * D.S)
+	for y in D.S: for x in D.S:
+		var p := Vector2(x + 0.5, y + 0.5); var d := p.distance_to(homes[me]); var mine := d < REACH
+		if mine: for i in homes.size(): if i != me and p.distance_to(homes[i]) < d + 2.0: mine = false; break
+		zone[y * D.S + x] = int(mine)
+func all_units() -> Array: return units if others.is_empty() else units + others
+func neighbour(t: Vector2i) -> Site: return _over.get(t)      # whose building that is, if it is nobody here's
+## The ground has changed, and everybody else had better know
+func turf(t: Vector2i, g: int) -> void:
+	terrain[t.y * D.S + t.x] = g
+	if realm: realm.turf(self, t, g)
+func m() -> Dictionary: return Realm.LAND if homes.size() else (Long.LAND if long else D.M[mission])
 func ev(e: String, d := {}) -> void:
 	d["e"] = e
 	events.append(d)
@@ -344,6 +369,7 @@ func _make_land(d: Dictionary) -> void:
 		if den.distance_to(start) > 24 and den.distance_to(far) > 10 and ground(Vector2i(den)) == GRASS and _reach(den, start): break
 
 func _grid() -> void:
+	var far_off := zone.size() == terrain.size()
 	_a = Ways.new()
 	_a.region = Rect2i(0, 0, D.S, D.S)
 	_a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -352,7 +378,7 @@ func _grid() -> void:
 	_a.update(); _a.setup(D.S)
 	for y in D.S: for x in D.S:
 		var t := ground(Vector2i(x, y))
-		if t in [WATER, ROCK, TREE, DITCH]: _a.set_point_solid(Vector2i(x, y))
+		if t in [WATER, ROCK, TREE, DITCH] or far_off and zone[y * D.S + x] == 0: _a.set_point_solid(Vector2i(x, y))
 		elif t == PATH: easy(Vector2i(x, y))
 	for s in sites: _block(s, true)
 	for i in items: if i.t == "trap" and i.seen: _a.set_point_solid(Vector2i(i.pos))
@@ -361,6 +387,7 @@ func _grid() -> void:
 func easy(t: Vector2i) -> void: _a.set_point_weight_scale(t, 0.62 if ground(t) == PATH and laid.has(t) else 1.0)
 var laid := {}      # tile -> what was there before
 func _block(s: Site, on: bool) -> void:
+	if realm: realm.block(self, s, on)
 	if s.type in D.PENS:
 		_a.fence(s, on)
 		for u in units: if _crosses(u, s): u.path = []; u.goal = Vector2i(-1, -1)      # they may have been about to walk through where it now is
@@ -471,7 +498,7 @@ func _keep_centre() -> void:
 # ------------------------------------------------------------------ wood and stone
 
 func res_at(t: Vector2i) -> String:
-	if t.x < 2 or t.y < 2 or t.x >= D.S - 2 or t.y >= D.S - 2: return ""
+	if t.x < 2 or t.y < 2 or t.x >= D.S - 2 or t.y >= D.S - 2 or not ours(t): return ""
 	match ground(t):
 		TREE: return "wood"
 		ROCK: return "" if m().has("traps") and Vector2(t).distance_to(far) < 24.0 else "stone"
@@ -514,7 +541,7 @@ func _next_res(u: U, p: Vector2, kind: String, r := 4) -> Vector2i:
 	for t in o.slice(0, 5): if _stand(u.pos, t).x >= 0: return t
 	return Vector2i(-1, -1)
 func _cleared(u: U, t: Vector2i, kind: String) -> void:
-	terrain[t.y * D.S + t.x] = GRASS; _a.set_point_solid(t, false); marks.erase(t); shut.clear(); if not River.stuck(self): dig_t = time
+	turf(t, GRASS); _a.set_point_solid(t, false); marks.erase(t); shut.clear(); if not River.stuck(self): dig_t = time
 	var got_: int = maxi(1, int(D.HAUL[kind] * River.size(self, t))); saps.erase(t); if Farm.hauls(self, Vector2(t)): got_ += got_ / 2
 	set(kind, get(kind) + got_); count(kind, got_)
 	var c := Vector2(t) + Vector2(0.5, 0.5)
@@ -579,6 +606,9 @@ func wood_of(type: String) -> int: return 0 if type == gift else D.B[type].wood
 func stone_of(type: String) -> int: return 0 if type == gift else D.B[type].stone
 func can_place(type: String, t: Vector2i, early := false, clearing := false, turn := 0) -> String:
 	var d := Site.span(type, turn); var way_in := Site.door_of(type, t, turn)
+	if homes.size():
+		for y in d.y: for x in d.x: if not ours(t + Vector2i(x, y)): return "That is not your land"
+		if type in D.WALLS: return _wall(type, t, early or clearing, clearing)
 	if type in ["folly", "green"] and of(type, false).size(): return "One %s is plenty" % Long.title(type, era)
 	for y in range(-1, d.y + 1): for x in range(-1, d.x + 1):
 		var q := t + Vector2i(x, y)
@@ -589,7 +619,7 @@ func can_place(type: String, t: Vector2i, early := false, clearing := false, tur
 		if inner and not early and not type in D.FLAT and not type in D.PRETTY and Span.lands(self, q): return "A bridge comes down there"
 		if type in D.PENS and not early and q == way_in and (not in_map(q) or not ground(q) in [GRASS, SAND, PATH]) and not (clearing and res_at(q) != ""): return "The gate would be blocked"
 		var o := at(q)
-		if o and (inner or not type in D.PRETTY and not o.type in D.PRETTY or q == way_in and not type in D.PRETTY): return "Too close to the %s" % Long.title(o.type, o.style).to_lower()
+		if o and (inner or not type in D.PRETTY and not o.type in D.PRETTY and not o.type in D.WALLS or q == way_in and not type in D.PRETTY): return "Too close to the %s" % Long.title(o.type, o.style).to_lower()
 	if type in D.PRETTY and not early and not clearing:      # somebody has to come and water it, and not over a fence
 		var ways: Array = [way_in]
 		if not open(ways[0]): ways = [t + Vector2i(-1, 0), t + Vector2i(d.x, 0), t + Vector2i(0, -1), t + Vector2i(0, d.y)]      # the same ones as in _beside
@@ -624,6 +654,24 @@ func can_place(type: String, t: Vector2i, early := false, clearing := false, tur
 	if type == "fishing" and not early and _shore(Vector2(t) + Vector2.ONE).is_empty(): return "Too far from the water"
 	return "" if early or clearing or turning else short(type)
 
+## A bit of wall goes anywhere, right up against anything, as long as it does not shut somebody out
+func _wall(type: String, t: Vector2i, early: bool, clearing: bool) -> String:
+	if not in_map(t) or not seen(t) and not early: return "Nobody has been there yet"
+	if not ground(t) in [GRASS, SAND, PATH] and not (clearing and res_at(t) != ""): return {"wood": "Trees in the way", "stone": "Rocks in the way"}.get(res_at(t), "Nothing can be built there")
+	var o := at(t)
+	if o: return "Too close to the %s" % Long.title(o.type, o.style).to_lower()
+	if Vector2(t).distance_to(start) < 2.5: return "People have to stand somewhere"
+	if type != "gate":
+		for s in sites: if not s.type in D.WALLS and s.type != "field" and s.door() == t: return "That is the way into the %s" % Long.title(s.type, s.style).to_lower()
+		if not early and _seals(t): return "That would shut the village in. Leave a gap, and put a gate in it"
+	return "" if early else short(type)
+const RING := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0)]
+func _seals(t: Vector2i) -> bool:
+	if not open(t): return false
+	var turns_ := 0; for i in 8: if open(t + RING[i]) != open(t + RING[(i + 1) % 8]): turns_ += 1
+	if turns_ <= 2: return false      # nothing on the far side of it to be shut out of
+	var from := Vector2i(_free_near(start)); var was := _isle(from).size(); _a.set_point_solid(t, true)
+	var now := _isle(from).size(); _a.set_point_solid(t, false); return was - now > 12
 ## Can you get there from the middle of the village without climbing anything?
 func _by_foot(g: Vector2i) -> bool:
 	if not in_map(g) or not open(g): return false
@@ -742,7 +790,7 @@ func train(sid: int, uid := -1) -> String:
 	if best == null:
 		var bd := 1e9
 		for u in grown():
-			if u.job != "" or u.task.get("k", "") in ["train", "wedding", "propose", "wooed"] or s.type == "wizard" and Bent.has(u, "wary"): continue
+			if u.job != "" or u.task.get("k", "") in ["train", "wedding", "propose", "wooed", "away"] or s.type == "wizard" and Bent.has(u, "wary"): continue
 			var d: float = u.pos.distance_to(s.mid()) + (14 if u.girl else 0)   # somebody has to have the babies
 			if d < bd: bd = d; best = u
 	if best == null: return "Nobody spare"
@@ -794,6 +842,7 @@ func meaning(u: U, p: Vector2, target: int, sid: int, item: int) -> Dictionary:
 		var t := _next_res(u, p, kind)
 		return {"k": "chop", "t": t, "r": kind, "say": "Chop" if kind == "wood" else "Break"} if t.x >= 0 else {"err": "Nobody can get to that"}
 	if not in_map(Vector2i(p)): return {}
+	if not ours(Vector2i(p)): return {"err": "Too far to go alone. Send a party"}
 	return {"k": "move", "at": p, "say": "Go"}
 
 func order(ids: Array, p: Vector2, target := -1, sid := -1, item := -1) -> Dictionary:
@@ -801,7 +850,7 @@ func order(ids: Array, p: Vector2, target := -1, sid := -1, item := -1) -> Dicti
 	var n := 0
 	for id in ids:
 		var u := unit(id)
-		if u == null or not u.alive or u.kind != "folk": continue
+		if u == null or not u.alive or u.kind != "folk" or u.away: continue
 		var q := p
 		if n > 0 and res_at(Vector2i(p)) == "": q = p + Vector2.from_angle(n * 2.4) * 0.55 * sqrt(n); if not in_map(Vector2i(q)) or not open(Vector2i(q)): q = p      # not up a tree
 		var c := meaning(u, q, target, sid, item)
@@ -870,7 +919,7 @@ func step(dt: float) -> void:
 	Feast.step(self, dt); War.step(self, dt); Dead.step(self)
 	_count_up()
 	for u in units:
-		if not u.alive: continue
+		if not u.alive or u.away: continue
 		u.merry = maxf(0, u.merry - dt); u.hit = maxf(0, u.hit - dt); u.cool = maxf(0, u.cool - dt)
 		if fly.size() and Doom.flying(self, u, dt): continue
 		if leaving.size() and _going(u, dt): continue
@@ -1063,8 +1112,8 @@ func _any_roof(u: U) -> int:
 	var h := of("hut"); if h.is_empty(): return -1
 	h.sort_custom(func(a, b): return a.mid().distance_to(u.pos) < b.mid().distance_to(u.pos)); return h[0].id
 ## Not enough put by to feed another mouth, and children enough to take over from the old
-func lean() -> bool: return long and meals() < folk().size() and folk().size() - grown().size() >= folk().size() / 5 + 1
-func crowded() -> bool: return long and folk().size() >= Long.CROWD
+func lean() -> bool: return soft() and meals() < folk().size() and folk().size() - grown().size() >= folk().size() / 5 + 1
+func crowded() -> bool: return folk().size() >= (Long.CROWD if long else Realm.CROWD) if soft() else false
 func kids_in(h: int) -> int: return folk().filter(func(u): return u.home == h and u.age < D.ADULT).size()
 
 ## What is holding up the next baby, in words: [couple, what about them, whether that is good news]
@@ -1119,7 +1168,7 @@ func _dawn() -> void:
 				if kids.size() > 1: note("%s has had twins! %s and %s. Nobody will sleep again." % [u.name, b.name, kids[1].name], "good", b.pos)
 				else: note("%s has had a baby %s. They have named %s %s." % [u.name, "girl" if b.girl else "boy", "her" if b.girl else "him", b.name], "good", b.pos)
 				ev("born", {"at": b.pos}); say(dad, "baby")
-	if long:
+	if soft():
 		for f in of("field"): if needs_sowing(f): f.sow = true      # they know what to do by now
 		_pies()
 	for w in grown(): if w.girl and w.mate >= 0 and w.home < 0 and unit(w.mate): _settle(w, unit(w.mate))      # wed, but still sleeping anywhere
@@ -1217,6 +1266,7 @@ func goal_text(g: Array) -> Array:       # text, have, want
 	return ["", 0, 1]
 
 func _goals() -> void:
+	if realm: return
 	if long: Long.tick(self); return
 	if result != "": return
 	var g := grown()
@@ -1235,12 +1285,12 @@ func _grow(dt: float) -> void:
 	for b in sites:
 		if not b.done: continue
 		match b.type:
-			"coop": if b.raw + b.stock < (14 + 8 * Long.k(b.style)) * plenty: b.raw += dt * plenty * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * Long.k(b.style)) * (Dream.lay(self, b) if odd else 1.0)
+			"coop": if b.raw + b.stock < (14 + 8 * Long.k(b.style)) * plenty: b.raw += dt * plenty * clime.egg * (0.05 if s == 3 else 0.105) * (1.0 + 0.55 * Long.k(b.style)) * (Dream.lay(self, b) if odd else 1.0)
 			"flowers", "garden": if b.raw < 1.0 and s < 3: b.raw = minf(1.0, b.raw + dt / 150.0)
 			"field":
 				var damp := 1.0 + (0.35 * River.by(self, b.mid(), 5.0, 5.0) if dug.size() else 0.0)
 				for i in 16:
-					if b.crop[i] >= 0 and b.crop[i] < 1.0: b.crop[i] = minf(1.0, b.crop[i] + dt * damp / 170.0)
+					if b.crop[i] >= 0 and b.crop[i] < 1.0: b.crop[i] = minf(1.0, b.crop[i] + dt * damp * clime.crop / 170.0)
 			"sty", "fold": Farm.grow(self, b, dt)
 			"mill": Stores.grind(self, b, dt)
 			"smoke": Stores.puff(self, b, dt)
@@ -1313,22 +1363,22 @@ func _task(u: U, t: Dictionary, ordered := false) -> void:
 	u.foe = -1
 
 func _do_folk(u: U, dt: float) -> void:
-	u.age += D.AGE * dt * (D.ADULT / 14.0 if u.age < D.ADULT else (0.3 if long else 0.5))
+	u.age += D.AGE * dt * (D.ADULT / 14.0 if u.age < D.ADULT else (0.3 if soft() else 0.5))
 	u.baby = maxf(0, u.baby - dt)
 	var asleep: bool = u.task.get("k", "") in ["sleep", "rest"] and u.inside >= 0
 	u.food = maxf(0, u.food - dt * (0.45 if asleep else 1.0) * (100.0 / 105.0) * (1.4 if Bent.has(u, "iron") else 1.0))
-	u.water = maxf(0, u.water - dt * (0.45 if asleep else 1.0) * (100.0 / 95.0))
+	u.water = maxf(0, u.water - dt * clime.thirst * (0.45 if asleep else 1.0) * (100.0 / 95.0))
 	if u.food <= 0 or u.water <= 0:
-		if long and u.hp < 3.0:      # at death's door they still go and look, and nobody goes while they are on the way to it. A hungry village shrinks one at a time, with time to do something about it
+		if soft() and u.hp < 3.0:      # at death's door they still go and look, and nobody goes while they are on the way to it. A hungry village shrinks one at a time, with time to do something about it
 			var way: bool = u.food <= 0 and u.task.get("k", "") == "eat" or u.water <= 0 and u.task.get("k", "") == "drink"
 			if way: u.task["brink"] = u.task.get("brink", 0.0) + dt; if u.task.brink < 45.0: spared[u.id] = time + 1.5      # and a moment to turn round between the drink and the dinner
 			if u.task.get("k", "") == "hide" or _near_beast(u.pos, 9.0): spared[u.id] = time + 6.0      # not while something is after them
 			if time >= famine and spared.get(u.id, 0.0) < time: famine = time + 40.0; note("%s could not get to the food in time. There is some, but it is too far off." % u.name if u.food <= 0 and meals() > folk().size() / 2 else "There is %s. Build more, or make it cheaper." % ("not enough food" if u.food <= 0 else "not enough water in reach"), "bad", u.pos); _hurt(u, 3.0, null, "starved" if u.food <= 0 else "died of thirst")
-		else: _hurt(u, dt * (0.4 if long else 1.1) if u.hp >= 3.0 else 3.0, null, "starved" if u.food <= 0 else "died of thirst")
+		else: _hurt(u, dt * (0.4 if soft() else 1.1) if u.hp >= 3.0 else 3.0, null, "starved" if u.food <= 0 else "died of thirst")
 		if not u.alive: return
 	elif u.ill != "": if u.hp > u.top() * 0.45: u.hp -= dt * 0.5
 	elif u.hp < u.top(): u.hp = minf(u.top(), u.hp + dt * (2.0 if asleep else 0.5))
-	if u.age > 74 and rng.randf() < dt * (0.005 if long else 0.012): _die(u, "died of old age"); return
+	if u.age > 74 and rng.randf() < dt * (0.005 if soft() else 0.012): _die(u, "died of old age"); return
 	if u.job in ["wizard", "priest"]: u.mana = minf(100, u.mana + dt * 1.6)
 	var want: float = 62.0 + D.PRICE_MOOD[price] + D.TAX_MOOD[tax] + (10 if u.home >= 0 else -14) + (6 if u.food > 45 else (-26 if u.food < 15 else 0)) + (0 if u.water > 15 else -18) + (30 if bless > 0 else 0) + nice(u.home) + Folly.pride(self) + Bent.sulk(self, u) + (0 if not u.coat else (12 if season() == 3 else 4)) - (14 if u.ill != "" else 0)
 	u.mood = lerpf(u.mood, clampf(want, 0, 100), dt * 0.03)
@@ -1833,7 +1883,7 @@ func rally(id: int) -> int:
 	var b := unit(id)
 	if b == null or not b.alive or not b.kind in D.BEASTS: return 0
 	var small: bool = b.kind in D.SMALL
-	var men := grown().filter(func(u): return u.pos.distance_to(b.pos) < 30.0 and (u.job != "" or (small and u.hp > u.top() * 0.4)) and (u.job != "priest" or b.kind in ["zombie", "crypt"]))
+	var men := grown().filter(func(u): return u.pos.distance_to(b.pos) < 30.0 and not u.away and (u.job != "" or (small and u.hp > u.top() * 0.4)) and (u.job != "priest" or b.kind in ["zombie", "crypt"]))
 	men.sort_custom(func(x, y): return x.pos.distance_to(b.pos) - (9.0 if x.job != "" else 0.0) < y.pos.distance_to(b.pos) - (9.0 if y.job != "" else 0.0))
 	men = men.slice(0, 4 if small else 99)
 	for u in men: _task(u, {"k": "fight", "u": b.id}, true); u.hold = u.pos if u.job != "" else u.hold
@@ -1859,7 +1909,7 @@ func _attack(u: U, b: U, dt: float, reach := 1.0) -> void:
 		if u.cool <= 0:
 			u.cool = D.UNIT[u.type()].rate
 			ev("strike", {"id": u.id, "to": b.id, "zap": reach > 2})
-			var n: float = D.UNIT[u.type()].dmg * rng.randf_range(0.8, 1.2) * (1.0 + u.fit * 0.004) * (2.0 if Bent.has(u, "brave") else 1.0)
+			var n: float = D.UNIT[u.type()].dmg * rng.randf_range(0.8, 1.2) * (1.0 + u.fit * 0.004) * (2.0 if Bent.has(u, "brave") else 1.0) * u.might
 			if u.job == "priest" and b.kind == "zombie": n *= 4
 			if Dead.risen(u): n *= 0.4
 			_hurt(b, n, u)
@@ -1892,7 +1942,7 @@ func _die(u: U, how: String) -> void:
 	else:
 		kills[u.kind] = kills.get(u.kind, 0) + 1
 		if u.kind in ["nest", "crypt", "giant"]: note({"nest": "The wasp nest is finished.", "crypt": "The crypt is rubble.", "giant": "The giant is down! Mind the turnips."}[u.kind], "good", u.pos)
-		elif u.kind == "raider": War.fell(self, u)
+		elif u.kind == "raider" and realm == null: War.fell(self, u)
 		elif u.kind == "camp": War.won(self, u)
 		elif u.kind == "wolf": gold += 5; ev("float", {"at": u.pos, "text": "+5 pelt"})
 func _gone(u: U) -> void:
@@ -2014,6 +2064,7 @@ func _do_pet(p: U, dt: float) -> void:
 		if p.kind == "cat" and time > mouse and seen(Vector2i(p.pos)): mouse = time + 260.0; note(["%s has brought you a mouse. It is not quite dead.", "%s has knocked something off a shelf, on purpose.", "%s is asleep in somebody's dinner."][dice.randi() % 3] % p.name, "", p.pos)
 
 func _do_beast(b: U, dt: float) -> void:
+	if b.kind == "raider" and realm: return      # the Realm does their thinking
 	if b.kind == "raider": War.raid(self, b, dt); return
 	b.think -= dt
 	if Dead.work(self, b, dt): return
@@ -2135,7 +2186,7 @@ var last_call := ""
 var plumb := 0      # 1 once he has asked, 2 once he has been told
 var gift := ""      # the next one of these is free
 var dear := {}      # and this one is double, until
-const KEEP := ["doom", "fly", "saps", "law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "robot_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
+const KEEP := ["clime", "doom", "fly", "saps", "law", "rot", "laid", "boom_t", "champ", "feast", "famine", "plenty", "ate", "made", "shut", "mouse", "war", "dead_n", "larder", "wave", "hag", "hex", "guest_t", "robot_t", "told", "heard_", "word", "dream", "dreamt", "call_t", "caller", "last_call", "plumb", "gift", "dear", "digs", "dug", "beds", "turns", "wed", "pox", "star", "mission", "free", "time", "gold", "wood", "stone", "marks", "plans", "named", "owed", "long", "land", "era", "jobs", "jobs_done", "job_t", "lately", "tally", "rank", "price", "tax", "items", "graves", "got", "kills", "next", "terrain", "fog", "result", "why", "raid_t", "raid_n", "bless", "start", "far", "den", "most", "earned", "born", "died"]
 func save() -> Dictionary:
 	var d := {"v": 1, "rng": rng.state, "units": units.map(func(u): return u.pack()), "sites": sites.map(func(s): return s.pack())}
 	for k in KEEP:
@@ -2148,7 +2199,7 @@ func restore(d: Dictionary) -> bool:
 	if not d.has("named"): d.named = []
 	if not d.has("owed"): d.owed = 0
 	for k in KEEP: if d.has(k): set(k, d[k])
-	_looked.clear(); _kin_n = Vector2i(-1, -1); _where_n = Vector2i(-1, -1); D.S = int(sqrt(terrain.size())); if not long: land = int(m().seed)
+	_looked.clear(); _kin_n = Vector2i(-1, -1); _where_n = Vector2i(-1, -1); D.S = int(sqrt(terrain.size())); if not long and homes.is_empty(): land = int(m().seed)
 	rng.state = d.rng
 	units = d.units.map(func(x): return U.unpack(U.new(), x))
 	sites = d.sites.map(func(x): return U.unpack(Site.new(), x))

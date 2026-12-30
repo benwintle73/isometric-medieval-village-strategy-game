@@ -142,12 +142,12 @@ static func done(s: Sim, t: Vector2i, k: String) -> void:
 	if k in ["path", "unpath"]:
 		if k == "path": s.laid[t] = g; s.count("paths", 1); to = Sim.PATH
 		else: to = s.laid[t]; s.laid.erase(t)
-		s.terrain[t.y * D.S + t.x] = to; s.easy(t); s.ev("dug", {"t": t, "at": Vector2(t) + Vector2(0.5, 0.5), "g": to}); return
+		s.turf(t, to); s.easy(t); s.ev("dug", {"t": t, "at": Vector2(t) + Vector2(0.5, 0.5), "g": to}); return
 	if k == "plant":
 		if cuts(s, t):
 			if s.time - s.cut_t > D.DAY: s.cut_t = s.time; s.note("They left a gap in the trees, or nobody could get through.", "", Vector2(t))
 			return
-		s.terrain[t.y * D.S + t.x] = Sim.TREE; s._a.set_point_solid(t, true); s.saps[t] = s.time; s.count("planted", 1); s.easy(t); s.shut.clear(); s._nice_t = -99.0; s._keep_centre(); _aside(s, t)
+		s.turf(t, Sim.TREE); s._a.set_point_solid(t, true); s.saps[t] = s.time; s.count("planted", 1); s.easy(t); s.shut.clear(); s._nice_t = -99.0; s._keep_centre(); _aside(s, t)
 		s.ev("dug", {"t": t, "at": Vector2(t) + Vector2(0.5, 0.5), "g": Sim.TREE}); return
 	if g == Sim.BRIDGE and k == "fill": s.wood += PLANK
 	if k == "bridge" and not s.turns.has(t): s.turns[t] = Span.face(s, t)
@@ -159,7 +159,7 @@ static func done(s: Sim, t: Vector2i, k: String) -> void:
 		if not s.dug.has(t) and not wet(g): s.dug[t] = g; s.count("dug", 1); s.beds[t] = 0.0; s.flow_t = maxf(s.flow_t, 0.3)
 		if s.beds.has(t): to = Sim.DITCH
 		if s.time - s.cut_t > D.DAY and cuts(s, t): s.cut_t = s.time; s.note("The river is in the way now. Put a bridge wherever you want one.", "bad", Vector2(t))
-	s.terrain[t.y * D.S + t.x] = to; s._a.set_point_solid(t, to in [Sim.WATER, Sim.DITCH]); s.easy(t); s.shut.clear(); s._nice_t = -99.0
+	s.turf(t, to); s._a.set_point_solid(t, to in [Sim.WATER, Sim.DITCH]); s.easy(t); s.shut.clear(); s._nice_t = -99.0
 	if to in [Sim.WATER, Sim.DITCH]: s._keep_centre()
 	if to in [Sim.WATER, Sim.DITCH]: _aside(s, t)
 	s.ev("dug", {"t": t, "at": Vector2(t) + Vector2(0.5, 0.5), "g": to})

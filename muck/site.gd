@@ -31,6 +31,8 @@ var fuse := 0.0
 var fire := 0.0             # how hard it is burning, 0 to 1. See Doom
 var lit := -1                # who lit it
 var shoo := 0.0              # how long they have been shooing
+var ajar := 0.0              # somebody has left the gate open, until then
+var team := -1               # whose it is, in Havoc Mode, when it is not yours
 var style := 0               # which age it is built in; see Long
 
 static var mine: Array = []      # what there is to save, looked up once
@@ -41,7 +43,7 @@ func pack() -> Dictionary:
 		var x = get(k); d[k] = x.duplicate(true) if x is Dictionary or x is Array else x
 	return d
 func mid() -> Vector2: return Vector2(tile) + Vector2(w, h) * 0.5
-const FIXED := ["field", "green", "folly", "well", "flowers"]      # the same from every side, or as good as
+const FIXED := ["wall", "gate", "watch", "field", "green", "folly", "well", "flowers"]      # the same from every side, or as good as
 ## From how it was drawn to how it stands
 static func spun(v: Vector2, t: int) -> Vector2: return [v, Vector2(v.y, -v.x), -v, Vector2(-v.y, v.x)][posmod(t, 4)]
 static func span(k: String, t: int) -> Vector2i: var d: Dictionary = D.B[k]; return Vector2i(d.h, d.w) if t % 2 else Vector2i(d.w, d.h)

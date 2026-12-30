@@ -1,0 +1,1773 @@
+[
+ {
+  "name": "Bring Home the Bacon",
+  "icon": "sty",
+  "gold": 360,
+  "wood": 75,
+  "stone": 24,
+  "men": 4,
+  "women": 4,
+  "cows": 2,
+  "tame": 0,
+  "build": [
+   "hut",
+   "well",
+   "sty",
+   "smoke",
+   "field",
+   "bakery",
+   "pasture",
+   "tower"
+  ],
+  "ban": [
+   "coop",
+   "fold",
+   "fishing"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "sty",
+   "sty",
+   "pasture"
+  ],
+  "meals": 45,
+  "land": {
+   "start": [
+    20,
+    24
+   ],
+   "far": [
+    46,
+    42
+   ],
+   "den": [
+    48,
+    8
+   ],
+   "wood": 0.55,
+   "rock": 0.1,
+   "do": [
+    [
+     "forest",
+     14,
+     40,
+     8,
+     0.75
+    ],
+    [
+     "forest",
+     36,
+     14,
+     8,
+     0.75
+    ],
+    [
+     "lake",
+     40,
+     30,
+     5
+    ],
+    [
+     "road",
+     1.6,
+     [
+      20,
+      24
+     ],
+     [
+      28,
+      36
+     ],
+     [
+      46,
+      42
+     ]
+    ],
+    [
+     "stones",
+     9,
+     20,
+     2.6,
+     0.8
+    ],
+    [
+     "clear",
+     27,
+     22,
+     6
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "made",
+    "bacon",
+    84
+   ],
+   [
+    "people",
+    16
+   ]
+  ],
+  "bonus": [
+   [
+    "build",
+    "smoke",
+    1
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    7
+   ]
+  ],
+  "lose": [],
+  "events": [
+   {
+    "k": "c2_names",
+    "at": 0.5
+   },
+   {
+    "k": "c2_truffle",
+    "at": 2.3
+   },
+   {
+    "k": "wolf_one",
+    "at": 3.4
+   },
+   {
+    "k": "c2_fairpig",
+    "at": 4.4
+   },
+   {
+    "k": "wolves",
+    "at": 6.3
+   }
+  ],
+  "rule": "No hens here. A pig wants about a day and a half to become dinner, and there must always be two left.",
+  "letter": "Dear Reeve-if-you-behave,\n\nYou were so good at one village that His Majesty would like you to have another. This is called a promotion. It is like being banished, but with a handshake.\n\nThe last people here kept hens. The hens left. Nobody will say why, and there is a very small shoe in the hen house, so it has been taken down.\n\nThere are pigs. Pigs eat anything and then you eat them. It is the nearest thing we have to a system.\n\nDo not name them.\n\nThe Royal Pantry",
+  "won": "Eighty-four rashers. The King has eaten all of them, and has asked what they were called."
+ },
+ {
+  "name": "The Daily Grind",
+  "icon": "mill",
+  "gold": 380,
+  "wood": 70,
+  "stone": 40,
+  "men": 4,
+  "women": 5,
+  "cows": 2,
+  "tame": 1,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "mill",
+   "granary",
+   "tower"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    25,
+    30
+   ],
+   "far": [
+    6,
+    10
+   ],
+   "den": [
+    6,
+    49
+   ],
+   "wood": 0.3,
+   "rock": 0.15,
+   "do": [
+    [
+     "river",
+     1.8,
+     [
+      14,
+      -2
+     ],
+     [
+      18,
+      14
+     ],
+     [
+      32,
+      20
+     ],
+     [
+      38,
+      34
+     ],
+     [
+      34,
+      58
+     ]
+    ],
+    [
+     "road",
+     1.5,
+     [
+      25,
+      30
+     ],
+     [
+      14,
+      24
+     ],
+     [
+      6,
+      10
+     ]
+    ],
+    [
+     "clear",
+     25,
+     40,
+     7
+    ],
+    [
+     "clear",
+     18,
+     31,
+     6
+    ],
+    [
+     "stones",
+     10,
+     42,
+     2.8,
+     0.8
+    ],
+    [
+     "forest",
+     46,
+     14,
+     7,
+     0.7
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "made",
+    "flour",
+    18
+   ],
+   [
+    "made",
+    "bread",
+    70
+   ]
+  ],
+  "bonus": [
+   [
+    "people",
+    18
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    7
+   ]
+  ],
+  "events": [
+   {
+    "k": "c2_miller",
+    "at": 0.7
+   },
+   {
+    "k": "drought",
+    "at": 1.6
+   },
+   {
+    "k": "c2_wheel",
+    "at": 3.1
+   },
+   {
+    "k": "c2_rat",
+    "at": 4.3
+   },
+   {
+    "k": "newcomer",
+    "at": 2.5
+   },
+   {
+    "k": "bumper",
+    "at": 8.4
+   }
+  ],
+  "rule": "Wheat is sown in spring and cut by autumn. The mill has to stand beside the water.",
+  "letter": "To the New Management,\n\nThe King has discovered flour. Until now he believed that bread was dug up.\n\nWe need eighteen sacks through a mill and seventy loaves out of an oven. The mill goes by the river, because the river does the work. Please do not tell the river it could be paid.\n\nSow in spring. If you miss the spring there is another one along in eight days, but we will have written to you by then.\n\nThe Office of Bread",
+  "won": "Eighteen sacks. The miller is white from head to foot, and nobody can find him against the snow."
+ },
+ {
+  "name": "Woolly Thinking",
+  "icon": "fold",
+  "gold": 340,
+  "wood": 70,
+  "stone": 20,
+  "men": 4,
+  "women": 4,
+  "cows": 2,
+  "tame": 0,
+  "from": 3,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "fold",
+   "pasture",
+   "field",
+   "bakery",
+   "tower",
+   "church"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "fold"
+  ],
+  "by": 8,
+  "floor": 8,
+  "land": {
+   "start": [
+    34,
+    20
+   ],
+   "far": [
+    8,
+    46
+   ],
+   "den": [
+    8,
+    8
+   ],
+   "wood": 0.38,
+   "rock": 0.3,
+   "do": [
+    [
+     "ridge",
+     2.2,
+     [
+      4,
+      30
+     ],
+     [
+      20,
+      34
+     ],
+     [
+      30,
+      40
+     ],
+     [
+      34,
+      54
+     ]
+    ],
+    [
+     "clear",
+     36,
+     32,
+     8
+    ],
+    [
+     "clear",
+     44,
+     18,
+     6
+    ],
+    [
+     "lake",
+     18,
+     18,
+     4.5
+    ],
+    [
+     "road",
+     1.4,
+     [
+      34,
+      20
+     ],
+     [
+      46,
+      32
+     ],
+     [
+      50,
+      50
+     ]
+    ],
+    [
+     "stones",
+     24,
+     8,
+     2.6,
+     0.8
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "made",
+    "coats",
+    8
+   ],
+   [
+    "people",
+    11
+   ]
+  ],
+  "bonus": [
+   [
+    "herd",
+    "sheep",
+    9
+   ]
+  ],
+  "star": [
+   [
+    "died",
+    0
+   ]
+  ],
+  "late": "Winter has been and gone, and so has everybody's nose.",
+  "events": [
+   {
+    "k": "c2_sheepdog",
+    "at": 0.6
+   },
+   {
+    "k": "wolf_one",
+    "at": 1.5
+   },
+   {
+    "k": "c2_fashion",
+    "at": 2.4
+   },
+   {
+    "k": "hardfrost",
+    "at": 3.2
+   },
+   {
+    "k": "wolves",
+    "at": 4.4
+   },
+   {
+    "k": "c2_sheepcount",
+    "at": 5.3
+   }
+  ],
+  "raid": [
+   "wolf",
+   200.0,
+   1
+  ],
+  "rule": "It is late summer already. A fleece is a coat, and whoever has not got one will feel it.",
+  "letter": "Dear Shepherds,\n\nYou are not shepherds yet. You will be by Thursday.\n\nIt will be winter in three days and there is not a coat between you. There are two sheep. Clip them. Get more. Put it on. We tried wearing the whole sheep and it kept walking off.\n\nThe wolves are fond of sheep as well. Everybody is. It is a very popular animal and it has no idea.\n\nThe Keeper of the Royal Vest",
+  "won": "Eight coats, and only two of them have legs left in."
+ },
+ {
+  "name": "Does It Come in Blue",
+  "icon": "market",
+  "gold": 420,
+  "wood": 80,
+  "stone": 40,
+  "men": 4,
+  "women": 4,
+  "cows": 2,
+  "tame": 1,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "market",
+   "field",
+   "tower",
+   "bakery",
+   "inn"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    28,
+    28
+   ],
+   "far": [
+    50,
+    28
+   ],
+   "den": [
+    8,
+    50
+   ],
+   "wood": 0.2,
+   "rock": 0.12,
+   "do": [
+    [
+     "road",
+     1.7,
+     [
+      1,
+      24
+     ],
+     [
+      14,
+      26
+     ],
+     [
+      28,
+      28
+     ],
+     [
+      42,
+      30
+     ],
+     [
+      55,
+      28
+     ]
+    ],
+    [
+     "road",
+     1.4,
+     [
+      28,
+      28
+     ],
+     [
+      27,
+      12
+     ],
+     [
+      30,
+      1
+     ]
+    ],
+    [
+     "forest",
+     44,
+     44,
+     7,
+     0.7
+    ],
+    [
+     "lake",
+     12,
+     40,
+     5
+    ],
+    [
+     "stones",
+     42,
+     14,
+     2.8,
+     0.8
+    ],
+    [
+     "clear",
+     28,
+     36,
+     6
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "made",
+    "guests",
+    24
+   ],
+   [
+    "earn",
+    900
+   ]
+  ],
+  "bonus": [
+   [
+    "made",
+    "lodgers",
+    3
+   ]
+  ],
+  "star": [
+   [
+    "tax",
+    0
+   ]
+  ],
+  "events": [
+   {
+    "k": "c2_stall",
+    "at": 0.7
+   },
+   {
+    "k": "merchant",
+    "at": 1.7
+   },
+   {
+    "k": "cutpurse",
+    "at": 2.4
+   },
+   {
+    "k": "c2_blue",
+    "at": 3.4
+   },
+   {
+    "k": "player",
+    "at": 4.5
+   },
+   {
+    "k": "robbers",
+    "at": 5.4
+   },
+   {
+    "k": "c2_refund",
+    "at": 6.4
+   }
+  ],
+  "levy": [
+   90,
+   3
+  ],
+  "rule": "Strangers only come to a market in daylight, and they run from anything with teeth.",
+  "letter": "Dear Shopkeeper,\n\nYou have been put at a crossroads. People go past it all day, on their way to somewhere better.\n\nStop them. Sell them something. It does not matter what it is. Last week a man here sold his own hat to himself and made a profit.\n\nMr Pinch would like ninety gold every third morning, for the use of the road, which was there already.\n\nThe Board of Trade (it is a plank)",
+  "won": "Twenty-four customers. One of them has come back to complain, which the Board says is loyalty."
+ },
+ {
+  "name": "Too Many Fish",
+  "icon": "fishing",
+  "gold": 340,
+  "wood": 85,
+  "stone": 20,
+  "men": 4,
+  "women": 4,
+  "cows": 0,
+  "tame": 0,
+  "build": [
+   "hut",
+   "well",
+   "fishing",
+   "smoke",
+   "tower",
+   "church"
+  ],
+  "ban": [
+   "coop",
+   "field",
+   "sty",
+   "pasture",
+   "fold",
+   "bakery"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "fishing",
+   "fishing"
+  ],
+  "meals": 50,
+  "land": {
+   "start": [
+    28,
+    29
+   ],
+   "far": [
+    28,
+    49
+   ],
+   "den": [
+    28,
+    49
+   ],
+   "wood": 0.3,
+   "rock": 0.1,
+   "do": [
+    [
+     "lake",
+     12,
+     16,
+     9
+    ],
+    [
+     "lake",
+     42,
+     14,
+     10
+    ],
+    [
+     "lake",
+     10,
+     38,
+     8
+    ],
+    [
+     "lake",
+     46,
+     38,
+     8
+    ],
+    [
+     "lake",
+     28,
+     8,
+     7
+    ],
+    [
+     "road",
+     1.6,
+     [
+      28,
+      29
+     ],
+     [
+      27,
+      40
+     ],
+     [
+      28,
+      49
+     ]
+    ],
+    [
+     "clear",
+     28,
+     30,
+     7
+    ],
+    [
+     "clear",
+     28,
+     42,
+     5
+    ],
+    [
+     "stones",
+     20,
+     30,
+     2.0,
+     0.8
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "people",
+    16
+   ],
+   [
+    "build",
+    "smoke",
+    1
+   ],
+   [
+    "meals",
+    45
+   ]
+  ],
+  "bonus": [
+   [
+    "send",
+    "meals",
+    40
+   ]
+  ],
+  "star": [
+   [
+    "price",
+    1
+   ],
+   [
+    "died",
+    0
+   ]
+  ],
+  "events": [
+   {
+    "k": "c2_fish",
+    "at": 0.6
+   },
+   {
+    "k": "flood",
+    "at": 1.7
+   },
+   {
+    "k": "c2_onelegged",
+    "at": 2.6
+   },
+   {
+    "k": "sick",
+    "at": 3.6
+   },
+   {
+    "k": "c2_bigfish",
+    "at": 4.6
+   },
+   {
+    "k": "newcomer",
+    "at": 5.5
+   }
+  ],
+  "rule": "It is nearly all water. Nothing can be grown and nothing can be kept. There are fish.",
+  "letter": "Ahoy,\n\nThat is how one says hello near water. We looked it up.\n\nWhat you have there is five lakes with a village in between. A cow was sent. It sank. Hens were sent, and are believed to be ducks now. So it will be fish.\n\nThere is fish for breakfast and fish for dinner. A smokehouse makes it taste of smoke instead. Bring the place up to sixteen people, if you can find sixteen who like fish, or eleven who like fish and five who do not like walking.\n\nThe Admiral",
+  "won": "Sixteen people. They smell so strongly of fish that the cats have moved in with the neighbours."
+ },
+ {
+  "name": "Room for One More",
+  "icon": "hut",
+  "gold": 460,
+  "wood": 50,
+  "stone": 20,
+  "men": 7,
+  "women": 7,
+  "cows": 2,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "playground",
+   "church"
+  ],
+  "have": [
+   "hut",
+   "well",
+   "coop"
+  ],
+  "meals": 24,
+  "land": {
+   "start": [
+    28,
+    28
+   ],
+   "far": [
+    28,
+    4
+   ],
+   "den": [
+    50,
+    50
+   ],
+   "wood": 0.8,
+   "rock": 0.4,
+   "do": [
+    [
+     "forest",
+     28,
+     28,
+     24,
+     0.55
+    ],
+    [
+     "clear",
+     28,
+     28,
+     9
+    ],
+    [
+     "road",
+     1.5,
+     [
+      28,
+      28
+     ],
+     [
+      26,
+      16
+     ],
+     [
+      28,
+      4
+     ]
+    ],
+    [
+     "lake",
+     44,
+     30,
+     4
+    ],
+    [
+     "stones",
+     14,
+     30,
+     3,
+     0.8
+    ],
+    [
+     "ridge",
+     2,
+     [
+      10,
+      44
+     ],
+     [
+      24,
+      46
+     ],
+     [
+      38,
+      48
+     ]
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "people",
+    30
+   ],
+   [
+    "born",
+    11
+   ]
+  ],
+  "bonus": [
+   [
+    "build",
+    "playground",
+    1
+   ],
+   [
+    "build",
+    "garden",
+    1
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    7
+   ]
+  ],
+  "events": [
+   {
+    "k": "c2_queue",
+    "at": 0.5
+   },
+   {
+    "k": "row",
+    "at": 1.5
+   },
+   {
+    "k": "c2_snore",
+    "at": 2.4
+   },
+   {
+    "k": "c2_cousins",
+    "at": 3.4
+   },
+   {
+    "k": "woodthief",
+    "at": 4.4
+   },
+   {
+    "k": "idle",
+    "at": 5.4
+   }
+  ],
+  "rule": "Fourteen people have one hut between them. No hut, no babies.",
+  "letter": "To Whoever Is Nearest the Door,\n\nThere are fourteen of you in one hut. We are told that it is cosy, and that one of you is a goat.\n\nHis Majesty would like more people. He counts them at night. He gets to nine and is asleep, so do not be told that it is not important.\n\nThe trees come right up to the houses. Move the trees. Then more houses. Then leave everybody alone with the fire out, and wait.\n\nThe Department of Beds",
+  "won": "Thirty. The King got as far as twenty and slept until Wednesday."
+ },
+ {
+  "name": "The Royal Milk Round",
+  "icon": "dairy",
+  "gold": 440,
+  "wood": 90,
+  "stone": 45,
+  "men": 5,
+  "women": 5,
+  "cows": 4,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "dairy",
+   "field",
+   "bakery",
+   "tower",
+   "church"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "pasture"
+  ],
+  "land": {
+   "start": [
+    24,
+    34
+   ],
+   "far": [
+    44,
+    8
+   ],
+   "den": [
+    48,
+    46
+   ],
+   "wood": 0.3,
+   "rock": 0.15,
+   "do": [
+    [
+     "clear",
+     38,
+     34,
+     9
+    ],
+    [
+     "clear",
+     26,
+     22,
+     7
+    ],
+    [
+     "river",
+     1.6,
+     [
+      -2,
+      14
+     ],
+     [
+      14,
+      18
+     ],
+     [
+      30,
+      10
+     ],
+     [
+      36,
+      -2
+     ]
+    ],
+    [
+     "road",
+     1.5,
+     [
+      24,
+      34
+     ],
+     [
+      34,
+      24
+     ],
+     [
+      44,
+      8
+     ]
+    ],
+    [
+     "hedge",
+     1.2,
+     [
+      30,
+      44
+     ],
+     [
+      40,
+      46
+     ],
+     [
+      46,
+      40
+     ]
+    ],
+    [
+     "forest",
+     8,
+     46,
+     6,
+     0.7
+    ],
+    [
+     "stones",
+     10,
+     30,
+     2.6,
+     0.8
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "made",
+    "milk",
+    60
+   ],
+   [
+    "cows",
+    10
+   ]
+  ],
+  "bonus": [
+   [
+    "made",
+    "milk",
+    110
+   ]
+  ],
+  "star": [
+   [
+    "cowdead",
+    0
+   ]
+  ],
+  "raid": [
+   "wolf",
+   210.0,
+   1
+  ],
+  "events": [
+   {
+    "k": "c2_cart",
+    "at": 0.6
+   },
+   {
+    "k": "rustlers",
+    "at": 2.4
+   },
+   {
+    "k": "c2_bull",
+    "at": 1.5
+   },
+   {
+    "k": "wolves",
+    "at": 3.4
+   },
+   {
+    "k": "c2_cream",
+    "at": 4.4
+   },
+   {
+    "k": "rustlers",
+    "at": 6.4
+   }
+  ],
+  "rule": "The King's cart comes at dawn and takes what milk the village has not drunk. Feed people something else.",
+  "letter": "Dear Dairy,\n\nThe King takes a bath in milk. He has not been told that people drink it, and we would like to keep it that way.\n\nHis cart comes at dawn. It takes whatever milk there is over, so you will want to feed your own people on eggs and tell them that it is a treat. You will need ten cows. Leave two of them alone together and you will have three, and one of them will be surprised.\n\nThe wolves have also heard about the cows.\n\nThe Royal Bath Master",
+  "won": "He got in. He says it was cold, and there was a cow in it. He would like it again on Friday."
+ },
+ {
+  "name": "All Roads Lead to Muckle",
+  "icon": "ipath",
+  "gold": 420,
+  "wood": 60,
+  "stone": 40,
+  "men": 5,
+  "women": 4,
+  "cows": 2,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "inn",
+   "field",
+   "bakery",
+   "tower",
+   "market"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    12,
+    28
+   ],
+   "far": [
+    50,
+    28
+   ],
+   "den": [
+    30,
+    50
+   ],
+   "wood": 0.45,
+   "rock": 0.35,
+   "do": [
+    [
+     "marsh",
+     30,
+     28,
+     8
+    ],
+    [
+     "road",
+     1.4,
+     [
+      42,
+      28
+     ],
+     [
+      50,
+      28
+     ],
+     [
+      55,
+      28
+     ]
+    ],
+    [
+     "ridge",
+     2.1,
+     [
+      20,
+      8
+     ],
+     [
+      34,
+      14
+     ],
+     [
+      48,
+      10
+     ]
+    ],
+    [
+     "forest",
+     26,
+     42,
+     7,
+     0.7
+    ],
+    [
+     "stones",
+     10,
+     14,
+     3,
+     0.85
+    ],
+    [
+     "clear",
+     14,
+     38,
+     6
+    ],
+    [
+     "clear",
+     44,
+     30,
+     5
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "made",
+    "paths",
+    80
+   ],
+   [
+    "build",
+    "inn",
+    1
+   ],
+   [
+    "made",
+    "lodgers",
+    5
+   ]
+  ],
+  "bonus": [
+   [
+    "made",
+    "planted",
+    15
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    8
+   ]
+  ],
+  "events": [
+   {
+    "k": "c2_surveyor",
+    "at": 0.5
+   },
+   {
+    "k": "c2_shortcut",
+    "at": 2.2
+   },
+   {
+    "k": "badback",
+    "at": 3.3
+   },
+   {
+    "k": "c2_oldroad",
+    "at": 4.4
+   },
+   {
+    "k": "bandits",
+    "at": 5.4
+   },
+   {
+    "k": "merchant",
+    "at": 1.4
+   }
+  ],
+  "rule": "Paths are laid with your finger, from the Build menu. People walk faster on them, strangers included.",
+  "letter": "To the Village at the End,\n\nYou are not on the way to anywhere. A road was begun from the other end but the man laying it met a marsh, and then he met a woman, and now he keeps bees.\n\nLay eighty paces of path. It need not be straight. Ours are not. Then put up an inn at the end of it so that people have a reason to have come.\n\nIf you could plant some trees along it, the King likes something to look at while he is being sick.\n\nThe Surveyor of Roads",
+  "won": "Five people have come all the way down it, slept, and paid. One of them was lost, but he paid."
+ },
+ {
+  "name": "It Will Keep",
+  "icon": "granary",
+  "gold": 430,
+  "wood": 80,
+  "stone": 40,
+  "men": 5,
+  "women": 5,
+  "cows": 3,
+  "tame": 2,
+  "rot": 36,
+  "from": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "granary",
+   "smoke",
+   "fishing",
+   "tower"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "field"
+  ],
+  "by": 8,
+  "floor": 8,
+  "land": {
+   "start": [
+    32,
+    30
+   ],
+   "far": [
+    6,
+    32
+   ],
+   "den": [
+    52,
+    8
+   ],
+   "wood": 0.35,
+   "rock": 0.18,
+   "do": [
+    [
+     "lake",
+     46,
+     42,
+     7
+    ],
+    [
+     "road",
+     1.5,
+     [
+      32,
+      30
+     ],
+     [
+      18,
+      34
+     ],
+     [
+      6,
+      32
+     ]
+    ],
+    [
+     "clear",
+     32,
+     40,
+     6
+    ],
+    [
+     "clear",
+     22,
+     26,
+     6
+    ],
+    [
+     "forest",
+     14,
+     12,
+     8,
+     0.7
+    ],
+    [
+     "stones",
+     44,
+     24,
+     3,
+     0.8
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "meals",
+    150
+   ],
+   [
+    "build",
+    "granary",
+    1
+   ]
+  ],
+  "bonus": [
+   [
+    "build",
+    "smoke",
+    1
+   ]
+  ],
+  "star": [
+   [
+    "people",
+    16
+   ]
+  ],
+  "late": "It is spring, and there is nothing left but the turnip. Nobody will say who has been drawing faces on it.",
+  "events": [
+   {
+    "k": "c2_smell",
+    "at": 0.6
+   },
+   {
+    "k": "c2_rat",
+    "at": 2.2
+   },
+   {
+    "k": "bumper",
+    "at": 1.3
+   },
+   {
+    "k": "c2_cat",
+    "at": 3.2
+   },
+   {
+    "k": "blight",
+    "at": 2.7
+   },
+   {
+    "k": "hardfrost",
+    "at": 4.1
+   },
+   {
+    "k": "newcomer",
+    "at": 1.8
+   }
+  ],
+  "rule": "Food goes off here, a quarter of what is over at a time. What is in a granary or a smokehouse does not.",
+  "letter": "Dear Optimists,\n\nYou have been leaving pies on windowsills. We know, because a pie has been seen walking about.\n\nFood goes off. A granary stops it, and so does smoke. Rats go in the granary, cats go in after the rats, and that is as far as our plan goes.\n\nHis Majesty wants to see a hundred and fifty dinners put by before the winter is out. He will not be eating them. He finds it calming.\n\nThe Office of Leftovers",
+  "won": "A hundred and fifty dinners, and not one of them has moved."
+ },
+ {
+  "name": "The Lower Muckle Show",
+  "icon": "istar",
+  "gold": 520,
+  "wood": 100,
+  "stone": 60,
+  "men": 6,
+  "women": 6,
+  "cows": 4,
+  "tame": 3,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "sty",
+   "fold",
+   "field",
+   "bakery",
+   "mill",
+   "granary",
+   "smoke",
+   "fishing",
+   "market",
+   "inn",
+   "dairy",
+   "tower",
+   "church"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "pasture"
+  ],
+  "by": 20,
+  "land": {
+   "start": [
+    28,
+    32
+   ],
+   "far": [
+    4,
+    28
+   ],
+   "den": [
+    50,
+    46
+   ],
+   "wood": 0.38,
+   "rock": 0.2,
+   "do": [
+    [
+     "river",
+     1.8,
+     [
+      58,
+      26
+     ],
+     [
+      44,
+      28
+     ],
+     [
+      36,
+      18
+     ],
+     [
+      22,
+      16
+     ],
+     [
+      14,
+      -2
+     ]
+    ],
+    [
+     "road",
+     1.7,
+     [
+      28,
+      32
+     ],
+     [
+      16,
+      30
+     ],
+     [
+      4,
+      28
+     ]
+    ],
+    [
+     "road",
+     1.4,
+     [
+      28,
+      32
+     ],
+     [
+      34,
+      44
+     ],
+     [
+      32,
+      55
+     ]
+    ],
+    [
+     "clear",
+     28,
+     42,
+     7
+    ],
+    [
+     "clear",
+     40,
+     40,
+     7
+    ],
+    [
+     "clear",
+     16,
+     38,
+     5
+    ],
+    [
+     "stones",
+     10,
+     46,
+     3,
+     0.85
+    ],
+    [
+     "forest",
+     46,
+     50,
+     6,
+     0.7
+    ],
+    [
+     "lake",
+     8,
+     14,
+     4.5
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "people",
+    26
+   ],
+   [
+    "made",
+    "bacon",
+    42
+   ],
+   [
+    "made",
+    "coats",
+    6
+   ],
+   [
+    "made",
+    "bread",
+    40
+   ],
+   [
+    "made",
+    "guests",
+    12
+   ],
+   [
+    "mood",
+    55
+   ]
+  ],
+  "bonus": [
+   [
+    "made",
+    "flour",
+    8
+   ],
+   [
+    "made",
+    "milk",
+    30
+   ]
+  ],
+  "star": [
+   [
+    "lost",
+    0
+   ],
+   [
+    "before",
+    14
+   ]
+  ],
+  "late": "The show has been held in the next village. Their marrow won. It was not even a marrow.",
+  "raid": [
+   "wolf",
+   210.0,
+   2
+  ],
+  "levy": [
+   110,
+   4
+  ],
+  "events": [
+   {
+    "k": "c2_show1",
+    "at": 0.4
+   },
+   {
+    "k": "merchant",
+    "at": 2.4
+   },
+   {
+    "k": "c2_judge",
+    "at": 3.5
+   },
+   {
+    "k": "cutpurse",
+    "at": 4.6
+   },
+   {
+    "k": "blight",
+    "at": 2.7
+   },
+   {
+    "k": "c2_rival",
+    "at": 6.4
+   },
+   {
+    "k": "storm",
+    "at": 8.4
+   },
+   {
+    "k": "sick",
+    "at": 7.4
+   },
+   {
+    "k": "c2_marrow",
+    "at": 10.4
+   },
+   {
+    "k": "bandits",
+    "at": 9.5
+   },
+   {
+    "k": "c2_show2",
+    "at": 12.4
+   }
+  ],
+  "rule": "Everything you have learnt to make, all in one village, by the twentieth day.",
+  "letter": "ROLL UP,\n\nThe Lower Muckle Show will be held in twenty days, on you.\n\nThere will be classes for Bacon, Coats, Loaves and Being Visited. The King is judging. He has never been to a show, and thinks that he is in it.\n\nWe should like twenty-six people so that it looks as if it was popular, and they should be smiling. If they will not smile, hide the front row.\n\nThere is a prize for the best marrow, but it is the marrow.\n\nThe Show Committee (both of us)",
+  "won": "First prize for Bacon, first for Coats, and the King won Best in Show. He is wearing the rosette. Nobody else was entered."
+ }
+]

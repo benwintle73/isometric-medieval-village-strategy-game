@@ -56,7 +56,7 @@ static func fullest(s: Sim, least: int, only: Array = []) -> Site:
 	return best
 ## Once a day somebody small has a look
 static func dawn(s: Sim) -> void:
-	if not s.long: return
+	if not s.long and not s.m().has("rot"): return
 	for b in s.of("granary"):
 		if b.stock < 30: continue
 		var c := cats(s); var r := s.dice.randf()

@@ -82,11 +82,14 @@ func medals() -> void:
 static func brief(h: Hud, n: int) -> void:
 	var g: int = h.main.grade; var d := Quest.of(n, g); var was_ := Ledger.of(n)
 	var v := h._modal(600, [h.button("Not yet", Hud.PAPER, func(): back(h), "", 18), h.button("Begin", Hud.GREEN, func(): h.main.ui("quest", n), "", 22)])
-	head(h, v, n, d); v.add_child(h.fold(h.text(d.letter, 17, Hud.INK)))
+	var small := h.tall or h.H < 520.0; head(h, v, n, d)      # on a telephone what is wanted comes first, or it is never seen
+	if small: wants(h, v, d, int(was_.get("s", 0)))
+	else: v.add_child(h.fold(h.text(d.letter, 17, Hud.INK)))
 	v.add_child(h.text("How hard?", 19, Hud.INK, h.head_font))
 	v.add_child(h.seg(Quest.GRADES.map(func(q): return q.name), g, func(i): h.main.grade = i; h.main.prefs(); brief(h, n), [Hud.GREEN, Hud.BLUE, Hud.GOLD, Hud.RED][g]))
 	v.add_child(h.fold(h.text(Quest.GRADES[g].say, 15, Hud.SOFT)))
-	wants(h, v, d, int(was_.get("s", 0)))
+	if small: v.add_child(h.fold(h.text(d.letter, 17, Hud.INK)))
+	else: wants(h, v, d, int(was_.get("s", 0)))
 	if was_.size(): v.add_child(h.fold(h.text("Won %s, hardest on %s, quickest in %d days." % ["once" if was_.n == 1 else "%d times" % was_.n, Quest.GRADES[was_.g].name, was_.d], 15, Hud.SOFT)))
 ## Back to wherever it was asked from
 static func back(h: Hud) -> void:

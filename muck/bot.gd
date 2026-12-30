@@ -41,7 +41,8 @@ static func act(s: Sim) -> void:
 		if left < 1.3: save = d.levy[0]
 		elif left < 2.0: save = d.levy[0] / 2
 	for t in plan:
-		if Dream.NEED.has(t) and not Dream.is_(s, Dream.NEED[t]): continue
+		if Dream.NEED.has(t) and not Dream.is_(s, Dream.NEED[t]) and not (s.quest.size() and t in allow): continue
+		if t in d.get("ban", []): continue
 		if not t in allow and not t in D.ALWAYS and not t in D.EXTRA: continue
 		if s.gold - save < s.price_of(t): break
 		if s.wood < s.wood_of(t) or s.stone < s.stone_of(t):
@@ -68,7 +69,7 @@ static func act(s: Sim) -> void:
 	if s.long: _long(s, adults, n)
 	var goal_fight: bool = d.has("guard")
 	var army := (2 if not s.long else maxi(2, ppl / 6)) if not goal_fight else (8 if d.guard[0] == "giant" else 6)
-	if s.quest.size(): army = 6 if goal_fight else mini(army + (1 if d.has("raid") else 0), adults / 2)
+	if s.quest.size(): army = 6 if goal_fight else mini(army + ((1 + (s.hard + s.day() / 5 if Quest.chapter(s.mission) > 0 else 0)) if d.has("raid") else 0), adults / 2)
 	elif goal_fight and d.guard.size() > 1: army += 4
 	if d.goal.size() and d.goal[0][0] == "kill" and d.goal[0][1] == "wolf": army = 4
 	for tr in [["wizard", 1], ["church", 1], ["tower", mini(army, adults - 5) if plan.is_empty() or not goal_fight else 1]]:
@@ -128,7 +129,15 @@ static func _quest(s: Sim, d: Dictionary) -> Array:
 						if s.digs.size() >= 6: break
 						if s.ground(t) == Sim.GRASS: River.mark(s, t, "plant" if g[1] == "planted" else "path")
 				if g[1] == "chests" and calm: _fetch(s, "chest", n)
-				if g[1] in ["bacon", "wool", "coats"] and s.of("sty" if g[1] == "bacon" else "fold", false).is_empty(): plan.append("sty" if g[1] == "bacon" else "fold")
+				if g[1] in ["bacon", "wool", "coats"]: var pen := "sty" if g[1] == "bacon" else "fold"; if s.of(pen, false).size() < clampi(g[2] / (32 if pen == "sty" else 7), 1, 3): plan.push_front(pen)
+				if g[1] == "milk":
+					if s.of("dairy", false).is_empty(): plan.append("dairy")
+					elif s.pasture_room() == null and s.of("pasture", false).size() < 3: plan.append("pasture")
+				if g[1] == "guests" and s.of("market", false).size() < 2: plan.push_front("market")
+				if g[1] == "lodgers" and s.of("inn", false).is_empty(): plan.push_front("inn")
+				if g[1] == "flour" and s.of("mill", false).is_empty(): plan.append("mill")
+			"herd": var pen2 := "sty" if g[1] == "pig" else "fold"; if s.of(pen2, false).size() * 5 < g[2]: plan.push_front(pen2)
+			"earn": if "market" in d.build and s.of("market", false).size() < 2: plan.append("market")
 			"send":
 				var have: int = s.meals() if g[1] == "meals" else s.get(g[1]); var spare: int = have - (n * 2 if g[1] == "meals" else keep)
 				if spare > 10: Quest.send(s, g[1], spare)
@@ -136,6 +145,9 @@ static func _quest(s: Sim, d: Dictionary) -> Array:
 			"mood": s.price = 0; s.tax = 0; if s.of("flowers", false).size() < 4: plan.append("flowers")
 			"kin", "born": if s.of("hut", false).size() < mini(5, s.grown().size() / 2 + 1): plan.append("hut")
 			"item": pass
+	if "coop" in d.get("ban", []) and s.meals() < n * 3:      # no hens, so something else
+		if s.of("fishing", false).size() * 7 < n and s.near_water() and not "fishing" in d.ban: plan.push_front("fishing")
+		elif s.of("sty", false).size() * 9 < n and not "sty" in d.ban: plan.push_front("sty")
 	if s.wood < 45 and s.marks.size() < 4: s.mark_near(s.start, "wood", 5)
 	if s.stone < 25 and s.marks.size() < 6: s.mark_near(s.start, "stone", 3)
 	for g in d.star: if g[0] in ["price", "tax"]: s.set(g[0], mini(s.get(g[0]), g[1]))

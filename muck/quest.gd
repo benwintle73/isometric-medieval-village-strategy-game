@@ -14,7 +14,7 @@ const GRADES := [
 	{"name": "Normal", "say": "As the King intended, on a day when he was paying attention.", "gold": 1.0, "goods": 1.0, "time": 1.0, "raid": 1.0, "gap": 1.0, "more": 0, "mood": 0.0, "work": 1.0, "haul": 1.0, "hunger": 1.0, "wits": 0, "bad": 1.0},
 	{"name": "Hard", "say": "Less of everything, sooner. Raiders come in by whichever side nobody is watching.", "gold": 0.8, "goods": 0.8, "time": 0.88, "raid": 0.8, "gap": 0.78, "more": 1, "mood": -5.0, "work": 0.94, "haul": 0.85, "hunger": 1.08, "wits": 1, "bad": 1.25},
 	{"name": "Brutal", "say": "The King has forgotten you exist. The wolves have not.", "gold": 0.65, "goods": 0.6, "time": 0.78, "raid": 0.64, "gap": 0.6, "more": 2, "mood": -10.0, "work": 0.88, "haul": 0.7, "hunger": 1.16, "wits": 2, "bad": 1.5}]
-const MADE := {"bread": "Loaves baked", "planted": "Trees planted", "paths": "Path laid", "weds": "Weddings", "wood": "Trees felled", "stone": "Rocks broken", "bacon": "Bacon hung", "wool": "Fleeces", "coats": "Coats worn", "flour": "Sacks of flour", "milk": "Milk sold", "dug": "River dug", "chests": "Chests opened"}
+const MADE := {"bread": "Loaves baked", "planted": "Trees planted", "paths": "Path laid", "weds": "Weddings", "wood": "Trees felled", "stone": "Rocks broken", "bacon": "Bacon hung", "wool": "Fleeces", "coats": "Coats worn", "flour": "Sacks of flour", "milk": "Milk sold", "dug": "River dug", "chests": "Chests opened", "guests": "Strangers served", "lodgers": "Lodgers", "sold": "Cottages sold"}
 const GOODS := ["gold", "wood", "stone", "meals"]
 
 static var pages := {}            # number: the page, as it was written
@@ -142,7 +142,7 @@ static func paid(q: Dictionary) -> Dictionary:
 	if q.size(): q.paid += 1
 	return q
 static func _food(s: Sim, n: int) -> void:
-	var to := s.sites.filter(func(b): return b.done and b.type in ["granary", "bakery", "coop", "dairy", "pasture", "smoke", "fishing"]); if to.is_empty(): return
+	var to := s.sites.filter(func(b): return b.done and b.type in ["granary", "bakery", "coop", "dairy", "pasture", "smoke", "fishing", "sty", "fold"]); if to.is_empty(): return
 	if n > 0: to[0].stock += n; return
 	n = mini(-n, maxi(0, s.meals() - 2))      # there is always something left at the back
 	for b in to: var k := mini(n, b.stock); b.stock -= k; n -= k
@@ -159,6 +159,8 @@ static func goal(s: Sim, g: Array) -> Array:
 		"send": return [{"wood": "Wood sent", "stone": "Stone sent", "gold": "Gold sent", "meals": "Meals sent"}[g[1]], q.sent.get(g[1], 0), g[2]]
 		"last": return ["Days survived", s.day() - s.m().get("from", 0), g[1]]
 		"paid": return ["Mr Pinch paid", q.paid, g[1]]
+		"earn": return ["Gold earned", s.earned, g[1]]
+		"herd": return [{"pig": "Pigs", "sheep": "Sheep"}[g[1]], s._sort_of(g[1]).size(), g[2]]
 		"flag": return [g[2], 1 if q.got.has(g[1]) else 0, 1]
 		"kin": return ["Couples", s.grown().filter(func(u): return u.girl and u.mate >= 0).size(), g[1]]
 		# these are only ever true until they are not
@@ -171,6 +173,8 @@ static func goal(s: Sim, g: Array) -> Array:
 		"arms": return [words(g), int(q.top.get("arms", 0) <= g[1]), 1]
 	return ["", 0, 1]
 const LIMITS := ["died", "before", "lost", "cowdead", "price", "tax", "arms"]
+## Whether the King is still short of something that is only made when it is wanted
+static func after(s: Sim, k: String) -> bool: return s.quest.size() > 0 and s.m().goal.any(func(g): return g[0] == "made" and g[1] == k and not met(s, g))
 static func met(s: Sim, g: Array) -> bool: var t := s.goal_text(g); return t[1] >= t[2]
 ## The same, as an order
 static func words(g: Array) -> String:
@@ -186,10 +190,12 @@ static func words(g: Array) -> String:
 		"build": return "Build %s" % D.B[g[1]].name.to_lower() if g[2] == 1 else "Have %d: %s" % [g[2], D.B[g[1]].name.to_lower()]
 		"job": return "Train %d %s%s" % [g[2], g[1], "" if g[2] == 1 else "s"]
 		"mood": return "Get contentment to %d" % g[1]
-		"made": return {"bread": "Bake %d loaves", "planted": "Plant %d trees", "paths": "Lay %d paces of path", "weds": "Hold %d weddings", "bacon": "Hang %d rashers of bacon", "wool": "Shear %d fleeces", "coats": "Make %d coats", "flour": "Grind %d sacks of flour", "milk": "Sell %d pails of milk", "dug": "Dig %d paces of river", "chests": "Open %d chests"}[g[1]] % g[2]
+		"made": return {"bread": "Bake %d loaves", "planted": "Plant %d trees", "paths": "Lay %d paces of path", "weds": "Hold %d weddings", "bacon": "Hang %d rashers of bacon", "wool": "Shear %d fleeces", "coats": "Make %d coats", "flour": "Grind %d sacks of flour", "milk": "Sell %d pails of milk", "dug": "Dig %d paces of river", "guests": "Serve %d strangers", "lodgers": "Put up %d lodgers", "chests": "Open %d chests"}[g[1]] % g[2]
 		"send": return "Send the King %d %s" % [g[2], g[1]]
 		"last": return "Last %d days" % g[1]
 		"paid": return "Pay Mr Pinch %d times" % g[1]
+		"earn": return "Earn %d gold, all told" % g[1]
+		"herd": return "Keep %d %s" % [g[2], {"pig": "pigs", "sheep": "sheep"}[g[1]]]
 		"flag": return g[2]
 		"kin": return "%d couples with a hut each" % g[1]
 		"died": return "Nobody dies" if g[1] == 0 else "Bury no more than %d" % g[1]

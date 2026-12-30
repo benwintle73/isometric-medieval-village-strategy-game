@@ -230,7 +230,7 @@ func can_build(k: String) -> bool:
 	if k in ["gather", "river", "path", "plant"]: return k != "river" or not sim is Mirror
 	if k in sim.m().get("ban", []) and not sim.free: return false
 	if k in ["folly", "green", "inn", "jail", "mill", "granary", "smoke"]: return sim.long or k in sim.m().build
-	if Dream.NEED.has(k): return Dream.is_(sim, Dream.NEED[k])
+	if Dream.NEED.has(k): return Dream.is_(sim, Dream.NEED[k]) or not sim.long and k in sim.m().build
 	if sim is Mirror: return Realm.allowed(k)
 	if k in D.HAVOC: return false
 	return k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free

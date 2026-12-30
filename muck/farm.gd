@@ -36,7 +36,7 @@ static func live(s: Sim, c: U, dt: float) -> void:
 static func jobs(s: Sim, u: U, b: Site, add_: Callable) -> void:
 	if u.age < 9: return
 	if b.type == "sty":
-		if b.stock < 20 and fat(s, b) and u.grown() and s._claims("bacon", "b", b.id, u) < 1: add_.call(-3.0, b, {"k": "bacon", "b": b.id})
+		if b.stock < (99 if Quest.after(s, "bacon") else 20) and fat(s, b) and u.grown() and s._claims("bacon", "b", b.id, u) < 1: add_.call(-3.0, b, {"k": "bacon", "b": b.id})
 	else:
 		if (b.stock < 18 or b.raw < 6) and woolly(s, b) and s._claims("shear", "b", b.id, u) < 1: add_.call(-3.0, b, {"k": "shear", "b": b.id})
 		if b.raw >= 1 and not u.coat and s._claims("coat", "b", b.id, u) < int(b.raw): add_.call(-5.0 if s.season() >= 2 else 1.0, b, {"k": "coat", "b": b.id})

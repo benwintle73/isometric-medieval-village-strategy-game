@@ -61,6 +61,9 @@ func _lands() -> void:
 			elif not s._reach(q[1], s.start) and not p.get("cut", false): why.append(q[0] + " cannot be got to")
 		if s.den.distance_to(s.start) < 13.0: why.append("the den is too near")
 		for u in s.units: if not s.in_map(Vector2i(u.pos)) or not s.open(Vector2i(u.pos)): why.append("%s is standing in something" % u.kind)
+		for i in 4000: var t := Vector2i(i * 7919 % D.S, i * 104729 / 13 % D.S); if s.can_place("hut", t) == "" and s.sites.size() < 40: s._put("hut", t)
+		if not p.get("cut", false) and not s._reach(s.den, s.start): why.append("can be walled in with huts")
+		s = Sim.new(); s.new_game(n)
 		var room := 0; for i in 700: var t := Vector2i(s.start + Vector2.from_angle(i * 2.4) * 0.55 * sqrt(i)); if s.can_place("hut", t, true) == "": room += 1
 		if room < 60: why.append("only %d places for a hut" % room)
 		var wood := s.terrain.count(Sim.TREE); if wood < 40: why.append("%d trees" % wood)

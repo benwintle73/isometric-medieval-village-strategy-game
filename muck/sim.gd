@@ -205,10 +205,10 @@ func fed(n: int) -> int: var x := n * plenty; var i := int(x) + int(dice.randf()
 ## What everybody eats in a day, near enough
 func need() -> int: return ceili(folk().size() * 0.9)
 ## Food only keeps so long. What is over a week's worth goes off a quarter at a time, or a big village has four thousand pies and no reason to do anything
-func keeps() -> int: return jobs.filter(func(j): return j.k == "meals").reduce(func(o, j): return maxi(o, int(j.n * 1.1)), maxi(60, need() * 7)) + Stores.holds(self)
+func keeps() -> int: return (jobs.filter(func(j): return j.k == "meals").reduce(func(o, j): return maxi(o, int(j.n * 1.1)), maxi(60, need() * 7)) if long else int(m().get("rot", 1e6))) + Stores.holds(self)
 func _stale() -> void:
 	var never := Stores.smoked(self); var over := meals() - never - keeps()
-	if not long or over < 12: return
+	if not long and not m().has("rot") or over < (12 if long else 4): return
 	var off := 0
 	for s in sites: if s.stock > 3 and s.type != "smoke": var n := mini(s.stock - 3, int(ceil(float(over) * 0.25 * s.stock / maxi(1, meals() - never)))); s.stock -= n; off += n
 	if off > 0 and time > rot: rot = time + D.DAY * 8.0; note("%d meals have gone off. There is more than anybody can eat. The pigs are delighted." % off, "coin")
@@ -268,7 +268,7 @@ func new_game(n: int, sd := -1, is_free := false, forever := false) -> void:
 		while s == null and k < 80:
 			var o: Vector2i = ring[k] if k < ring.size() else Vector2i(rng.randi_range(-8, 8), rng.randi_range(-8, 8))
 			k += 1
-			s = _put(t, Vector2i(start) + o, true)
+			s = _put(t, Vector2i(start) + o if t != "fishing" else Vector2i(by_water(start + Vector2(o)) - Vector2.ONE), true)
 		if s and t == "hut": homes.append(s)
 	for i in maxi(d.men, d.women):
 		var a := _folk(false, start + Vector2(rng.randf_range(-3, 3), rng.randf_range(-1, 3))) if i < d.men else null
@@ -654,9 +654,11 @@ func can_place(type: String, t: Vector2i, early := false, clearing := false, tur
 		else:
 			for y in d.y: for x in d.x: var q := t + Vector2i(x, y); if open(q): shut_.append(q); _a.set_point_solid(q)
 			if type != "field" and open(me.door()): gates.append(me.door())
+		if quest.size() and not type in D.FLAT: for q in [Vector2i(den), Vector2i(far)]: if open(q): gates.append(q)      # and nobody walls the world out with a hen house
 		var stuck: Array = gates.filter(func(g): return not _by_foot(g))
 		if type in D.PENS: _a.fence(me, false); _a.gates = had; _a.fenced = had.size() > 0
 		for q in shut_: _a.set_point_solid(q, false)
+		if quest.size() and stuck.any(func(g): return g in [Vector2i(den), Vector2i(far)] and _by_foot(g)): return "That is the only way out of the village"
 		if stuck.any(func(g): return g == me.door() or _by_foot(g)): return "Nobody could get to the %s" % ("gate" if type in D.PENS or stuck.any(func(g): return had.has(g)) else "door")
 	if type == "mill" and not early and not Stores.fits(self, t, d): return "It has to stand right beside water"
 	if type == "fishing" and not early and _shore(Vector2(t) + Vector2.ONE).is_empty(): return "Too far from the water"

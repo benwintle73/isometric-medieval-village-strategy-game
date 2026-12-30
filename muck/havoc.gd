@@ -4,7 +4,7 @@ class_name Havoc
 const MODES := [["conquest", "Conquest", "Beat them, or befriend them. The last one with nobody left to answer to wins."], ["wealth", "Riches", "Be worth 7,500 gold and hang on to it for three minutes while everybody tries to stop you."], ["sandbox", "No end", "Nobody wins. It just goes on."]]
 const SKILL := ["Easy", "Normal", "Hard"]
 const FOOD := {"gold": ["gold", "icoin"], "wood": ["wood", "iwood"], "stone": ["stone", "istone"], "meals": ["food", "iegg"], "any": ["Anything", "ijobs"]}
-const FACE := {"raid": "iwood", "rustle": "cow", "sabotage": "iflame", "spy": "ieye", "attack": "isword", "guard": "tower", "hold": "istar", "scout": "ieye", "camp": "isword", "trade": "icoin"}
+const FACE := {"raid": "iwood", "rustle": "pasture", "sabotage": "iflame", "spy": "ieye", "attack": "isword", "guard": "tower", "hold": "istar", "scout": "ieye", "camp": "isword", "trade": "icoin"}
 static var want := {"mode": "conquest", "seats": 4, "skill": 1, "fill": true, "open": false}
 static var page := "door"        # door, solo, make, join, and once there is a lobby, that
 static var tab := 0

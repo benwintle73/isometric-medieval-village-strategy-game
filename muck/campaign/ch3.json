@@ -1,0 +1,1872 @@
+[
+ {
+  "name": "Light Fingers",
+  "icon": "jail",
+  "gold": 360,
+  "wood": 70,
+  "stone": 60,
+  "men": 5,
+  "women": 5,
+  "cows": 2,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "jail",
+   "tower",
+   "field",
+   "bakery"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    28,
+    30
+   ],
+   "far": [
+    52,
+    30
+   ],
+   "den": [
+    6,
+    10
+   ],
+   "wood": 0.4,
+   "rock": 0.25,
+   "do": [
+    [
+     "road",
+     1.6,
+     [
+      1,
+      34
+     ],
+     [
+      16,
+      30
+     ],
+     [
+      28,
+      30
+     ],
+     [
+      42,
+      28
+     ],
+     [
+      55,
+      30
+     ]
+    ],
+    [
+     "forest",
+     42,
+     44,
+     7,
+     0.7
+    ],
+    [
+     "lake",
+     14,
+     46,
+     6
+    ],
+    [
+     "stones",
+     36,
+     14,
+     3,
+     0.85
+    ],
+    [
+     "clear",
+     28,
+     40,
+     6
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "made",
+    "nicked",
+    7
+   ],
+   [
+    "people",
+    20
+   ]
+  ],
+  "bonus": [
+   [
+    "gold",
+    700
+   ]
+  ],
+  "star": [
+   [
+    "before",
+    10
+   ]
+  ],
+  "events": [
+   {
+    "k": "c3_spoons",
+    "at": 0.4
+   },
+   {
+    "k": "c3_thief",
+    "at": 1.1,
+    "every": 0.85,
+    "times": 14
+   },
+   {
+    "k": "c3_shop",
+    "at": 2.3
+   },
+   {
+    "k": "woodthief",
+    "at": 3.4
+   },
+   {
+    "k": "c3_ladder",
+    "at": 4.6
+   },
+   {
+    "k": "robbers",
+    "at": 5.5
+   }
+  ],
+  "rule": "A jail brings a constable, who catches them. A second jail brings a second one.",
+  "letter": "Dear All,\n\nPlease check your pockets. If you have still got pockets, that is one thing.\n\nYou are on the main road, and people come along it who are not entirely honest. Last week somebody stole the signpost, and now nobody knows whose fault you are.\n\nBuild a jail. A constable comes with it, and will chase anybody who runs. This includes the postman. We want seven of them behind bars, and the signpost back.\n\nYours, wherever you are,\nThe Royal Constabulary",
+  "won": "Seven in the jail. One of them turned out to be the signpost, in a hat.",
+  "by": 14,
+  "late": "The constable has given up, and somebody has stolen his chair while he was doing it."
+ },
+ {
+  "name": "Nobody Touch the Candle",
+  "icon": "iflame",
+  "gold": 460,
+  "wood": 130,
+  "stone": 40,
+  "men": 5,
+  "women": 5,
+  "cows": 3,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "tower",
+   "church"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    24,
+    26
+   ],
+   "far": [
+    46,
+    46
+   ],
+   "den": [
+    50,
+    8
+   ],
+   "wood": 0.65,
+   "rock": 0.12,
+   "do": [
+    [
+     "river",
+     1.5,
+     [
+      38,
+      -2
+     ],
+     [
+      36,
+      14
+     ],
+     [
+      42,
+      28
+     ],
+     [
+      36,
+      42
+     ],
+     [
+      40,
+      58
+     ]
+    ],
+    [
+     "forest",
+     12,
+     14,
+     8,
+     0.7
+    ],
+    [
+     "clear",
+     24,
+     26,
+     8
+    ],
+    [
+     "road",
+     1.4,
+     [
+      24,
+      26
+     ],
+     [
+      14,
+      38
+     ],
+     [
+      4,
+      46
+     ]
+    ],
+    [
+     "stones",
+     26,
+     42,
+     2.6,
+     0.8
+    ]
+   ]
+  },
+  "clime": {
+   "thirst": 1.15
+  },
+  "cut": true,
+  "goal": [
+   [
+    "last",
+    10
+   ],
+   [
+    "people",
+    22
+   ]
+  ],
+  "bonus": [
+   [
+    "send",
+    "wood",
+    90
+   ]
+  ],
+  "star": [
+   [
+    "lost",
+    0
+   ]
+  ],
+  "lose": [
+   [
+    "lost",
+    8
+   ]
+  ],
+  "lost": "There is nothing left to set fire to. Somebody has checked, with a candle.",
+  "events": [
+   {
+    "k": "c3_dry",
+    "at": 0.3
+   },
+   {
+    "k": "fire",
+    "at": 1.2
+   },
+   {
+    "k": "c3_match",
+    "at": 1.8
+   },
+   {
+    "k": "fire",
+    "at": 2.8
+   },
+   {
+    "k": "c3_hose",
+    "at": 3.4
+   },
+   {
+    "k": "storm",
+    "at": 4.3
+   },
+   {
+    "k": "fire",
+    "at": 5.5
+   },
+   {
+    "k": "c3_smoke",
+    "at": 6.2
+   },
+   {
+    "k": "fire",
+    "at": 7.3
+   },
+   {
+    "k": "fire",
+    "at": 8.2
+   }
+  ],
+  "rule": "Fires every other day. They jump to whatever is close by, so leave gaps, and ring the bell.",
+  "letter": "To Those Living in the Tinder,\n\nIt has not rained. The King's man for weather says that it may never have.\n\nEverything you own is made of straw, and somebody keeps leaving candles about. We do not know who. It is always the same candle.\n\nWhen something catches fire, ring the bell and everybody runs with a bucket. Fire jumps from one roof to the next one, so do not put them in a row, however nice it looks.\n\nLast ten days. Try to have a village at the end of them.\n\nThe Office of Buckets",
+  "won": "Ten days, and it is raining. Everybody is standing in it. Nobody has said a word. Somebody has found the candle."
+ },
+ {
+  "name": "Something Going Round",
+  "icon": "hospital",
+  "gold": 430,
+  "wood": 70,
+  "stone": 45,
+  "men": 5,
+  "women": 5,
+  "cows": 2,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "hospital",
+   "field",
+   "bakery",
+   "church",
+   "tower"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    36,
+    32
+   ],
+   "far": [
+    6,
+    20
+   ],
+   "den": [
+    8,
+    50
+   ],
+   "wood": 0.35,
+   "rock": 0.15,
+   "do": [
+    [
+     "marsh",
+     18,
+     18,
+     11
+    ],
+    [
+     "lake",
+     48,
+     12,
+     6
+    ],
+    [
+     "road",
+     1.4,
+     [
+      36,
+      32
+     ],
+     [
+      24,
+      34
+     ],
+     [
+      8,
+      24
+     ],
+     [
+      6,
+      20
+     ]
+    ],
+    [
+     "forest",
+     48,
+     46,
+     7,
+     0.7
+    ],
+    [
+     "stones",
+     26,
+     46,
+     2.8,
+     0.8
+    ],
+    [
+     "clear",
+     36,
+     42,
+     6
+    ]
+   ]
+  },
+  "clime": {
+   "mood": -4
+  },
+  "goal": [
+   [
+    "made",
+    "healed",
+    16
+   ],
+   [
+    "people",
+    20
+   ]
+  ],
+  "bonus": [
+   [
+    "build",
+    "garden",
+    1
+   ],
+   [
+    "build",
+    "flowers",
+    4
+   ]
+  ],
+  "star": [
+   [
+    "died",
+    0
+   ]
+  ],
+  "lose": [
+   [
+    "died",
+    8
+   ]
+  ],
+  "lost": "There are more people lying down for good than standing up. The doctor has stopped answering the door.",
+  "events": [
+   {
+    "k": "c3_cough",
+    "at": 0.25
+   },
+   {
+    "k": "sick",
+    "at": 1.5
+   },
+   {
+    "k": "c3_leech",
+    "at": 2.3
+   },
+   {
+    "k": "c3_spread",
+    "at": 3.0,
+    "every": 1.5,
+    "times": 6
+   },
+   {
+    "k": "c3_cure",
+    "at": 3.9
+   },
+   {
+    "k": "badback",
+    "at": 5.3
+   },
+   {
+    "k": "c3_vicar",
+    "at": 5.9
+   }
+  ],
+  "rule": "Flu spreads to whoever is standing next to it. A hospital brings a doctor.",
+  "letter": "Do Not Open This Indoors,\n\nThere is something going round. We do not know what it is. It started with a man who licked a frog for a bet, and he won, so nobody told him off.\n\nThe swamp is not helping. Build a hospital and a doctor will come with it. Ours all did the same course, which was an afternoon.\n\nMend sixteen people. Do not count one person sixteen times. We would notice, because we did that.\n\nHis Majesty's Doctor (I am lying down)",
+  "won": "Sixteen mended. The man has been told about the frog. The frog has been told about the man.",
+  "by": 14,
+  "late": "The doctor has gone home. He says he was never that sort of doctor."
+ },
+ {
+  "name": "Whose Cow Is That",
+  "icon": "pasture",
+  "gold": 400,
+  "wood": 90,
+  "stone": 45,
+  "men": 5,
+  "women": 4,
+  "cows": 5,
+  "tame": 3,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "tower",
+   "field",
+   "bakery",
+   "jail"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "pasture"
+  ],
+  "land": {
+   "start": [
+    28,
+    38
+   ],
+   "far": [
+    28,
+    6
+   ],
+   "den": [
+    28,
+    6
+   ],
+   "wood": 0.3,
+   "rock": 0.3,
+   "do": [
+    [
+     "ridge",
+     2.1,
+     [
+      -2,
+      22
+     ],
+     [
+      12,
+      24
+     ],
+     [
+      22,
+      22
+     ]
+    ],
+    [
+     "ridge",
+     2.1,
+     [
+      58,
+      20
+     ],
+     [
+      44,
+      24
+     ],
+     [
+      34,
+      22
+     ]
+    ],
+    [
+     "road",
+     1.6,
+     [
+      28,
+      38
+     ],
+     [
+      28,
+      24
+     ],
+     [
+      28,
+      6
+     ]
+    ],
+    [
+     "clear",
+     28,
+     14,
+     9
+    ],
+    [
+     "clear",
+     40,
+     38,
+     7
+    ],
+    [
+     "clear",
+     16,
+     38,
+     7
+    ],
+    [
+     "lake",
+     48,
+     50,
+     5
+    ],
+    [
+     "forest",
+     8,
+     48,
+     6,
+     0.7
+    ]
+   ]
+  },
+  "raid": [
+   "raider",
+   120.0,
+   3
+  ],
+  "goal": [
+   [
+    "kill",
+    "raider",
+    14
+   ],
+   [
+    "cows",
+    9
+   ]
+  ],
+  "bonus": [
+   [
+    "job",
+    "soldier",
+    6
+   ]
+  ],
+  "star": [
+   [
+    "cowdead",
+    0
+   ],
+   [
+    "died",
+    1
+   ]
+  ],
+  "events": [
+   {
+    "k": "c3_brand",
+    "at": 0.4
+   },
+   {
+    "k": "rustlers",
+    "at": 1.6
+   },
+   {
+    "k": "c3_hats",
+    "at": 2.8
+   },
+   {
+    "k": "c3_drovers",
+    "at": 3.7
+   },
+   {
+    "k": "rustlers",
+    "at": 4.7
+   },
+   {
+    "k": "wolves",
+    "at": 5.4
+   }
+  ],
+  "rule": "They come through the gap in the hills. So that is where to stand.",
+  "letter": "Dear Cowherds,\n\nThe people over the hill have no cows. The people over the hill have noticed that you have.\n\nThey will come down through the gap, all of them, in the daytime, with sacks. We asked how they mean to get a cow into a sack. They have asked us not to spoil it.\n\nTrain soldiers and stand them in the gap. When fourteen of them have gone home with a headache the rest will take up sheep.\n\nThe Ministry of Cows",
+  "won": "They have written to say that they never liked cows. The letter smells of sheep.",
+  "by": 18,
+  "late": "The cows have been invited over the hill, and they have accepted."
+ },
+ {
+  "name": "The Turnip Is Not Dinner",
+  "icon": "iegg",
+  "gold": 380,
+  "wood": 70,
+  "stone": 30,
+  "men": 6,
+  "women": 6,
+  "cows": 1,
+  "tame": 1,
+  "meals": 34,
+  "rot": 40,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "field",
+   "bakery",
+   "granary",
+   "smoke",
+   "fishing",
+   "tower",
+   "sty"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop"
+  ],
+  "ban": [
+   "pasture"
+  ],
+  "land": {
+   "start": [
+    30,
+    26
+   ],
+   "far": [
+    50,
+    48
+   ],
+   "den": [
+    6,
+    48
+   ],
+   "wood": 0.15,
+   "rock": 0.4,
+   "do": [
+    [
+     "sand",
+     40,
+     40,
+     9
+    ],
+    [
+     "sand",
+     16,
+     36,
+     8
+    ],
+    [
+     "lake",
+     12,
+     12,
+     5
+    ],
+    [
+     "road",
+     1.3,
+     [
+      30,
+      26
+     ],
+     [
+      42,
+      34
+     ],
+     [
+      50,
+      48
+     ]
+    ],
+    [
+     "stones",
+     44,
+     16,
+     4,
+     0.85
+    ],
+    [
+     "stones",
+     22,
+     46,
+     3,
+     0.85
+    ],
+    [
+     "forest",
+     22,
+     12,
+     4,
+     0.6
+    ]
+   ]
+  },
+  "clime": {
+   "egg": 0.62,
+   "crop": 0.8,
+   "hunger": 1.08
+  },
+  "goal": [
+   [
+    "people",
+    22
+   ],
+   [
+    "meals",
+    120
+   ]
+  ],
+  "bonus": [
+   [
+    "send",
+    "meals",
+    50
+   ]
+  ],
+  "star": [
+   [
+    "died",
+    0
+   ],
+   [
+    "before",
+    11
+   ]
+  ],
+  "events": [
+   {
+    "k": "c3_turnip",
+    "at": 0.5
+   },
+   {
+    "k": "drought",
+    "at": 1.2
+   },
+   {
+    "k": "c2_rat",
+    "at": 2.2
+   },
+   {
+    "k": "c3_hen",
+    "at": 2.9
+   },
+   {
+    "k": "blight",
+    "at": 3.7
+   },
+   {
+    "k": "c3_soupline",
+    "at": 4.5
+   },
+   {
+    "k": "row",
+    "at": 5.4
+   },
+   {
+    "k": "merchant",
+    "at": 2.6
+   }
+  ],
+  "rule": "Poor soil. Hens lay about half what they should, and wheat takes its time.",
+  "letter": "Dear Hungry,\n\nThe soil there is mostly sand, and the rest is somebody called Trevor. Nothing likes growing in it. The hens are upset, and lay when they feel up to it.\n\nThere are twelve of you and one turnip. It is a good turnip. It has been to the last three villages.\n\nGet dinner from anywhere you can. Pigs, fish, bread, all at once if need be. When there are a hundred and twenty meals on the shelf you may eat the turnip, but nobody ever wants to by then.\n\nThe Royal Larder",
+  "won": "A hundred and twenty meals. The turnip has been given a small medal and sent on to the next village.",
+  "by": 15,
+  "late": "It has come to it. Somebody has got the big pan out, and the turnip has seen them."
+ },
+ {
+  "name": "We Have Had a Meeting",
+  "icon": "ifolk",
+  "gold": 300,
+  "wood": 60,
+  "stone": 40,
+  "men": 7,
+  "women": 6,
+  "cows": 2,
+  "tame": 2,
+  "glum": 24,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "pub",
+   "playground",
+   "church",
+   "market"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    28,
+    24
+   ],
+   "far": [
+    28,
+    52
+   ],
+   "den": [
+    52,
+    50
+   ],
+   "wood": 0.35,
+   "rock": 0.2,
+   "do": [
+    [
+     "lake",
+     28,
+     40,
+     6
+    ],
+    [
+     "road",
+     1.5,
+     [
+      28,
+      24
+     ],
+     [
+      16,
+      34
+     ],
+     [
+      18,
+      46
+     ],
+     [
+      28,
+      52
+     ]
+    ],
+    [
+     "road",
+     1.3,
+     [
+      28,
+      24
+     ],
+     [
+      44,
+      14
+     ],
+     [
+      55,
+      12
+     ]
+    ],
+    [
+     "forest",
+     10,
+     12,
+     6,
+     0.7
+    ],
+    [
+     "stones",
+     46,
+     30,
+     3,
+     0.85
+    ],
+    [
+     "clear",
+     28,
+     14,
+     6
+    ]
+   ]
+  },
+  "clime": {
+   "mood": -14
+  },
+  "levy": [
+   140,
+   3
+  ],
+  "goal": [
+   [
+    "mood",
+    74
+   ],
+   [
+    "paid",
+    4
+   ],
+   [
+    "people",
+    22
+   ]
+  ],
+  "bonus": [
+   [
+    "build",
+    "playground",
+    1
+   ],
+   [
+    "build",
+    "pub",
+    1
+   ]
+  ],
+  "star": [
+   [
+    "tax",
+    0
+   ]
+  ],
+  "events": [
+   {
+    "k": "c3_demands",
+    "at": 0.4
+   },
+   {
+    "k": "row",
+    "at": 1.4
+   },
+   {
+    "k": "c3_petition",
+    "at": 2.4
+   },
+   {
+    "k": "strike",
+    "at": 3.5
+   },
+   {
+    "k": "player",
+    "at": 2.9
+   },
+   {
+    "k": "c3_effigy",
+    "at": 4.6
+   },
+   {
+    "k": "row",
+    "at": 5.6
+   }
+  ],
+  "rule": "They are cross before you start. Cheap food, no taxes, gardens and a pub all help. Mr Pinch does not.",
+  "letter": "Dear You,\n\nWe are writing on behalf of everybody. We have had a meeting. There was a list, and the list is about you.\n\nThe last one put the price of an egg up twice in a morning, and then taxed us for standing in the queue. He is in the well. He is fine. He likes it. Nobody asks him for anything.\n\nWe want it to be nice here. We cannot say what we mean by that, but we will know it when we see it, and we will let you know when we do not.\n\nEverybody (and Colin)",
+  "won": "There has been another meeting. It lasted a minute. Somebody had brought a cake, and nobody could remember what the list was."
+ },
+ {
+  "name": "They Will Not Stay Down",
+  "icon": "cemetery",
+  "gold": 520,
+  "wood": 90,
+  "stone": 70,
+  "men": 6,
+  "women": 6,
+  "cows": 2,
+  "tame": 2,
+  "dead": true,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "church",
+   "tower",
+   "field",
+   "bakery",
+   "wizard"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    16,
+    30
+   ],
+   "far": [
+    46,
+    28
+   ],
+   "den": [
+    50,
+    8
+   ],
+   "wood": 0.45,
+   "rock": 0.2,
+   "do": [
+    [
+     "forest",
+     46,
+     28,
+     11,
+     0.45
+    ],
+    [
+     "road",
+     1.4,
+     [
+      16,
+      30
+     ],
+     [
+      28,
+      26
+     ],
+     [
+      46,
+      28
+     ]
+    ],
+    [
+     "clear",
+     46,
+     28,
+     5
+    ],
+    [
+     "lake",
+     30,
+     46,
+     6
+    ],
+    [
+     "marsh",
+     30,
+     12,
+     7
+    ],
+    [
+     "stones",
+     10,
+     46,
+     3,
+     0.85
+    ],
+    [
+     "clear",
+     16,
+     20,
+     5
+    ]
+   ]
+  },
+  "guard": [
+   "crypt"
+  ],
+  "goal": [
+   [
+    "kill",
+    "crypt",
+    1
+   ],
+   [
+    "kill",
+    "zombie",
+    14
+   ]
+  ],
+  "bonus": [
+   [
+    "job",
+    "priest",
+    2
+   ]
+  ],
+  "star": [
+   [
+    "died",
+    2
+   ]
+  ],
+  "events": [
+   {
+    "k": "c3_grave",
+    "at": 0.4
+   },
+   {
+    "k": "c3_uncle",
+    "at": 1.6
+   },
+   {
+    "k": "c3_digger",
+    "at": 3.5
+   },
+   {
+    "k": "c3_uncle2",
+    "at": 4.6
+   },
+   {
+    "k": "dead",
+    "at": 2.7,
+    "every": 1,
+    "times": 14,
+    "night": true
+   }
+  ],
+  "rule": "They get up at night. Priests put them back quickest. The crypt has to be knocked down by day.",
+  "letter": "Dearly Beloved,\n\nYour churchyard has a door in it. It opens from the inside.\n\nEvery night a few of them come up and walk about. They do not do much harm, they just stand in your kitchen and look disappointed. Then they eat somebody.\n\nA priest is good. A priest can talk to them until they lie down again. When you have enough soldiers, go by daylight and knock down the crypt, and do not read the names out, because they answer.\n\nThe Bishop (behind a table)",
+  "won": "It is quiet. Somebody's uncle has asked to stay on. He is very good with the hens.",
+  "by": 14,
+  "late": "There are more of them than there are of you now. They have had a meeting, and they are keeping the vicar."
+ },
+ {
+  "name": "The Muckle Lane Irregulars",
+  "icon": "isword",
+  "gold": 560,
+  "wood": 130,
+  "stone": 80,
+  "men": 7,
+  "women": 6,
+  "cows": 3,
+  "tame": 3,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "tower",
+   "church",
+   "field",
+   "bakery",
+   "jail",
+   "hospital"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "coop",
+   "tower"
+  ],
+  "land": {
+   "start": [
+    30,
+    30
+   ],
+   "far": [
+    8,
+    8
+   ],
+   "den": [
+    8,
+    8
+   ],
+   "wood": 0.5,
+   "rock": 0.25,
+   "do": [
+    [
+     "road",
+     1.5,
+     [
+      30,
+      30
+     ],
+     [
+      18,
+      20
+     ],
+     [
+      8,
+      8
+     ]
+    ],
+    [
+     "road",
+     1.5,
+     [
+      30,
+      30
+     ],
+     [
+      44,
+      34
+     ],
+     [
+      56,
+      44
+     ]
+    ],
+    [
+     "ridge",
+     2,
+     [
+      26,
+      -2
+     ],
+     [
+      30,
+      10
+     ],
+     [
+      42,
+      14
+     ]
+    ],
+    [
+     "forest",
+     14,
+     42,
+     7,
+     0.7
+    ],
+    [
+     "lake",
+     42,
+     48,
+     5
+    ],
+    [
+     "stones",
+     46,
+     24,
+     3,
+     0.85
+    ],
+    [
+     "clear",
+     12,
+     10,
+     5
+    ]
+   ]
+  },
+  "raid": [
+   "raider",
+   110.0,
+   3
+  ],
+  "goal": [
+   [
+    "kill",
+    "raider",
+    24
+   ],
+   [
+    "people",
+    22
+   ]
+  ],
+  "bonus": [
+   [
+    "gold",
+    600
+   ]
+  ],
+  "star": [
+   [
+    "died",
+    2
+   ],
+   [
+    "before",
+    14
+   ]
+  ],
+  "events": [
+   {
+    "k": "c3_threat",
+    "at": 0.5
+   },
+   {
+    "k": "bandits",
+    "at": 1.6
+   },
+   {
+    "k": "c3_join",
+    "at": 2.5
+   },
+   {
+    "k": "robbers",
+    "at": 3.6
+   },
+   {
+    "k": "c3_ransom",
+    "at": 4.6
+   },
+   {
+    "k": "fire",
+    "at": 5.5
+   },
+   {
+    "k": "c3_chief",
+    "at": 7.2
+   }
+  ],
+  "rule": "There are more of them each time. Do not let the farmhands do the fighting.",
+  "letter": "To the Village With the Nice Cheese,\n\nThis is not from the King. It is from us. We are the Muckle Lane Irregulars, and we rob people. It is a family business.\n\nWe will be round every couple of days, and we will bring more cousins each time, because they get out of the house so little. Please leave the cheese by the gate, and a pen, because this one is running out and we have not said the bit about\n\nMa",
+  "won": "Twenty-four of them. Ma has come round in person to say it was well fought, and could she have her boys back.",
+  "by": 20,
+  "late": "Ma has moved in. She has put up curtains."
+ },
+ {
+  "name": "Acts of God",
+  "icon": "iwheel",
+  "gold": 560,
+  "wood": 150,
+  "stone": 90,
+  "men": 6,
+  "women": 6,
+  "cows": 3,
+  "tame": 2,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "church",
+   "tower",
+   "hospital",
+   "granary"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "hut",
+   "well",
+   "coop",
+   "coop"
+  ],
+  "land": {
+   "start": [
+    26,
+    30
+   ],
+   "far": [
+    50,
+    12
+   ],
+   "den": [
+    8,
+    8
+   ],
+   "wood": 0.35,
+   "rock": 0.3,
+   "do": [
+    [
+     "lake",
+     44,
+     38,
+     8
+    ],
+    [
+     "ridge",
+     2.2,
+     [
+      10,
+      20
+     ],
+     [
+      20,
+      14
+     ],
+     [
+      34,
+      12
+     ]
+    ],
+    [
+     "road",
+     1.5,
+     [
+      26,
+      30
+     ],
+     [
+      38,
+      22
+     ],
+     [
+      50,
+      12
+     ]
+    ],
+    [
+     "forest",
+     10,
+     44,
+     7,
+     0.65
+    ],
+    [
+     "stones",
+     26,
+     46,
+     4,
+     0.85
+    ],
+    [
+     "clear",
+     16,
+     30,
+     6
+    ]
+   ]
+  },
+  "goal": [
+   [
+    "build",
+    "church",
+    1
+   ],
+   [
+    "people",
+    26
+   ],
+   [
+    "last",
+    11
+   ]
+  ],
+  "bonus": [
+   [
+    "mood",
+    75
+   ]
+  ],
+  "star": [
+   [
+    "lost",
+    2
+   ]
+  ],
+  "lose": [
+   [
+    "lost",
+    12
+   ]
+  ],
+  "lost": "It has all been blown down, shaken down or burned down. The field is still there. The field is always still there.",
+  "events": [
+   {
+    "k": "c3_almanac",
+    "at": 0.4
+   },
+   {
+    "k": "storm",
+    "at": 1.4
+   },
+   {
+    "k": "quake",
+    "at": 2.7
+   },
+   {
+    "k": "c3_sign",
+    "at": 3.5
+   },
+   {
+    "k": "twister",
+    "at": 4.3
+   },
+   {
+    "k": "c3_blame",
+    "at": 5.2
+   },
+   {
+    "k": "fire",
+    "at": 6.3
+   },
+   {
+    "k": "quake",
+    "at": 7.4
+   },
+   {
+    "k": "c3_quiet",
+    "at": 8.4
+   },
+   {
+    "k": "storm",
+    "at": 9.2
+   }
+  ],
+  "rule": "Something falls out of the sky, or up out of the ground, every day or so. Rebuild what was lost.",
+  "letter": "Dear Unlucky,\n\nThe King's stargazer has looked at the sky above you, and then he went and sat under the stairs.\n\nThere will be thunder. There will be an earthquake, and there will be the thing with the tail that takes cows. Then he thinks there will be a nice day, but he had his eyes shut by then.\n\nThe Bishop says that a church would help. It is what he always says, but he has never had it hit by lightning, so there may be something in it.\n\nThe Astronomer Royal (under the stairs)",
+  "won": "It is all over. The church is standing. It is standing a few feet to the left, but it is standing."
+ },
+ {
+  "name": "The Worst Week on Record",
+  "icon": "king",
+  "gold": 640,
+  "wood": 140,
+  "stone": 100,
+  "men": 8,
+  "women": 7,
+  "cows": 4,
+  "tame": 4,
+  "build": [
+   "hut",
+   "well",
+   "coop",
+   "pasture",
+   "field",
+   "bakery",
+   "church",
+   "tower",
+   "hospital",
+   "jail",
+   "granary",
+   "smoke",
+   "market",
+   "pub",
+   "fishing",
+   "wizard"
+  ],
+  "have": [
+   "hut",
+   "hut",
+   "hut",
+   "well",
+   "well",
+   "coop",
+   "coop",
+   "pasture"
+  ],
+  "land": {
+   "start": [
+    28,
+    30
+   ],
+   "far": [
+    50,
+    50
+   ],
+   "den": [
+    8,
+    10
+   ],
+   "wood": 0.42,
+   "rock": 0.25,
+   "do": [
+    [
+     "river",
+     1.7,
+     [
+      58,
+      20
+     ],
+     [
+      44,
+      22
+     ],
+     [
+      32,
+      12
+     ],
+     [
+      18,
+      14
+     ],
+     [
+      16,
+      -2
+     ]
+    ],
+    [
+     "road",
+     1.6,
+     [
+      28,
+      30
+     ],
+     [
+      14,
+      34
+     ],
+     [
+      1,
+      36
+     ]
+    ],
+    [
+     "road",
+     1.5,
+     [
+      28,
+      30
+     ],
+     [
+      40,
+      40
+     ],
+     [
+      50,
+      50
+     ]
+    ],
+    [
+     "marsh",
+     12,
+     48,
+     7
+    ],
+    [
+     "forest",
+     44,
+     32,
+     6,
+     0.7
+    ],
+    [
+     "stones",
+     30,
+     48,
+     3.4,
+     0.85
+    ],
+    [
+     "clear",
+     24,
+     40,
+     7
+    ]
+   ]
+  },
+  "raid": [
+   "raider",
+   240.0,
+   2
+  ],
+  "cut": true,
+  "clime": {
+   "mood": -5
+  },
+  "goal": [
+   [
+    "last",
+    15
+   ],
+   [
+    "people",
+    28
+   ],
+   [
+    "mood",
+    62
+   ],
+   [
+    "made",
+    "nicked",
+    3
+   ],
+   [
+    "made",
+    "healed",
+    8
+   ],
+   [
+    "kill",
+    "raider",
+    12
+   ]
+  ],
+  "bonus": [
+   [
+    "gold",
+    800
+   ]
+  ],
+  "star": [
+   [
+    "lost",
+    3
+   ],
+   [
+    "died",
+    3
+   ]
+  ],
+  "lose": [
+   [
+    "lost",
+    15
+   ]
+  ],
+  "lost": "There is nobody left to complain to, and nothing left to complain about. It was that sort of week.",
+  "events": [
+   {
+    "k": "c3_diary",
+    "at": 0.3
+   },
+   {
+    "k": "cutpurse",
+    "at": 1.2
+   },
+   {
+    "k": "fire",
+    "at": 2.3
+   },
+   {
+    "k": "sick",
+    "at": 3.3
+   },
+   {
+    "k": "c3_monday",
+    "at": 3.9
+   },
+   {
+    "k": "c3_thief",
+    "at": 4.4,
+    "every": 1.1,
+    "times": 14
+   },
+   {
+    "k": "wolves",
+    "at": 5.2
+   },
+   {
+    "k": "storm",
+    "at": 6.3
+   },
+   {
+    "k": "strike",
+    "at": 7.4
+   },
+   {
+    "k": "c3_uncle",
+    "at": 8.4
+   },
+   {
+    "k": "bandits",
+    "at": 9.2
+   },
+   {
+    "k": "c3_spread",
+    "at": 10.3
+   },
+   {
+    "k": "quake",
+    "at": 11.3
+   },
+   {
+    "k": "c3_ma",
+    "at": 12.3
+   },
+   {
+    "k": "twister",
+    "at": 13.1
+   }
+  ],
+  "rule": "Everything, one after another, for fifteen days.",
+  "letter": "Dear Friend,\n\nWe have been keeping something from you. We put all the bad luck in a book, to see if there was a pattern, and there is. It is you.\n\nThieves, fire, flu, wolves, thunder, a strike, people who say they are your cousins, and then a whole lot more in the second week. We did try sending it somewhere else. It came back.\n\nHold on for fifteen days. If you are still there at the end of it, and people are still speaking to you, His Majesty will do something nice. He has not said what. He looked worried.\n\nThe Department of Oh Dear",
+  "won": "Fifteen days. The King has sent a medal, and the medal has arrived, and nothing has fallen on it.",
+  "by": 20,
+  "late": "It has been the worst week on record, and the record has been kept. There is a plaque.",
+  "floor": 17
+ }
+]

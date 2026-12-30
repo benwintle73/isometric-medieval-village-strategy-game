@@ -3594,5 +3594,1781 @@
     ]
    }
   ]
+ },
+ "c3_thief": {
+  "note": "There is somebody by the hen house, whistling. Nobody whistles like that for a good reason.",
+  "kind": "bad",
+  "fx": [
+   [
+    "thief",
+    1
+   ]
+  ]
+ },
+ "c3_spread": {
+  "note": "It has gone from one end of the village to the other. It stopped for a chat on the way.",
+  "kind": "bad",
+  "fx": [
+   [
+    "ill",
+    "flu",
+    2
+   ]
+  ]
+ },
+ "c3_ma": {
+  "note": "Ma's boys are back, and they have brought the big one.",
+  "kind": "bad",
+  "fx": [
+   [
+    "raider",
+    4
+   ]
+  ]
+ },
+ "c3_quiet": {
+  "note": "A nice day. Nobody trusts it.",
+  "kind": "good",
+  "fx": [
+   [
+    "mood",
+    5
+   ]
+  ]
+ },
+ "c3_spoons": {
+  "who": "The vicar, holding a fork",
+  "title": "They have had the spoons",
+  "text": "All of them. I have been eating soup with this since Tuesday. I am not a well man.",
+  "opts": [
+   {
+    "say": "Buy new spoons  -25",
+    "tip": "He cries. He has a very big bowl of soup.",
+    "fx": [
+     [
+      "gold",
+      -25
+     ],
+     [
+      "mood",
+      6
+     ]
+    ],
+    "need": {
+     "gold": 25
+    }
+   },
+   {
+    "say": "Tie a bell to everything",
+    "tip": "It takes all day, and nobody sleeps. Things get noticed.",
+    "fx": [
+     [
+      "for",
+      "work",
+      0.85,
+      0.6
+     ],
+     [
+      "gold",
+      25
+     ],
+     [
+      "mood",
+      -2
+     ]
+    ]
+   },
+   {
+    "say": "\"Drink it\"",
+    "tip": "He had not thought of that.",
+    "fx": [
+     [
+      "mood",
+      3
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_shop": {
+  "who": "A man opening his coat",
+  "title": "Would you like to buy some spoons?",
+  "text": "Lovely spoons. Church spoons. Hardly any soup on them. I cannot say where they are from but it is over there.",
+  "opts": [
+   {
+    "say": "Buy back the spoons  -40",
+    "tip": "The vicar is overcome.",
+    "fx": [
+     [
+      "gold",
+      -40
+     ],
+     [
+      "mood",
+      8
+     ]
+    ],
+    "need": {
+     "gold": 40
+    }
+   },
+   {
+    "say": "Call the constable",
+    "tip": "He runs. He leaves the coat.",
+    "fx": [
+     [
+      "thief",
+      1
+     ],
+     [
+      "gold",
+      20
+     ],
+     [
+      "note",
+      "The coat has nineteen pockets, and there was something in nearly all of them.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "\"No spoons today\"",
+    "tip": "He winks, and his other eye falls out.",
+    "fx": []
+   }
+  ]
+ },
+ "c3_ladder": {
+  "who": "A man up a ladder at your window",
+  "title": "I am cleaning it",
+  "text": "I clean windows. I have come to clean this one. You have not got any glass, so I am having to go inside to do it.",
+  "opts": [
+   {
+    "say": "Hold the ladder",
+    "tip": "Somebody has to. It could be true.",
+    "fx": [],
+    "odds": [
+     [
+      0.4,
+      [
+       [
+        "mood",
+        5
+       ],
+       [
+        "note",
+        "He has cleaned the whole house. It was filthy.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.6,
+      [
+       [
+        "gold",
+        -45
+       ],
+       [
+        "note",
+        "He has cleaned the whole house out.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "Take the ladder away  +15 wood",
+    "tip": "You have a ladder. You also have a man on your roof.",
+    "fx": [
+     [
+      "wood",
+      15
+     ],
+     [
+      "thief",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_dry": {
+  "who": "A man with a wet finger in the air",
+  "title": "It is going to be a hot one",
+  "text": "I can tell from my knee. When it is wet it aches and when it is dry it goes on fire. It was only the once, but you do not forget.",
+  "opts": [
+   {
+    "say": "Fill all the buckets",
+    "tip": "Half a day's work. The wells are nearer to hand.",
+    "fx": [
+     [
+      "for",
+      "work",
+      0.8,
+      0.5
+     ],
+     [
+      "for",
+      "thirst",
+      0.8,
+      4
+     ],
+     [
+      "note",
+      "There are sixty full buckets, and somebody has put his foot in one.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "\"Your knee is not on fire\"",
+    "tip": "It was only smoking.",
+    "fx": [
+     [
+      "mood",
+      2
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_match": {
+  "who": "A small boy, very clean on one side",
+  "title": "It was like that when I got here",
+  "text": "I only wanted to see if it would. And it would.",
+  "opts": [
+   {
+    "say": "Give him a bucket and a hat",
+    "tip": "He is a fireman now. He tells everybody.",
+    "fx": [
+     [
+      "mood",
+      7
+     ],
+     [
+      "for",
+      "work",
+      1.05,
+      2
+     ]
+    ]
+   },
+   {
+    "say": "Send him to bed",
+    "tip": "He goes. He takes a candle.",
+    "fx": [],
+    "odds": [
+     [
+      0.7,
+      [
+       [
+        "mood",
+        2
+       ]
+      ]
+     ],
+     [
+      0.3,
+      [
+       [
+        "doom",
+        "fire"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "Tell his mother",
+    "tip": "You would not wish it on anybody.",
+    "fx": [
+     [
+      "mood",
+      3
+     ],
+     [
+      "wood",
+      10
+     ],
+     [
+      "note",
+      "He has chopped ten wood, and is not allowed near it.",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_hose": {
+  "who": "Captain Hose, of the Brigade",
+  "title": "It is the latest thing",
+  "text": "It is a long bag that water comes out of. We have not worked out which end. You can have it for the season.",
+  "opts": [
+   {
+    "say": "Rent it  -50",
+    "tip": "The next few days of work go faster, and nobody is on bucket duty.",
+    "fx": [
+     [
+      "gold",
+      -50
+     ],
+     [
+      "for",
+      "work",
+      1.15,
+      3
+     ],
+     [
+      "mood",
+      4
+     ]
+    ],
+    "need": {
+     "gold": 50
+    }
+   },
+   {
+    "say": "Ask for a demonstration",
+    "tip": "He is very willing.",
+    "fx": [],
+    "odds": [
+     [
+      0.5,
+      [
+       [
+        "mood",
+        9
+       ],
+       [
+        "note",
+        "Everybody is soaked. It has been the best day of the year.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.5,
+      [
+       [
+        "meals",
+        -8
+       ],
+       [
+        "note",
+        "It went through the larder and out the other side.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "\"We like buckets\"",
+    "tip": "He understands. He misses buckets.",
+    "fx": []
+   }
+  ]
+ },
+ "c3_smoke": {
+  "who": "A baker, looking at the sky",
+  "title": "That is not mine",
+  "text": "Mine is over there, and it is brown. That one is black, and it is coming from where Mrs Pottage keeps her fat.",
+  "opts": [
+   {
+    "say": "Move the fat",
+    "tip": "It goes in the pond. The ducks shine for a week.",
+    "fx": [
+     [
+      "mood",
+      3
+     ],
+     [
+      "meals",
+      -6
+     ]
+    ]
+   },
+   {
+    "say": "Leave it to her",
+    "tip": "She has been frying for fifty years and still has one eyebrow.",
+    "fx": [],
+    "odds": [
+     [
+      0.6,
+      [
+       [
+        "meals",
+        14
+       ],
+       [
+        "note",
+        "Doughnuts. Nobody had ever seen one before.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.4,
+      [
+       [
+        "doom",
+        "fire"
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_cough": {
+  "who": "Goody Nettle, who is nearly a doctor",
+  "title": "I do not like the sound of that",
+  "text": "It is a wet one. It has a sort of whistle at the end. I had an uncle with one like it, and he could call dogs.",
+  "opts": [
+   {
+    "say": "Tie onions round everybody  -10 meals",
+    "tip": "It does not cure it. But nobody will stand near anybody.",
+    "fx": [
+     [
+      "meals",
+      -10
+     ],
+     [
+      "ill",
+      "flu",
+      1
+     ],
+     [
+      "mood",
+      -3
+     ]
+    ],
+    "need": {
+     "meals": 14
+    }
+   },
+   {
+    "say": "\"It will go by itself\"",
+    "tip": "It does. It goes to all the neighbours.",
+    "fx": [
+     [
+      "ill",
+      "flu",
+      3
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_leech": {
+  "who": "A man with a jar",
+  "title": "They are very hungry",
+  "text": "These are leeches. They take the bad blood out. They take the good blood out as well, but they are sorry about it.",
+  "opts": [
+   {
+    "say": "Hire the leeches  -40",
+    "tip": "People get better, mostly to make it stop.",
+    "fx": [
+     [
+      "gold",
+      -40
+     ],
+     [
+      "tally",
+      "healed",
+      3
+     ],
+     [
+      "mood",
+      -5
+     ],
+     [
+      "note",
+      "Three people say they feel fine. They are saying it from the roof.",
+      "good"
+     ]
+    ],
+    "need": {
+     "gold": 40
+    }
+   },
+   {
+    "say": "Let him have a lie down",
+    "tip": "He has given a lot of himself to this job.",
+    "fx": [
+     [
+      "mood",
+      3
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_cure": {
+  "who": "A pedlar, very loud",
+  "title": "Doctor Wonder's Wonder",
+  "text": "It cures the flu, the rash, warts, sadness and wood. One spoon at night. Not if you are standing near a flame.",
+  "opts": [
+   {
+    "say": "Buy a barrel  -60",
+    "tip": "It is nearly all gin.",
+    "fx": [
+     [
+      "gold",
+      -60
+     ]
+    ],
+    "need": {
+     "gold": 60
+    },
+    "odds": [
+     [
+      0.6,
+      [
+       [
+        "tally",
+        "healed",
+        3
+       ],
+       [
+        "mood",
+        9
+       ],
+       [
+        "note",
+        "Nobody is better, but nobody minds.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.4,
+      [
+       [
+        "ill",
+        "belly",
+        1
+       ],
+       [
+        "mood",
+        4
+       ],
+       [
+        "note",
+        "It has gone through the bottom of the barrel.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "say": "Use it on the wood  -20",
+    "tip": "It does cure wood.",
+    "fx": [
+     [
+      "gold",
+      -20
+     ],
+     [
+      "wood",
+      45
+     ]
+    ],
+    "need": {
+     "gold": 20
+    }
+   },
+   {
+    "say": "\"No, thank you\"",
+    "tip": "He drinks it himself, and walks into the pond.",
+    "fx": [
+     [
+      "mood",
+      4
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_vicar": {
+  "who": "The vicar, in a mask with a beak",
+  "title": "I have dressed for it",
+  "text": "The beak has herbs in. It keeps the bad air off. I have also been able to open a tin from across the room.",
+  "opts": [
+   {
+    "say": "Beaks for everybody  -15 wood",
+    "tip": "Nobody catches anything. Nobody can kiss.",
+    "fx": [
+     [
+      "wood",
+      -15
+     ],
+     [
+      "mood",
+      5
+     ],
+     [
+      "for",
+      "work",
+      0.95,
+      1
+     ]
+    ],
+    "need": {
+     "wood": 15
+    }
+   },
+   {
+    "say": "\"What is a tin?\"",
+    "tip": "He does not know either.",
+    "fx": [
+     [
+      "mood",
+      3
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_brand": {
+  "who": "A man with a hot iron",
+  "title": "You want your name on them",
+  "text": "Then if somebody has one, you can say, that is mine, and they have to say, so it is. That is the law. It has never worked.",
+  "opts": [
+   {
+    "say": "Mark the cows  -25",
+    "tip": "People bring one back that you had not lost.",
+    "fx": [
+     [
+      "gold",
+      -25
+     ],
+     [
+      "cow",
+      1
+     ],
+     [
+      "note",
+      "Somebody has brought back your cow. You have not lost a cow. Say nothing.",
+      "good"
+     ]
+    ],
+    "need": {
+     "gold": 25
+    }
+   },
+   {
+    "say": "Paint them instead",
+    "tip": "They look very smart. It is a sort of plaid.",
+    "fx": [
+     [
+      "mood",
+      6
+     ],
+     [
+      "for",
+      "work",
+      0.9,
+      0.4
+     ]
+    ]
+   },
+   {
+    "say": "Leave them plain",
+    "tip": "The cows are relieved.",
+    "fx": []
+   }
+  ]
+ },
+ "c3_hats": {
+  "who": "A cow, in a false beard",
+  "title": "That is not one of ours",
+  "text": "It came in with the others. It is walking on two legs at the back and two other legs at the front, and they are having an argument.",
+  "opts": [
+   {
+    "say": "Milk it",
+    "tip": "It confesses at once.",
+    "fx": [
+     [
+      "mood",
+      10
+     ],
+     [
+      "gold",
+      30
+     ],
+     [
+      "note",
+      "They have gone. They paid you thirty gold not to tell Ma.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Let it settle in",
+    "tip": "You could learn a great deal about them. So could they.",
+    "fx": [],
+    "odds": [
+     [
+      0.5,
+      [
+       [
+        "calm",
+        1.5
+       ],
+       [
+        "note",
+        "They have told everybody over the hill that there is nothing worth having.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.5,
+      [
+       [
+        "cowgone",
+        1
+       ],
+       [
+        "note",
+        "It has gone, and taken a friend.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_drovers": {
+  "who": "Drovers, a long way from home",
+  "title": "Have you got a field we could borrow?",
+  "text": "There are four hundred of them, and they are tired. The cows are all right. It is the men. They will not stop talking to us.",
+  "opts": [
+   {
+    "say": "Lend them the green  +65",
+    "tip": "It is not green afterwards.",
+    "fx": [
+     [
+      "gold",
+      65
+     ],
+     [
+      "mood",
+      -4
+     ]
+    ]
+   },
+   {
+    "say": "Buy two of the slow ones  -70",
+    "tip": "They are not slow. They are thinking.",
+    "fx": [
+     [
+      "gold",
+      -70
+     ],
+     [
+      "cow",
+      2
+     ]
+    ],
+    "need": {
+     "gold": 70
+    }
+   },
+   {
+    "say": "Send them over the hill",
+    "tip": "They will meet some people with sacks.",
+    "fx": [
+     [
+      "calm",
+      1.0
+     ],
+     [
+      "mood",
+      4
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_turnip": {
+  "who": "The turnip",
+  "title": "It has been looking at us",
+  "text": "We have had it on the shelf for a week. Nobody wants to be the one. It has got a sort of a face, and it is a bit like your mother.",
+  "opts": [
+   {
+    "say": "Boil it",
+    "tip": "Two dinners, eaten in silence.",
+    "fx": [
+     [
+      "meals",
+      2
+     ],
+     [
+      "mood",
+      -2
+     ]
+    ]
+   },
+   {
+    "say": "Put it in the window",
+    "tip": "People come to see it. They leave something.",
+    "fx": [
+     [
+      "mood",
+      5
+     ],
+     [
+      "gold",
+      25
+     ],
+     [
+      "note",
+      "The turnip has made twenty-five gold. It has not changed.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Bury it",
+    "tip": "Come spring there may be more of it.",
+    "fx": [
+     [
+      "for",
+      "crop",
+      1.3,
+      3
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_hen": {
+  "who": "A hen, sitting on nothing",
+  "title": "She has been told there is a shortage",
+  "text": "She is doing her best. She has laid a stone, and before that she laid a smaller hen.",
+  "opts": [
+   {
+    "say": "Be nice to them",
+    "tip": "Everybody has to sit with a hen for an hour. It works.",
+    "fx": [
+     [
+      "for",
+      "work",
+      0.85,
+      0.6
+     ],
+     [
+      "for",
+      "egg",
+      1.7,
+      1.8
+     ],
+     [
+      "note",
+      "The hens have been listened to. There are eggs everywhere.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Read them a pie recipe",
+    "tip": "It could go either way.",
+    "fx": [],
+    "odds": [
+     [
+      0.5,
+      [
+       [
+        "for",
+        "egg",
+        1.9,
+        1.2
+       ],
+       [
+        "note",
+        "Eggs. Dozens. Some of them were still being laid while we ran.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.5,
+      [
+       [
+        "for",
+        "egg",
+        0.6,
+        1.0
+       ],
+       [
+        "note",
+        "They have all gone and sat on the roof.",
+        "bad"
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_soupline": {
+  "who": "Strangers, holding bowls",
+  "title": "We heard there was a turnip",
+  "text": "We are from the village the turnip was in before. We do not want to be any trouble. We would only like to see it again.",
+  "opts": [
+   {
+    "say": "Feed them  -10 meals",
+    "tip": "Two of them stay to work.",
+    "fx": [
+     [
+      "meals",
+      -10
+     ],
+     [
+      "men",
+      1
+     ],
+     [
+      "women",
+      1
+     ],
+     [
+      "mood",
+      5
+     ]
+    ],
+    "need": {
+     "meals": 16
+    }
+   },
+   {
+    "say": "Let them see the turnip",
+    "tip": "They stand in front of it for a while, and then they go.",
+    "fx": [
+     [
+      "mood",
+      3
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_demands": {
+  "who": "A man with a list",
+  "title": "Item one",
+  "text": "Item one, eggs. Item two, the eggs again. Item three, somebody has drawn you with a beak and we would like it kept. Item four, holidays, whatever they are.",
+  "opts": [
+   {
+    "say": "Agree to all of it  -45",
+    "tip": "It costs 45 gold and a slow day. It is a start.",
+    "fx": [
+     [
+      "gold",
+      -45
+     ],
+     [
+      "mood",
+      16
+     ],
+     [
+      "for",
+      "work",
+      0.8,
+      0.8
+     ],
+     [
+      "note",
+      "They cheered. Then they asked if they could have the list back, to add to it.",
+      "good"
+     ]
+    ],
+    "need": {
+     "gold": 45
+    }
+   },
+   {
+    "say": "Agree to the beak",
+    "tip": "It goes up on the well. It is a very good likeness.",
+    "fx": [
+     [
+      "mood",
+      7
+     ]
+    ]
+   },
+   {
+    "say": "\"Item five, back to work\"",
+    "tip": "It goes very quiet.",
+    "fx": [
+     [
+      "mood",
+      -8
+     ],
+     [
+      "for",
+      "work",
+      1.15,
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_petition": {
+  "who": "A very long piece of paper",
+  "title": "We have all signed it",
+  "text": "It has a hundred and forty names. There are not a hundred and forty of us. The hens feel strongly.",
+  "opts": [
+   {
+    "say": "Read it out loud",
+    "tip": "It takes the afternoon. They had not known that they felt like that.",
+    "fx": [
+     [
+      "mood",
+      9
+     ],
+     [
+      "for",
+      "work",
+      0.85,
+      0.5
+     ]
+    ]
+   },
+   {
+    "say": "Give them a day off",
+    "tip": "Nothing gets done, and they are lovely about it.",
+    "fx": [
+     [
+      "for",
+      "work",
+      0.6,
+      0.9
+     ],
+     [
+      "mood",
+      14
+     ]
+    ]
+   },
+   {
+    "say": "Use it to light the fire",
+    "tip": "It is a very long fire.",
+    "fx": [
+     [
+      "mood",
+      -6
+     ],
+     [
+      "wood",
+      15
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_effigy": {
+  "who": "Everybody, round a bonfire",
+  "title": "It is you",
+  "text": "It is only straw. We have stuffed your other trousers. We are not cross, it is just that we have made it now, and there are sausages.",
+  "opts": [
+   {
+    "say": "Light it yourself",
+    "tip": "They have never thought so well of anybody.",
+    "fx": [
+     [
+      "mood",
+      15
+     ],
+     [
+      "meals",
+      -5
+     ],
+     [
+      "note",
+      "You gave a speech. It was about the sausages.",
+      "good"
+     ]
+    ]
+   },
+   {
+    "say": "Ask for your trousers back",
+    "tip": "They are a bit burnt.",
+    "fx": [
+     [
+      "mood",
+      4
+     ]
+    ]
+   },
+   {
+    "say": "Send in the bill  +40",
+    "tip": "They pay it. They will remember.",
+    "fx": [
+     [
+      "gold",
+      40
+     ],
+     [
+      "mood",
+      -9
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_grave": {
+  "who": "The gravedigger, out of breath",
+  "title": "There is a hand",
+  "text": "I was putting one in and there was another one coming out. I said after you, and he said no, after you. We were there for some time.",
+  "opts": [
+   {
+    "say": "Blow the lantern up bright  -20",
+    "tip": "They do not care for it. It holds them off tonight.",
+    "fx": [
+     [
+      "gold",
+      -20
+     ],
+     [
+      "calm",
+      1.0
+     ]
+    ],
+    "need": {
+     "gold": 20
+    }
+   },
+   {
+    "say": "Fill the hole in",
+    "tip": "He has sat on it. He would like to be told when he can get up.",
+    "fx": [
+     [
+      "mood",
+      3
+     ],
+     [
+      "stone",
+      -6
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_uncle": {
+  "who": "Somebody's uncle, rather grey",
+  "title": "I have come for my hat",
+  "text": "I was buried in the wrong one. I have not been able to rest. It is a bowler, and it is too small, and everybody down there has noticed.",
+  "opts": [
+   {
+    "say": "Give him his hat",
+    "tip": "He thanks you, and lies down again.",
+    "fx": [
+     [
+      "mood",
+      8
+     ],
+     [
+      "note",
+      "He has gone back. He has left twenty gold and an ear.",
+      "good"
+     ],
+     [
+      "gold",
+      20
+     ]
+    ]
+   },
+   {
+    "say": "Give him a better hat  -25",
+    "tip": "He tells the others there are hats.",
+    "fx": [
+     [
+      "gold",
+      -25
+     ],
+     [
+      "mood",
+      10
+     ],
+     [
+      "calm",
+      1.0
+     ]
+    ],
+    "need": {
+     "gold": 25
+    }
+   },
+   {
+    "say": "Scream",
+    "tip": "It is what people usually do.",
+    "fx": [
+     [
+      "mood",
+      -3
+     ],
+     [
+      "zombie",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_uncle2": {
+  "who": "The same uncle",
+  "title": "It is me again",
+  "text": "It is about the shoes.",
+  "opts": [
+   {
+    "say": "Give him the shoes",
+    "tip": "That is him dressed. That should be it.",
+    "fx": [
+     [
+      "mood",
+      6
+     ]
+    ]
+   },
+   {
+    "say": "Offer him a job",
+    "tip": "He minds the hens. They are a little afraid of him, and it does them good.",
+    "fx": [
+     [
+      "for",
+      "egg",
+      1.4,
+      3
+     ],
+     [
+      "mood",
+      2
+     ],
+     [
+      "note",
+      "He is very gentle with them. He says they are warm.",
+      "good"
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_digger": {
+  "who": "A professor with a small brush",
+  "title": "This is a marvellous skeleton",
+  "text": "It is still walking, but it is marvellous. May I follow it about? I will pay. I will not touch it. I will touch it once.",
+  "opts": [
+   {
+    "say": "Take his money  +60",
+    "tip": "He is very happy. He has lost a finger, and is studying it.",
+    "fx": [
+     [
+      "gold",
+      60
+     ]
+    ]
+   },
+   {
+    "say": "Make him dig stone",
+    "tip": "He finds 40 stone, and a small pot he will not stop talking about.",
+    "fx": [
+     [
+      "stone",
+      40
+     ],
+     [
+      "mood",
+      -2
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_threat": {
+  "who": "A boy with a note on a stick",
+  "title": "It is from Ma",
+  "text": "She says you are to leave out the cheese and nobody will get hurt. She says that if anybody does get hurt they are to put butter on it.",
+  "opts": [
+   {
+    "say": "Leave out the cheese  -14 meals",
+    "tip": "It buys two quiet days.",
+    "fx": [
+     [
+      "meals",
+      -14
+     ],
+     [
+      "calm",
+      1.6
+     ],
+     [
+      "note",
+      "The cheese has gone. There is a thank-you note.",
+      "good"
+     ]
+    ],
+    "need": {
+     "meals": 20
+    }
+   },
+   {
+    "say": "Send the boy back with a pie",
+    "tip": "He has never had a whole one before. He tells them you are all right.",
+    "fx": [
+     [
+      "meals",
+      -3
+     ],
+     [
+      "mood",
+      4
+     ],
+     [
+      "calm",
+      0.6
+     ]
+    ]
+   },
+   {
+    "say": "Send back the stick",
+    "tip": "That is a declaration of war, among sticks.",
+    "fx": [
+     [
+      "mood",
+      5
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_join": {
+  "who": "One of the Irregulars, without his sack",
+  "title": "I would like to stop",
+  "text": "I do not think I am a very good bandit. I say sorry to people. I gave a man his horse back. Ma says I take after my father, and he was a librarian.",
+  "opts": [
+   {
+    "say": "Take him in",
+    "tip": "He is strong, and terribly polite.",
+    "fx": [
+     [
+      "men",
+      1
+     ],
+     [
+      "mood",
+      4
+     ]
+    ]
+   },
+   {
+    "say": "Ask him what they are planning",
+    "tip": "He draws you a map. It is mostly horses.",
+    "fx": [
+     [
+      "calm",
+      1.2
+     ],
+     [
+      "mood",
+      1
+     ]
+    ]
+   },
+   {
+    "say": "\"It is a trick\"",
+    "tip": "He says sorry, and goes.",
+    "fx": [],
+    "odds": [
+     [
+      0.7,
+      [
+       [
+        "mood",
+        -3
+       ]
+      ]
+     ],
+     [
+      0.3,
+      [
+       [
+        "mood",
+        4
+       ],
+       [
+        "note",
+        "It was a trick. He has left his other sack.",
+        "good"
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_ransom": {
+  "who": "A note, made of cut-up bits of other notes",
+  "title": "We have got the vicar",
+  "text": "If you want him back it is 70 gold. If you do not want him back it is 90. He has started on the sermon.",
+  "opts": [
+   {
+    "say": "Pay the seventy",
+    "tip": "He is back. He thought that it was a holiday.",
+    "fx": [
+     [
+      "gold",
+      -70
+     ],
+     [
+      "mood",
+      8
+     ]
+    ],
+    "need": {
+     "gold": 70
+    }
+   },
+   {
+    "say": "Wait",
+    "tip": "He has reached the second part. It has four parts.",
+    "fx": [],
+    "odds": [
+     [
+      0.75,
+      [
+       [
+        "gold",
+        35
+       ],
+       [
+        "mood",
+        7
+       ],
+       [
+        "note",
+        "They have brought him back, with 35 gold, and asked that he never be allowed out again.",
+        "good"
+       ]
+      ]
+     ],
+     [
+      0.25,
+      [
+       [
+        "mood",
+        -5
+       ],
+       [
+        "note",
+        "They have come to complain in person.",
+        "bad"
+       ],
+       [
+        "raider",
+        2
+       ]
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_chief": {
+  "who": "Ma",
+  "title": "So you are the one",
+  "text": "I had eleven boys, and nine of them have come home with your boot on them. I have come to see the boot. It is a good boot. What do you want?",
+  "opts": [
+   {
+    "say": "\"Peace, and the signpost back\"",
+    "tip": "She thinks about it. She spits in her hand.",
+    "fx": [
+     [
+      "calm",
+      2.0
+     ],
+     [
+      "mood",
+      8
+     ]
+    ]
+   },
+   {
+    "say": "\"Dinner?\"  -10 meals",
+    "tip": "She has two helpings, and tells you where they keep the money.",
+    "fx": [
+     [
+      "meals",
+      -10
+     ],
+     [
+      "gold",
+      120
+     ]
+    ],
+    "need": {
+     "meals": 14
+    }
+   },
+   {
+    "say": "\"The other two\"",
+    "tip": "She laughs until she has to sit down. Then she sends them.",
+    "fx": [
+     [
+      "raider",
+      3
+     ],
+     [
+      "gold",
+      30
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_almanac": {
+  "who": "The stargazer's boy",
+  "title": "He says to give you this",
+  "text": "It is an almanac. He has written what is going to happen on every day. The rest of the pages just say no.",
+  "opts": [
+   {
+    "say": "Get ready  -30 wood",
+    "tip": "Everything is propped up. There is something in hand.",
+    "fx": [
+     [
+      "wood",
+      -30
+     ],
+     [
+      "for",
+      "work",
+      1.12,
+      3
+     ],
+     [
+      "mood",
+      4
+     ]
+    ],
+    "need": {
+     "wood": 30
+    }
+   },
+   {
+    "say": "Sell it  +35",
+    "tip": "A man buys it who likes sad stories.",
+    "fx": [
+     [
+      "gold",
+      35
+     ]
+    ]
+   },
+   {
+    "say": "Turn to the last page",
+    "tip": "It is a drawing of a duck. You all feel better.",
+    "fx": [
+     [
+      "mood",
+      7
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_sign": {
+  "who": "A woman pointing at a potato",
+  "title": "It is a sign",
+  "text": "Look at it. It has got a beard. It is trying to tell us something, and I think that it is trying to tell us to go and live in a hole.",
+  "opts": [
+   {
+    "say": "Dig the hole",
+    "tip": "Sixteen stone, and a very good hole.",
+    "fx": [
+     [
+      "stone",
+      40
+     ],
+     [
+      "for",
+      "work",
+      0.85,
+      0.5
+     ]
+    ]
+   },
+   {
+    "say": "Charge people to see it  +40",
+    "tip": "They come for miles. It is a very good beard.",
+    "fx": [
+     [
+      "gold",
+      40
+     ],
+     [
+      "mood",
+      3
+     ]
+    ]
+   },
+   {
+    "say": "Eat the potato",
+    "tip": "It had nothing to say.",
+    "fx": [
+     [
+      "mood",
+      -3
+     ],
+     [
+      "meals",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_blame": {
+  "who": "Everybody, looking at the goat",
+  "title": "It was fine until he came",
+  "text": "We have worked it out. Every time something falls on us, there he is. He has never once been hit. We are only saying.",
+  "opts": [
+   {
+    "say": "Give the goat a house  -20 wood",
+    "tip": "If he is that lucky then everybody should sleep near him.",
+    "fx": [
+     [
+      "wood",
+      -20
+     ],
+     [
+      "mood",
+      10
+     ]
+    ],
+    "need": {
+     "wood": 20
+    }
+   },
+   {
+    "say": "Send the goat away",
+    "tip": "He comes back in the evening. The gate does not.",
+    "fx": [
+     [
+      "mood",
+      2
+     ],
+     [
+      "wood",
+      -6
+     ]
+    ]
+   },
+   {
+    "say": "\"It is not the goat\"",
+    "tip": "They look at you instead.",
+    "fx": [
+     [
+      "mood",
+      -5
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_diary": {
+  "who": "The Department of Oh Dear",
+  "title": "We thought we should come and watch",
+  "text": "We have brought chairs. Do not mind us. We are going to put a tick when each thing happens. Would you stand a little to the left?",
+  "opts": [
+   {
+    "say": "Rent them the good seats  +50",
+    "tip": "They have a picnic. They are very excited about Tuesday.",
+    "fx": [
+     [
+      "gold",
+      50
+     ],
+     [
+      "mood",
+      -2
+     ]
+    ]
+   },
+   {
+    "say": "Give them buckets",
+    "tip": "If they are going to be here, they can help.",
+    "fx": [
+     [
+      "for",
+      "work",
+      1.12,
+      3
+     ],
+     [
+      "mood",
+      5
+     ]
+    ]
+   },
+   {
+    "say": "Stand a little to the left",
+    "tip": "Something lands where you were.",
+    "fx": [
+     [
+      "stone",
+      15
+     ],
+     [
+      "mood",
+      3
+     ]
+    ]
+   }
+  ]
+ },
+ "c3_monday": {
+  "who": "A man in bed",
+  "title": "I am not getting up",
+  "text": "I have looked out of the window. I have seen the sort of week it is. I will be here if anybody would like to join me.",
+  "opts": [
+   {
+    "say": "Join him",
+    "tip": "Everybody does. It is the best morning of the week.",
+    "fx": [
+     [
+      "for",
+      "work",
+      0.65,
+      0.5
+     ],
+     [
+      "mood",
+      14
+     ]
+    ]
+   },
+   {
+    "say": "Tip him out",
+    "tip": "He does the work of two men, crossly.",
+    "fx": [
+     [
+      "for",
+      "work",
+      1.12,
+      1
+     ],
+     [
+      "mood",
+      -4
+     ]
+    ]
+   }
+  ]
  }
 }

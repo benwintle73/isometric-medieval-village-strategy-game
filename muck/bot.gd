@@ -119,7 +119,9 @@ static func _quest(s: Sim, d: Dictionary) -> Array:
 		if Quest.met(s, g): continue
 		match g[0]:
 			"build": if s.of(g[1], false).size() < g[2]: plan.append(g[1])
-			"job": plan.append(D.TRAIN.keys().filter(func(k): return D.TRAIN[k][0] == g[1])[0]) if s.of(D.TRAIN.keys().filter(func(k): return D.TRAIN[k][0] == g[1])[0], false).is_empty() else null
+			"job":
+				var at: String = D.TRAIN.keys().filter(func(k): return D.TRAIN[k][0] == g[1])[0]
+				if s.of(at, false).is_empty(): plan.append(at)
 			"made":
 				if g[1] in ["bread", "flour"]:
 					for q in [["field", clampi(g[2] / 14, 1, 4)], ["bakery", 1]]: if s.of(q[0], false).size() < q[1]: plan.append(q[0])
@@ -134,6 +136,8 @@ static func _quest(s: Sim, d: Dictionary) -> Array:
 					if s.of("dairy", false).is_empty(): plan.append("dairy")
 					elif s.pasture_room() == null and s.of("pasture", false).size() < 3: plan.append("pasture")
 				if g[1] == "guests" and s.of("market", false).size() < 2: plan.push_front("market")
+				if g[1] == "nicked" and s.of("jail", false).is_empty(): plan.push_front("jail")
+				if g[1] == "healed" and s.of("hospital", false).is_empty(): plan.push_front("hospital")
 				if g[1] == "lodgers" and s.of("inn", false).is_empty(): plan.push_front("inn")
 				if g[1] == "flour" and s.of("mill", false).is_empty(): plan.append("mill")
 			"herd": var pen2 := "sty" if g[1] == "pig" else "fold"; if s.of(pen2, false).size() * 5 < g[2]: plan.push_front(pen2)
@@ -148,6 +152,7 @@ static func _quest(s: Sim, d: Dictionary) -> Array:
 	if "coop" in d.get("ban", []) and s.meals() < n * 3:      # no hens, so something else
 		if s.of("fishing", false).size() * 7 < n and s.near_water() and not "fishing" in d.ban: plan.push_front("fishing")
 		elif s.of("sty", false).size() * 9 < n and not "sty" in d.ban: plan.push_front("sty")
+	if Doom.hot(s).size() and not s.doom.bell: s.doom.bell = true; Doom.muster(s)
 	if s.wood < 45 and s.marks.size() < 4: s.mark_near(s.start, "wood", 5)
 	if s.stone < 25 and s.marks.size() < 6: s.mark_near(s.start, "stone", 3)
 	for g in d.star: if g[0] in ["price", "tax"]: s.set(g[0], mini(s.get(g[0]), g[1]))

@@ -14,7 +14,7 @@ const GRADES := [
 	{"name": "Normal", "say": "As the King intended, on a day when he was paying attention.", "gold": 1.0, "goods": 1.0, "time": 1.0, "raid": 1.0, "gap": 1.0, "more": 0, "mood": 0.0, "work": 1.0, "haul": 1.0, "hunger": 1.0, "wits": 0, "bad": 1.0},
 	{"name": "Hard", "say": "Less of everything, sooner. Raiders come in by whichever side nobody is watching.", "gold": 0.8, "goods": 0.8, "time": 0.88, "raid": 0.8, "gap": 0.78, "more": 1, "mood": -5.0, "work": 0.94, "haul": 0.85, "hunger": 1.08, "wits": 1, "bad": 1.25},
 	{"name": "Brutal", "say": "The King has forgotten you exist. The wolves have not.", "gold": 0.65, "goods": 0.6, "time": 0.78, "raid": 0.64, "gap": 0.6, "more": 2, "mood": -10.0, "work": 0.88, "haul": 0.7, "hunger": 1.16, "wits": 2, "bad": 1.5}]
-const MADE := {"bread": "Loaves baked", "planted": "Trees planted", "paths": "Path laid", "weds": "Weddings", "wood": "Trees felled", "stone": "Rocks broken", "bacon": "Bacon hung", "wool": "Fleeces", "coats": "Coats worn", "flour": "Sacks of flour", "milk": "Milk sold", "dug": "River dug", "chests": "Chests opened", "guests": "Strangers served", "lodgers": "Lodgers", "sold": "Cottages sold"}
+const MADE := {"bread": "Loaves baked", "planted": "Trees planted", "paths": "Path laid", "weds": "Weddings", "wood": "Trees felled", "stone": "Rocks broken", "bacon": "Bacon hung", "wool": "Fleeces", "coats": "Coats worn", "flour": "Sacks of flour", "milk": "Milk sold", "dug": "River dug", "chests": "Chests opened", "guests": "Strangers served", "lodgers": "Lodgers", "sold": "Cottages sold", "nicked": "Thieves caught", "healed": "Patients mended"}
 const GOODS := ["gold", "wood", "stone", "meals"]
 
 static var pages := {}            # number: the page, as it was written
@@ -129,14 +129,17 @@ static func begin(s: Sim) -> void:
 	s.law = {"next": 1e12, "n": 0, "caught": 0, "away": 0, "told": false}
 	s.war = {"next": 1e12, "n": 0, "told": false, "on": false, "took": 0, "gold": 0, "fell": 0}
 	if d.get("meals", 0): _food(s, d.meals)
+	if p_mood(d) > 0: for u in s.folk(): u.mood = p_mood(d)
 	for p in d.get("put", []): for i in int(p[3]): var u := s._spawn(p[0], s._near_open(Vector2(p[1], p[2]))); u.look = s.dice.randi() % 3
 	for p in d.get("chests", []): s._item("chest", s._near_open(Vector2(p[0], p[1])))
 	weather(s)
+static func p_mood(d: Dictionary) -> float: return float(d.get("glum", 0))
 static func weather(s: Sim) -> void:
 	var g := grade(s); var c := {"crop": 1.0, "egg": 1.0, "thirst": 1.0, "hunger": g.hunger, "work": g.work, "haul": g.haul, "mood": g.mood}
 	for f in s.quest.fx:
 		if f.k == "mood": c.mood += f.x
 		else: c[f.k] = c.get(f.k, 1.0) * f.x
+	for k in s.m().get("clime", {}): c[k] = c.get(k, 1.0) + s.m().clime[k] if k == "mood" else c.get(k, 1.0) * s.m().clime[k]      # what the place is like all the time
 	s.clime = c
 static func paid(q: Dictionary) -> Dictionary:
 	if q.size(): q.paid += 1
@@ -190,7 +193,7 @@ static func words(g: Array) -> String:
 		"build": return "Build %s" % D.B[g[1]].name.to_lower() if g[2] == 1 else "Have %d: %s" % [g[2], D.B[g[1]].name.to_lower()]
 		"job": return "Train %d %s%s" % [g[2], g[1], "" if g[2] == 1 else "s"]
 		"mood": return "Get contentment to %d" % g[1]
-		"made": return {"bread": "Bake %d loaves", "planted": "Plant %d trees", "paths": "Lay %d paces of path", "weds": "Hold %d weddings", "bacon": "Hang %d rashers of bacon", "wool": "Shear %d fleeces", "coats": "Make %d coats", "flour": "Grind %d sacks of flour", "milk": "Sell %d pails of milk", "dug": "Dig %d paces of river", "guests": "Serve %d strangers", "lodgers": "Put up %d lodgers", "chests": "Open %d chests"}[g[1]] % g[2]
+		"made": return {"bread": "Bake %d loaves", "planted": "Plant %d trees", "paths": "Lay %d paces of path", "weds": "Hold %d weddings", "bacon": "Hang %d rashers of bacon", "wool": "Shear %d fleeces", "coats": "Make %d coats", "flour": "Grind %d sacks of flour", "milk": "Sell %d pails of milk", "dug": "Dig %d paces of river", "guests": "Serve %d strangers", "lodgers": "Put up %d lodgers", "nicked": "Catch %d thieves", "healed": "Mend %d patients", "chests": "Open %d chests"}[g[1]] % g[2]
 		"send": return "Send the King %d %s" % [g[2], g[1]]
 		"last": return "Last %d days" % g[1]
 		"paid": return "Pay Mr Pinch %d times" % g[1]

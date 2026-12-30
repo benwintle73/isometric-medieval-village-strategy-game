@@ -682,7 +682,11 @@ func _goals() -> void:
 		var met := list.filter(func(g): var q := sim.goal_text(g); return q[1] >= q[2]).size()
 		goals.add_child(_folded(_near(list, met) + ("   %d days" % sim.days_left() if sim.days_left() >= 0 else ""), RED if sim.owed > 0 or sim.days_left() in [0, 1, 2] else CREAM, func(): unfolded = not unfolded; _goals()))
 	if not unfolded: _place_sheet(); return
-	for g in list + extra:
+	var rows: Array = list + extra; var room := maxi(3, int((H - 165.0) / 29.0)); var hid := 0      # on a low screen they stop short of the buttons: what is still to do comes first
+	if not tall and rows.size() > room:
+		var done_ := func(g) -> bool: var q := sim.goal_text(g); return q[1] >= q[2]
+		var first := rows.filter(func(g): return not done_.call(g)) + rows.filter(func(g): return done_.call(g)); hid = rows.size() - room + 1; var keep := first.slice(0, room - 1); rows = rows.filter(func(g): return g in keep)
+	for g in rows:
 		var q := sim.goal_text(g); var ok: bool = q[1] >= q[2]; var lim: bool = g[0] in Quest.LIMITS; if lim: q[0] += "" if ok else ": lost"
 		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(GREEN if ok else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))
 		if g[0] == "people": p.mouse_filter = Control.MOUSE_FILTER_STOP; p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: main.audio.play("click"); main.ui("grow"))
@@ -690,7 +694,8 @@ func _goals() -> void:
 		row.add_child(text(tx, 15, Color.WHITE, bold_font)); p.add_child(row); goals.add_child(p)
 	for g in list + extra: if g[0] == "send" and sim.goal_text(g)[1] < g[2] and (sim.meals() - 2 if g[1] == "meals" else sim.get(g[1])) > 0: var b := button("Send the %s" % g[1], GOLD, func(): main.ui("send", g[1]), "", 15, Vector2(10, 4)); b.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; goals.add_child(b)
 	var more: Array = []
-	if sim.days_left() >= 0: more.append(["Days left  %d" % sim.days_left(), sim.days_left() <= 2])
+	if hid: more.append(["and %d more" % hid, false])
+	elif sim.days_left() >= 0 and (tall or rows.size() < room): more.append(["Days left  %d" % sim.days_left(), sim.days_left() <= 2])
 	if sim.owed > 0 and not sim.free: more.append(["One payment missed", true])
 	for q in more:
 		var p := PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_horizontal = Control.SIZE_SHRINK_END if tall else Control.SIZE_SHRINK_BEGIN; p.add_theme_stylebox_override("panel", round_(RED if q[1] else Color(0.10, 0.08, 0.065, 0.82), 11, 0, Vector2(10, 3)))

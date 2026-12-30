@@ -1216,6 +1216,7 @@ func _raids(dt: float) -> void:
 	raid_t -= dt
 	if raid_t > 0: return
 	var kind: String = d.raid[0]
+	if kind == "raider" and (frac() < 0.04 or frac() > 0.45): return      # they come by daylight, or they would only turn round and go home
 	if kind == "raider": raid_t = d.raid[1]; raid_n += 1; Quest.raid(self, d.raid[2] + raid_n / 3); note(War.HERE[raid_n % War.HERE.size()] % War.name_(self), "bad", den); return
 	if kind == "mix": kind = ["wolf", "zombie"][raid_n % 2]
 	if long:      # a night off now and then, and one trouble at a time

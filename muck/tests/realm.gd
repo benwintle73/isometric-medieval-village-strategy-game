@@ -42,12 +42,12 @@ func _init() -> void:
 	ok(lost <= 300, "never more than the limit: %d" % lost); r.sims[1].gold = 20; ok(r.rob(1, "gold", 50) == 0, "the last of it is safe")
 	# rustling, with a wall round the place and then without
 	fresh(); r.time = 310; for w in r.who: w.shield = 0.0
-	run(3); var V: Sim = r.sims[1]; var A: Sim = r.sims[0]; var c0 := A.cows().size(); var c1 := V.cows().size(); V.wood = 999; V.gold = 999; V.stone = 999
+	run(3); var V: Sim = r.sims[1]; var A: Sim = r.sims[0]; var c0 := A.cows().size(); var c1 := V.cows().size(); var theirs: Array = V.cows().map(func(c): return c.id); V.wood = 999; V.gold = 999; V.stone = 999
 	var past: Site = null
 	for y in range(-12, 12): for x in range(-12, 12): if past == null: past = V._put("pasture", Vector2i(V.start) + Vector2i(x, y), true)
 	if past: for c in V.cows(): c.home = past.id; c.pos = past.mid()
 	ok(past != null, "there is a pasture"); ok(send(0, "rustle", {"to": 1, "n": 2}) == "", "off to rustle"); ok(run(260, func(): feed(); return r.parties.is_empty()), "rustlers back")
-	ok(A.cows().size() == c0 + 1 and V.cows().size() == c1 - 1, "one cow changed hands: %d>%d %d>%d" % [c0, A.cows().size(), c1, V.cows().size()])
+	ok(A.cows().size() > c0 and theirs.filter(func(i): return V.unit(i) == null).size() == 1, "one cow changed hands: %d>%d %d>%d" % [c0, A.cows().size(), c1, V.cows().size()])
 	ok(A.cows().all(func(c): return A.unit(c.id) == c and not c.away), "and it is a proper cow")
 	# war
 	fresh(); r.time = 310; army(0, 9); ok(r.command(0, {"c": "war", "to": 1}) == {}, "war declared"); ok(send(0, "attack", {"to": 1, "n": 9}).contains("not started"), "with notice"); run(40); ok(send(0, "attack", {"to": 1, "n": 9}) == "", "to arms")

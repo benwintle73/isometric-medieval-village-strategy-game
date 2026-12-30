@@ -447,7 +447,9 @@ func command(i: int, d: Dictionary) -> Dictionary:
 			elif s.plans.size() < 12 and s.in_way(k, _t(d, "t"), turn).size(): s.plan(k, _t(d, "t"), turn)
 		"walls":
 			var k: String = "gate" if d.get("k") is String and d.k == "gate" else "wall"; var n := 0
-			if d.get("ts") is Array: for t in d.ts.slice(0, 60): if t is Vector2i: e = s.place(k, t); if e == "": n += 1
+			if d.get("ts") is Array: for t in d.ts.slice(0, 60): if t is Vector2i:
+				var o := s.at(t); if k == "gate" and o and o.type == "wall" and s.short(k) == "": s.sell(o.id)      # a hole is made in it first
+				e = s.place(k, t); if e == "": n += 1
 			if n: e = ""
 		"order": out = s.order(_ids(d), _v(d, "p"), _i(d, "u"), _i(d, "s"), _i(d, "i"))
 		"train":

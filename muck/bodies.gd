@@ -30,7 +30,7 @@ func clear(u: U, p: Vector2) -> bool:
 ## Once a step, after the sim has moved them
 func ease(dt: float) -> void:
 	var here: Array = []; var cells := {}; var r2 := reach * reach
-	for u in s.units:
+	for u in s.all_units():
 		if not solid(u) or u.pos.distance_squared_to(near_) > r2: off.erase(u.id); continue
 		here.append(u); var q := shape(u); var r: float = q[0] + 0.28 + ROOM; var c := at(u); var a: Vector2 = c + u.face * q[1]; var b: Vector2 = c - u.face * q[2]
 		for y in range(floori(minf(a.y, b.y) - r), floori(maxf(a.y, b.y) + r) + 1):

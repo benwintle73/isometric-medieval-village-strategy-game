@@ -9,6 +9,10 @@ var audio := Audio.new()
 var icons := Icons.new()
 var hud: Hud
 var cloud: Cloud
+var net := Net.new()             # Havoc Mode, and everybody in it
+var land_n := 0
+var line: Array = []             # the wall being drawn
+var line_bad := {}
 var speed := 3               # 0 stopped, then a place in PACE
 var last_speed := 3
 var pace := 3                # the one they chose, kept for next time
@@ -73,10 +77,14 @@ func _ready() -> void:
 	if OS.has_environment("MUCK_ALL"): unlocked = int(OS.get_environment("MUCK_ALL")) if OS.get_environment("MUCK_ALL") != "1" else D.M.size() - 1
 	add_child(icons); add_child(view); add_child(audio)
 	cloud = Cloud.new(self); add_child(cloud)
-	hud = Hud.new(self); add_child(hud)
+	hud = Hud.new(self); add_child(hud); add_child(net)
+	net.lobby_changed.connect(func(): if screen == "havoc": Havoc.door(hud)); net.began.connect(func(): start(0, net.mirror)); net.trouble.connect(_trouble)
 	get_window().size_changed.connect(resize)
 	resize(); audio.fetch(hud.phone); title()
 	if OS.has_feature("web") and JavaScriptBridge.eval("navigator.standalone === true", true): hud.inset = 24.0
+	if OS.has_feature("web"):
+		var code = JavaScriptBridge.eval("window.muckCode ? window.muckCode() : ''", true); if code: ui("havoc"); Havoc._join.call_deferred(hud, str(code))
+		share_cb = JavaScriptBridge.create_callback(func(_a: Array): hud.say("Copied. Paste it to them.", "good"); if screen == "havoc": Havoc.told = "Copied. Paste it to them."; Havoc.door(hud)); JavaScriptBridge.get_interface("window").muckShared = share_cb
 	if OS.has_feature("web"): pad_cb = JavaScriptBridge.create_callback(func(a: Array): pad(str(a[0]), float(a[1]), float(a[2]))); JavaScriptBridge.get_interface("window").muckPad(pad_cb)
 
 func resize() -> void:
@@ -92,6 +100,7 @@ func _redo() -> void:
 	match screen:
 		"title": hud.title(_has_save()); _title_cam()
 		"campaign": hud.campaign(unlocked)
+		"havoc": Havoc.door(hud); _title_cam()
 		"play":
 			var was: String = hud.tab
 			hud.play_frame(sim); _reopen(); _zoom_fit()
@@ -106,6 +115,7 @@ static func whole(p: String) -> PackedByteArray:
 func prefs() -> void:
 	var c := ConfigFile.new(); c.set_value("me", "unlocked", unlocked); c.set_value("me", "parts", 2); c.set_value("me", "maureen", her); c.set_value("me", "pace2", pace); c.set_value("me", "calm", Doom.off); c.set_value("me", "music", audio.music); c.set_value("me", "sound", audio.sound); c.save(PREFS)
 func save() -> void:
+	if sim is Mirror: net.rest(); return
 	if screen != "play" or sim == null or (sim.result != "" and not sim.free): return
 	var k := SAVE if not sim.long else SAVE2; var f := FileAccess.open(k + ".new", FileAccess.WRITE)
 	if f == null: return
@@ -128,6 +138,7 @@ func _notification(what: int) -> void:
 
 func title() -> void:
 	screen = "title"; reset_ui()
+	if net.how != "": net.leave()
 	var s := Sim.new(); s.new_game(4, 59); s.gold = 9999
 	for k in ["wizard", "church", "tower", "bakery", "hut", "field", "pasture"]:
 		for i in 300:
@@ -149,11 +160,11 @@ func start(n: int, s: Sim = null, forever := false) -> void:
 	frisky.clear(); busy = 0.0
 	reset_ui(); screen = "play"; ended = false
 	if sim: sim.bodies.s = null      # the two hold on to each other, and neither would ever go
-	if s: sim = s
+	if s: sim = s; if s is Mirror: land_n = s.land_n
 	else: sim = Sim.new(); sim.new_game(n, randi() % 100000 if forever else -1, false, forever); Maureen.after(sim, her)
 	view.show_sim(sim); hud.play_frame(sim); _zoom_fit(); view.zoom = view.want_zoom * 1.5; speed = pace; save_t = 30
 func _zoom_fit() -> void: view.want_zoom = 44.0 if hud.tall else (28.0 if hud.phone else 32.0)
-func reset_ui() -> void: gathering = false; river = ""; bridge = Vector2i(-1, -1); moving = false; _let_go(); stroke = Vector2(-1, -1); picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
+func reset_ui() -> void: line = []; line_bad = {}; gathering = false; river = ""; bridge = Vector2i(-1, -1); moving = false; _let_go(); stroke = Vector2(-1, -1); picked = []; site_id = -1; placing = ""; spell = ""; pressed = false; fingers = {}; view.picked = []; view.show_ghost("", Vector2i.ZERO, true)
 
 # ------------------------------------------------------------------ every frame
 
@@ -181,8 +192,11 @@ func _process(dt: float) -> void:
 	_ease(minf(dt, 0.25))
 	dt = minf(dt, 0.1)
 	if sim == null: return
-	var stop: bool = screen == "play" and (speed == 0 or hud.modal != null)
-	var gs: float = 0.0 if stop else PACE[speed]
+	var many := sim is Mirror      # nobody can stop it, because it is not only theirs
+	if screen in ["havoc", "title"]: D.S = 56      # the village behind the lobby
+	if many and sim.land_n != land_n: land_n = sim.land_n; view.show_sim(sim)
+	var stop: bool = not many and screen == "play" and (speed == 0 or hud.modal != null)
+	var gs: float = 0.0 if stop else (1.0 if many else PACE[speed])
 	if screen == "campaign": gs = 0.0
 	acc += dt * gs
 	var n := 0
@@ -190,7 +204,7 @@ func _process(dt: float) -> void:
 	if n == 5: acc = 0
 	for e in sim.events: _event(e)
 	sim.events.clear()
-	if screen == "title": view.want_focus = sim.start + Vector2(cos(view.clock * 0.05), sin(view.clock * 0.05)) * 2.0; if sim.frac() > 0.55: sim.time = 6.0
+	if screen == "title" or screen == "havoc": view.want_focus = sim.start + Vector2(cos(view.clock * 0.05), sin(view.clock * 0.05)) * 2.0; if sim.frac() > 0.55: sim.time = 6.0
 	view.visible = screen != "campaign"
 	if screen == "play":
 		_keys(dt)
@@ -319,6 +333,7 @@ func _party(e: Dictionary) -> void:
 func _event(e: Dictionary) -> void:
 	view.event(e)
 	if screen != "play": return
+	if sim is Mirror: Havoc.tell(hud, e)
 	var near := func(p: Vector2) -> float: return clampf(1.25 - p.distance_to(view.focus) / 24.0, 0.0, 1.0)
 	match e.e:
 		"say":
@@ -414,7 +429,9 @@ func _event(e: Dictionary) -> void:
 # ------------------------------------------------------------------ what the buttons ask for
 
 func ui(what: String, v = null) -> void:
+	if sim is Mirror and screen == "play" and Havoc.does(self, what, v): return
 	match what:
+		"havoc": screen = "havoc"; reset_ui(); Havoc.page = "door"; Havoc.told = ""; Havoc.door(hud); _title_cam()
 		"campaign": save(); screen = "campaign"; reset_ui(); hud.campaign(unlocked)
 		"title": title()
 		"continue":
@@ -627,7 +644,7 @@ func _mouse_free() -> bool: return get_viewport().gui_get_hovered_control() == n
 
 func under(p: Vector2, not_us := false) -> Dictionary:
 	var best := {}; var bd := (30.0 if touch else 24.0)
-	for u in sim.units:
+	for u in sim.all_units():
 		if not u.alive or not view.puppets.has(u.id) or not view.puppets[u.id].visible or not sim.seen(Vector2i(u.pos)): continue
 		var h: float = {"giant": 1.6, "nest": 0.8, "crypt": 0.9, "camp": 0.9, "wasp": 1.1}.get(u.kind, 0.5)
 		var big: float = {"giant": 1.9, "nest": 1.8, "crypt": 2.2, "camp": 2.4, "cow": 1.2, "wolf": 1.5, "wasp": 1.5, "zombie": 1.4}.get(u.kind, 1.0)
@@ -642,6 +659,7 @@ func under(p: Vector2, not_us := false) -> Dictionary:
 			var o: Vector3 = view.cam.project_ray_origin(p); var r: Vector3 = view.cam.project_ray_normal(p); var g: Vector3 = o + r * ((h - o.y) / r.y)
 			var s := sim.at(Vector2i(Vector2(g.x, g.z).floor()))
 			if s and (h == 0.0 or not s.type in D.FLAT): return {"s": s}
+			if s == null and sim.homes.size(): s = sim.neighbour(Vector2i(Vector2(g.x, g.z).floor())); if s: return {"n": s}
 		for h in [0.0, 0.7, 1.3]:
 			var o: Vector3 = view.cam.project_ray_origin(p); var r: Vector3 = view.cam.project_ray_normal(p); var g: Vector3 = o + r * ((h - o.y) / r.y)
 			var t := Vector2i(Vector2(g.x, g.z).floor()); var kind := sim.res_at(t)
@@ -655,16 +673,19 @@ func _tap(p: Vector2) -> void:
 	elif spell != "": _aim(p)
 	elif gathering: _mark(p)
 	elif river == "bridge": _tap_bridge(p)
+	elif river in D.WALLS: line = []; _draw_wall(p); _wall_up()
 	elif river != "":
 		var t := Vector2i(view.ground_at(p).floor())
-		if sim.digs.has(t): River.mark(sim, t, river, false); audio.play("click")
+		if sim.digs.has(t): _dig(t, false); audio.play("click")
 		else:
-			var e := River.mark(sim, t, river); audio.play("pick" if e == "" else "bad")
+			var e := _dig(t); audio.play("pick" if e == "" else "bad")
 			if e != "": hud.say(e + ".", "bad")
 	else:
 		var h := under(p)
+		if h.has("n") and picked.is_empty(): audio.play("click"); reset_ui(); Havoc.who(hud, h.n.team); return
+		if h.has("u") and h.u.team >= 0 and h.u.kind != "raider" and picked.is_empty(): audio.play("click"); Havoc.stranger(hud, h.u); return
 		if picked.size() and picked_units().all(func(u): return u.kind == "folk"):      # somebody is chosen, so this is where they go
-			if h.has("u") and h.u.kind == "folk" and not (picked.size() == 1 and sim.courts(sim.unit(picked[0]), h.u)): _choose(h.u); return
+			if h.has("u") and h.u.kind == "folk" and h.u.team < 0 and not (picked.size() == 1 and sim.courts(sim.unit(picked[0]), h.u)): _choose(h.u); return
 			_order(p); return
 		if h.has("u") and h.u.kind in D.BEASTS: _chase(h.u)
 		elif h.has("u"): _choose(h.u)
@@ -725,12 +746,30 @@ func _drag_bridge(was: Vector2, p: Vector2) -> void:
 func _drop() -> void:
 	var o := lift; _let_go()
 	if o.has("at") and not Span.whole(sim, bridge).has(o.at): _shift(o.at)
+func _dig(t: Vector2i, on := true) -> String:
+	var e := River.mark(sim, t, river, on); if e == "" and sim is Mirror: sim._ask({"c": "dig", "k": river, "t": t, "on": on})
+	return e
+## A wall goes up where it was drawn, once the finger lifts
+func _draw_wall(p: Vector2) -> void:
+	var g := view.ground_at(p); var from := stroke if stroke.x >= 0 and line.size() else g; stroke = g; var n := 0; var last := line.back() as Vector2i if line.size() else Vector2i(g.floor())
+	for i in range(0, int(from.distance_to(g) * 4.0) + 1):
+		var a := Vector2i(from.lerp(g, i / maxf(1.0, floorf(from.distance_to(g) * 4.0))).floor()); if line.has(a) or line.size() >= 60: continue
+		if last.x != a.x and last.y != a.y and river == "wall": var c := Vector2i(a.x, last.y); if not line.has(c): line.append(c)      # no cutting corners: raiders are thin
+		if river == "gate" and line.size(): line.clear(); line_bad.clear()
+		line.append(a); last = a; n += 1
+	for a in line: if not line_bad.has(a) and sim.can_place(river, a, true) != "" and not (river == "gate" and sim.at(a) and sim.at(a).type == "wall"): line_bad[a] = true
+	if n: audio.play("pick", 0.3); Havoc.live(hud)
+func _wall_up() -> void:
+	var ts := line.filter(func(a): return not line_bad.has(a)); if ts.size(): sim._ask({"c": "walls", "k": river, "ts": ts}); audio.play("place")
+	elif line.size(): audio.play("bad", 0.6); hud.say(sim.can_place(river, line[0]) + ".", "bad")
+	line = []; line_bad = {}; stroke = Vector2(-1, -1)
 ## Drawn with a finger, or with the button held down
 func _draw_river(p: Vector2) -> void:
+	if river in D.WALLS: _draw_wall(p if line.size() else press_at); return
 	var g := view.ground_at(p); var from := stroke if stroke.x >= 0 else view.ground_at(press_at); stroke = g; var n := 0
 	for i in range(0, int(from.distance_to(g) * 3.0) + 1):
 		var a := Vector2i(from.lerp(g, i / maxf(1.0, floorf(from.distance_to(g) * 3.0))).floor())
-		if not sim.digs.has(a) and River.mark(sim, a, river) == "": n += 1
+		if not sim.digs.has(a) and _dig(a) == "": n += 1
 	if n: audio.play("pick", 0.35)
 func _mark(p: Vector2) -> void:
 	var h := under(p)
@@ -850,11 +889,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			if fingers.size() == 1:
 				pressed = true; moved = false; held = false; stroke = Vector2(-1, -1); press_at = e.position; press_t = Time.get_ticks_msec() / 1000.0
 				dragging_ghost = placing != "" and view.on_screen(Vector3(ghost_float.x, 0.5, ghost_float.y)).distance_to(e.position) < 75
-			else: _let_go(); moved = true; dragging_ghost = false; var f := fingers.values(); pinch = f[0].distance_to(f[1])
+			else: _let_go(); line = []; line_bad = {}; moved = true; dragging_ghost = false; var f := fingers.values(); pinch = f[0].distance_to(f[1])
 		else:
 			fingers.erase(e.index)
 			if fingers.is_empty():
 				if lifted: _drop()
+				elif line.size(): _wall_up()
 				elif pressed and not moved and not held: _tap(e.position)
 				pressed = false; dragging_ghost = false
 	elif e is InputEventScreenDrag and fingers.has(e.index):
@@ -882,6 +922,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				if e.pressed: pressed = true; moved = false; stroke = Vector2(-1, -1); press_at = e.position; boxing = placing == "" and spell == "" and not gathering and river == ""
 				elif pressed and moved and river != "":
 					if lifted: _drop()
+					if line.size(): _wall_up()
 					pressed = false; stroke = Vector2(-1, -1)
 				elif pressed:
 					pressed = false; hud.over.frame = Rect2()
@@ -912,10 +953,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMagnifyGesture: view.want_zoom = clampf(view.want_zoom / e.factor, 13, 74)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_SPACE:
+			KEY_SPACE when not sim is Mirror:
 				if speed > 0: last_speed = speed; speed = 0
 				else: speed = last_speed
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: pace = e.keycode - KEY_0; speed = pace; last_speed = pace; prefs()
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5 when not sim is Mirror: pace = e.keycode - KEY_0; speed = pace; last_speed = pace; prefs()
 			KEY_EQUAL, KEY_KP_ADD: view.want_zoom = clampf(view.want_zoom * 0.8, 13, 74)
 			KEY_MINUS, KEY_KP_SUBTRACT: view.want_zoom = clampf(view.want_zoom * 1.25, 13, 74)
 			KEY_ESCAPE:
@@ -929,3 +970,24 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M: ui("tab", "map")
 			KEY_E: ui("tab", "army")
 			KEY_G: ui("tab", "money")
+
+# ------------------------------------------------------------------ Havoc Mode
+
+func _trouble(t: String, fatal: bool) -> void:
+	if screen == "play" and sim is Mirror:
+		if not fatal: hud.say(t, "bad"); return
+		title(); ui("havoc")
+	elif screen != "havoc": return
+	if fatal: net.leave()
+	Havoc.told = t if t.ends_with(".") or t.ends_with("?") else t + "."; Havoc.door(hud)
+## A line of typing. On the web it is the page that asks, because a telephone will not bring its keyboard out for anything else
+var ask_cb
+var share_cb
+func ask(what: String, now: String, most: int, f: Callable) -> void:
+	if OS.has_feature("web"):
+		ask_cb = JavaScriptBridge.create_callback(func(a: Array): f.call(str(a[0]))); JavaScriptBridge.get_interface("window").muckAsk(what, now, most, ask_cb); return
+	var e := LineEdit.new(); var done := func(): var t := e.text; hud.shut(); f.call(t)
+	var v := hud._modal(380, [hud.button("Done", Hud.GREEN, done, "", 20)]); v.add_child(hud.text(what, 25, Hud.INK, hud.head_font)); e.text = now; e.max_length = most; v.add_child(e); e.text_submitted.connect(func(_t): done.call()); e.grab_focus.call_deferred()
+func share(code: String) -> void:
+	if OS.has_feature("web"): JavaScriptBridge.get_interface("window").muckShare(code)
+	else: DisplayServer.clipboard_set(code)

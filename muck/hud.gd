@@ -134,15 +134,16 @@ func play_frame(s: Sim) -> void:
 		root.add_child(when)
 	right = box(false, 6); root.add_child(right)
 	var dial := Dial.new(); dial.hud = self; right.add_child(dial)
-	for q in [["speed", 48], ["menu", 48]]:
+	for q in ([["menu", 48]] if s is Mirror else [["speed", 48], ["menu", 48]]):
 		var b := Glyph.new(); b.kind = q[0]; b.hud = self; b.custom_minimum_size = Vector2(q[1], 44); right.add_child(b); chips[q[0]] = b
 		_glyph_style(b); b.pressed.connect(func(): main.audio.play("click"); main.ui(q[0]))
 	goals = box(true, 4); root.add_child(goals)
 	news = box(true, 5); root.add_child(news)
 	hint = button("", GOLD, func(): main.ui("hint", hint_do), "", 15 if phone else 16, Vector2(12, 6)); hint.visible = false; root.add_child(hint)
 	dock = box(false, 10); root.add_child(dock)
-	for d in [["build", "Build", "ihammer", GREEN], ["money", "Money", "icoin", GOLD], ["map", "Map", "imap", BLUE], ["army", "Army", "isword", RED]]:
-		var b := button("", d[3], func(): main.ui("tab", d[0]), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(76, 70) if phone else Vector2(84, 78)
+	if s is Mirror: dock.add_theme_constant_override("separation", 6)
+	for d in [["build", "Build", "ihammer", GREEN], ["money", "Money", "icoin", GOLD], ["map", "Map", "imap", BLUE], ["army", "Army", "isword", RED]] + ([["them", "Rivals", "tower", PLUM]] if s is Mirror else []):
+		var b := button("", d[3], func(): main.ui("tab", d[0]), "", 16, Vector2(4, 4)); b.custom_minimum_size = Vector2(70 if s is Mirror else 76, 70) if phone else Vector2(84, 78)
 		var v := box(true, 0); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_child(v); v.add_child(pic(d[2], 34 if phone else 40))
 		var l := text(d[1], 16, INK, head_font); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l); dock.add_child(b); chips["d_" + d[0]] = b
 	mid = Glyph.new(); mid.kind = "mid"; mid.hud = self; mid.name = "Middle"; mid.custom_minimum_size = Vector2(52, 50); mid.tooltip_text = "Back to the middle of the village"; _glyph_style(mid); mid.pressed.connect(func(): main.ui("middle")); root.add_child(mid)
@@ -218,7 +219,7 @@ func _head(v: Control, s: String, sub := "") -> void:
 	h.add_child(_x())
 
 ## Four to a page or so, and no sliding about. Anything not named here turns up under Homes
-const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "mill", "granary", "smoke", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "jail", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "path", "plant", "flowers", "garden", "green", "folly"]]]
+const SHELF := [["Homes", ["hut", "well", "church", "hospital", "cemetery"]], ["Food", ["field", "bakery", "mill", "granary", "smoke", "coop", "pasture", "sty", "fold", "dairy", "fishing"]], ["Trade", ["market", "inn", "pub", "gym", "beauty", "barber", "playground"]], ["Guard", ["tower", "wall", "gate", "watch", "post", "jail", "wizard", "kennel", "stable", "cot"]], ["Land", ["gather", "river", "path", "plant", "flowers", "garden", "green", "folly"]]]
 const ONCE := ["folly", "green"]
 var shelf := "Homes"
 var told := ""
@@ -226,15 +227,17 @@ func shelf_of(k: String) -> String:
 	for g in SHELF: if k in g[1]: return g[0]
 	return "Homes"
 func can_build(k: String) -> bool:
-	if k in ["gather", "river", "path", "plant"]: return true
+	if k in ["gather", "river", "path", "plant"]: return k != "river" or not sim is Mirror
 	if k in ["folly", "green", "inn", "jail", "mill", "granary", "smoke"]: return sim.long
 	if Dream.NEED.has(k): return Dream.is_(sim, Dream.NEED[k])
+	if sim is Mirror: return Realm.allowed(k)
+	if k in D.HAVOC: return false
 	return k in sim.m().build or k in D.ALWAYS or k in D.EXTRA or sim.free
 func open_build(on := "") -> void:
 	var again := tab == "build" and sheet.visible; var want_: String = advice(sim, main.touch)[1]
 	if on != "": shelf = on
 	elif not again and want_ != told and want_.begins_with("place:"): told = want_; shelf = shelf_of(want_.trim_prefix("place:"))      # open where the hint is pointing, once
-	var fine: Array = (["gather", "river", "path", "plant"] + D.BUILD).filter(can_build); var most := 0; var full: Array = []
+	var fine: Array = (["gather", "river", "path", "plant"] + D.BUILD + D.HAVOC).filter(can_build); var most := 0; var full: Array = []
 	for g in SHELF:
 		var n := fine.filter(func(k): return shelf_of(k) == g[0]).size(); most = maxi(most, n)
 		if n > 0: full.append(g[0])
@@ -251,6 +254,7 @@ func _carded(k: String, there: Site) -> void:
 	if there: main.go(there.mid()); main.pick_site(there)
 	elif k in ["path", "plant"]: main.ui("river", k)
 	elif k in ["gather", "river"]: main.ui(k)
+	elif k in D.WALLS: main.ui("river", k)
 	else: main.ui("place", k)
 func _card(k: String, wide: float) -> Button:
 	var tool_ := k in ["gather", "river", "path", "plant"]; var got: Array = [] if tool_ else sim.of(k, false); var up := got.filter(func(s): return s.done).size(); var once: bool = k in ONCE and got.size() > 0
@@ -499,6 +503,7 @@ func open_site(s: Site) -> void:
 	_place_sheet()
 
 func _live() -> void:
+	if sim is Mirror: Havoc.live(self)
 	match tab:
 		"place":
 			for q in live.get("bill", []): var have: int = sim.get(q[3]); q[0].add_theme_color_override("font_color", INK if have >= q[2] else ALARM); q[1].text = "of %d  " % have
@@ -663,6 +668,7 @@ func welcome() -> void:
 	v.add_child(fold(text("To whoever is left,\n\nIt is the days of fur and clubs. Here are two tents and six people. Keep going.\n\nThere are no missions and there is no end. People will turn up wanting things. Do the jobs and they pay you. Turn them down and they sulk. The village grows for as long as you can feed it.\n\nThe years go by as well. Tents turn to pyramids, pyramids to mud, mud to brick, brick to steam, and one day somebody will invent the car and block the road with it.\n\nKing Osbert the Loud", 17, INK)))
 
 func _goals() -> void:
+	if sim is Mirror: Havoc.todo(self); return
 	if sim.long: _jobs(); return
 	var s := ""; var list: Array = sim.m().goal if not sim.free else []
 	if sim.star.is_empty(): list = list.filter(func(g): return g[0] != "maureen")      # a village from before she came
@@ -696,6 +702,7 @@ func _near(list: Array, met: int) -> String:
 ## The one most useful thing to do next, in the early missions.
 func _hint() -> void:
 	var r := advice(sim, main.touch) if sheet and modal == null else ["", ""]
+	if sim is Mirror and r[0] == "" and modal == null and not sheet.visible and sim.state.get("offers", []).any(func(o): return o.to == sim.slot): r = ["Somebody wants an answer", "offers"]
 	if sheet and sheet.visible and not (r[1] == "first" and tab == "who"): r = ["", ""]
 	hint_do = r[1]
 	aim = main.first() if r[1] == "first" else null
@@ -814,6 +821,7 @@ func letter(n: int, go: String) -> void:
 	if d.has("by"): g.add_child(text("•  In %d days" % d.by, 17, INK, bold_font))
 
 func menu() -> void:
+	if sim is Mirror: Havoc.menu(self); return
 	var v := _modal(380, [button("Carry on", GREEN, func(): main.ui("resume"), "", 21)]); v.add_child(text("Paused", 28, INK, head_font))
 	v.add_child(button("Read the letter again", PAPER, func(): letter(sim.mission, "resume")))
 	for q in [["Music", "music"], ["Sound", "sound"]]:
@@ -856,6 +864,7 @@ func title(cont: bool) -> void:
 	if cont: bs.add_child(button("Continue", GREEN, func(): main.ui("continue"), "", fs, pad))
 	bs.add_child(button("Campaign" if cont else "Play", BLUE if cont else GREEN, func(): main.ui("campaign"), "", fs, pad))
 	bs.add_child(button("Endless", GOLD, func(): main.ui("forever"), "", fs, pad))
+	bs.add_child(button("Havoc Mode", RED, func(): main.ui("havoc"), "", fs, pad))
 	var bw := bs.get_combined_minimum_size(); bw.x = maxf(bw.x, 230); bs.custom_minimum_size.x = bw.x
 	if tall or not phone: logo.position = Vector2((W - lw) * 0.5, H * 0.10); bs.position = Vector2((W - bw.x) * 0.5, minf(H * (0.70 if tall else 0.72), H - bw.y - 24))
 	else: bs.position = Vector2(18 + (lw - bw.x) * 0.5, H - bw.y - 18); logo.position = Vector2(18, maxf(4, (bs.position.y - lw * 0.44) * 0.5))
@@ -1020,6 +1029,7 @@ class Mini extends Control:
 			else:
 				var w := maxf(b.w * k * 1.35, 19.0 if b.type != "well" else 13.0); var c: Vector2 = at(b.mid()); top.draw_circle(c + Vector2(0, w * 0.12), w * 0.40, Color(0.05, 0.04, 0.03, 0.40), true, -1, true)
 				top.draw_texture_rect(Icons.tex(Home.model(b)), Rect2(c - Vector2(w, w) * 0.5, Vector2(w, w)), false, Color(1.25, 1.25, 1.2) if b.done else Color(1, 1, 1, 0.45))
+		if s is Mirror: Havoc.chart(self, s)
 		for q in s.graves: var g := at(q.pos); top.draw_line(g + Vector2(0, -4), g + Vector2(0, 3), Color(0.92, 0.92, 0.88), 1.6); top.draw_line(g + Vector2(-2.5, -1.8), g + Vector2(2.5, -1.8), Color(0.92, 0.92, 0.88), 1.6)
 		for q in s.marks: var g := at(Vector2(q) + Vector2(0.5, 0.5)); top.draw_texture_rect(Icons.tex("iaxe" if s.res_at(q) == "wood" else "ipick"), Rect2(g - Vector2(6, 6), Vector2(12, 12)), false)
 		for i in s.items:
@@ -1189,7 +1199,8 @@ class Over extends Control:
 		for f in floats.duplicate(): f[2] -= d; f[0].y += d * 0.7 * f[4]; if f[2] <= 0: floats.erase(f)
 	func _draw() -> void:
 		var v: View = hud.main.view; var s := hud.sim; if s == null or v.sim != s: return
-		var fo := hud.head_font; var taken: Array = _covered(); var own := taken.size(); _speech(v, s, taken)
+		var fo := hud.head_font; var taken: Array = _covered(); var own := taken.size(); if s is Mirror: Havoc.signs(self, hud, v, s, taken)
+		_speech(v, s, taken)
 		if hud.aim and hud.aim.alive and v.puppets.has(hud.aim.id) and hud.modal == null:      # this one, next
 			var p := v.on_screen(v.puppets[hud.aim.id].position + Vector3(0, 1.25, 0)) + Vector2(0, -30.0 - 7.0 * absf(sin(Time.get_ticks_msec() * 0.004)))
 			var room := Rect2(26, 110, size.x - 52, maxf(60, (hud.sheet.position.y if hud.sheet.visible else hud.dock.position.y) - 190)); var turn := 0.0

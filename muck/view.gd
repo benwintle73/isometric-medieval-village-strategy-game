@@ -95,7 +95,7 @@ func show_sim(s: Sim) -> void:
 	street.clear(); hens.clear(); picked = []; ghost.visible = false
 	focus = s.start; want_focus = s.start
 	fog_now.resize(D.S * D.S)
-	for i in D.S * D.S: fog_now[i] = 0.0
+	fog_now.fill(0.0); fog_b.resize(D.S * D.S); fog_b.fill(0); lifting.clear(); fog_look = true
 	fog_img = Image.create(D.S, D.S, false, Image.FORMAT_L8)
 	fog_tex = ImageTexture.create_from_image(fog_img)
 	Scan.tell("fog_tex", fog_tex); Scan.tell("map_size", float(D.S)); worn = ""; paved = float(Long.k(s.era))
@@ -119,12 +119,18 @@ func _land() -> void:
 	splat_img = img; splat_tex = ImageTexture.create_from_image(img)
 	for m in [ground_mat, water_mat]: m.set_shader_parameter("splat", splat_tex)
 	var n := D.S * 2; hs.resize((n + 1) * (n + 1)); lands.clear(); spans.clear(); lake = null; stale.clear()
-	for y in n + 1: for x in n + 1: hs[y * (n + 1) + x] = h_at(Vector2(x, y) * 0.5)
+	hs.fill(0.0); var done_ := {}      # flat, but for where it is wet
+	for i in sim.terrain.size():
+		var t := Vector2i(i % D.S, i / D.S); if sim.terrain[i] == Sim.GRASS or not River.full(sim, t) and not sim.beds.has(t): continue
+		for y in range(maxi(0, t.y * 2 - 1), mini(n, t.y * 2 + 3) + 1): for x in range(maxi(0, t.x * 2 - 1), mini(n, t.x * 2 + 3) + 1):
+			var k := y * (n + 1) + x; if not done_.has(k): done_[k] = true; hs[k] = h_at(Vector2(x, y) * 0.5)
 	for y in range(0, D.S, PART): for x in range(0, D.S, PART): _part(Vector2i(x, y) / PART)
 	for i in sim.terrain.size(): if sim.terrain[i] == Sim.BRIDGE: _span(Vector2i(i % D.S, i / D.S))
 	var out := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(300, 300); out.mesh = pm; out.position = Vector3(D.S * 0.5, -0.9, D.S * 0.5); out.material_override = _flat(DARK); world.add_child(out)
 	if sim.terrain.has(Sim.WATER) or sim.terrain.has(Sim.BRIDGE): _lake()
-	_scenery()
+	_scenery(); if s_abroad == null: s_abroad = Abroad.new(); s_abroad.v = self; add_child(s_abroad)
+	s_abroad.begin()
+var s_abroad: Abroad                # everybody else, in Havoc Mode
 const PART := 14
 var hs := PackedFloat32Array()  # the height of the ground, every half a tile
 var lands := {}                 # the ground, in parts
@@ -179,17 +185,15 @@ func _sprouts() -> void:
 		var k := River.size(sim, t); var at: Transform3D = young[t]; stands[t][0].set_instance_transform(stands[t][1], Transform3D(at.basis * (0.22 + 0.78 * k), at.origin))
 		if k >= 1.0: young.erase(t); sim.saps.erase(t)
 func _scenery() -> void:
-	young.clear()
-	# trees, rocks and small green things
-	var put := {}
-	var rg := RandomNumberGenerator.new(); rg.seed = sim.land
-	var kind := FastNoiseLite.new(); kind.frequency = 0.07; kind.seed = sim.land
-	stands.clear(); blocks.clear(); weeds.clear(); var who := {}
-	_grow_all(put, rg, kind, who)
+	young.clear(); stands.clear(); blocks.clear(); weeds.clear(); hidden = true
+	for y in ceili(D.S / float(BLOCK)): for x in ceili(D.S / float(BLOCK)): blocks[Vector2i(x, y)] = true
 func _lake() -> void:
 		var w := MeshInstance3D.new(); var wm := PlaneMesh.new(); wm.size = Vector2(D.S, D.S); w.mesh = wm; w.position = Vector3(D.S * 0.5, -0.17, D.S * 0.5); w.material_override = water_mat; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(w)
-func _grow_all(put: Dictionary, rg: RandomNumberGenerator, kind: FastNoiseLite, who: Dictionary) -> void:
-	for y in D.S: for x in D.S:
+## Trees, rocks and small green things, for one block of land. None of it is made until somebody sets eyes on it
+func _grow(bq: Vector2i) -> void:
+	var put := {}; var who := {}; var rg := RandomNumberGenerator.new(); rg.seed = sim.land
+	var kind := FastNoiseLite.new(); kind.frequency = 0.07; kind.seed = sim.land
+	for y in range(bq.y * BLOCK, mini(D.S, (bq.y + 1) * BLOCK)): for x in range(bq.x * BLOCK, mini(D.S, (bq.x + 1) * BLOCK)):
 		var t := sim.ground(Vector2i(x, y)); var c := Vector3(x + 0.5, 0, y + 0.5); var bk := "%d,%d," % [x / BLOCK, y / BLOCK]; rg.seed = hash([sim.land, x, y])      # so a felled tree does not shuffle the rest
 		if t == Sim.TREE:
 			var k := kind.get_noise_2d(x, y); var i: int = 3 + rg.randi() % 2 if k > 0.12 else [0, 1, 2, 0][rg.randi() % 4]
@@ -207,13 +211,10 @@ func _grow_all(put: Dictionary, rg: RandomNumberGenerator, kind: FastNoiseLite, 
 			if small: var g_: Vector3 = put[key][i].origin; var gt := Vector2i(int(g_.x), int(g_.z)); if weeds.has(gt): weeds[gt].append([mm, i])
 			if small: var g_: Vector3 = put[key][i].origin; var gt := Vector2i(int(g_.x), int(g_.z)); if not weeds.has(gt): weeds[gt] = [[mm, i]]
 			mm.set_instance_transform(i, put[key][i]); var b := rg.randf_range(0.88, 1.1); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(b * rg.randf_range(0.94, 1.08), b, b * 0.95))
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; world.add_child(mi); mi.visible = false
-		var at_ := Vector2i(int(bits[0]), int(bits[1])); if not blocks.has(at_): blocks[at_] = []
-		blocks[at_].append(mi)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; world.add_child(mi)
 		if small: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	for w in who: stands[w] = [mms[who[w][0]], who[w][1]]
-	hidden = true
 
 ## Where everybody was before the last step. They glide from there to where they are, instead of being pulled along in jerks
 var olds := {}
@@ -221,7 +222,7 @@ var olds_t := -99.0
 var between := 1.0
 func mark() -> void:
 	olds.clear(); olds_t = sim.time
-	for u in sim.units: olds[u.id] = sim.bodies.at(u)
+	for u in sim.all_units(): olds[u.id] = sim.bodies.at(u)
 ## And who has to make way for whom, for the ones that can be seen
 func settle() -> void:
 	var b := sim.bodies; b.s = sim; b.near_ = focus; b.reach = zoom * 0.95 + 4.0; b.ease(Sim.TICK)
@@ -234,8 +235,7 @@ func _unwrap() -> void:
 		for y in range(maxi(0, q.y * BLOCK - 2), mini(D.S, (q.y + 1) * BLOCK + 2)):
 			for x in range(maxi(0, q.x * BLOCK - 2), mini(D.S, (q.x + 1) * BLOCK + 2)): if sim.fog[y * D.S + x] == 1: on = true; break
 			if on: break
-		if on: for mi in blocks[q]: mi.visible = true
-		if on: blocks.erase(q)
+		if on: _grow(q); blocks.erase(q)
 		else: hidden = true
 
 func _flat(c: Color) -> StandardMaterial3D:
@@ -248,6 +248,7 @@ func _add(p: Dictionary, k: String, at: Vector3, s: float, rg: RandomNumberGener
 
 ## Feet and buildings kill the grass round them.
 func _wear() -> void:
+	if sim.homes.size(): s_abroad.wear(); return
 	var k := str(clampi(sim.era, 0, 1)); for s in sim.sites: k += "%d%s" % [s.id, s.done]
 	if k == worn: return
 	worn = k; var a := PackedFloat32Array(); a.resize(D.S * D.S)
@@ -269,8 +270,9 @@ func _sync_sites() -> void:
 	_wear()
 	if hidden: _unwrap()
 	var live := {}
-	for s in sim.sites:
+	for s in (sim.sites if sim.abroad.is_empty() else sim.sites + sim.abroad):
 		live[s.id] = true
+		if s.type in D.WALLS: s_abroad.fence(s); continue
 		var state: String = "%d%s" % [s.turn, s.tile] + ("done" if s.done else "site" if s.begun else "pegs") + str(s.style) + "/" + str(s.size) + (str(s.tiers) + s.top if s.type == "folly" else str(Stores.wall(sim, s.tile, Vector2i(s.w, s.h))[0]) if s.type == "mill" else "")
 		if not builds.has(s.id):
 			var n := Node3D.new(); n.position = Vector3(s.mid().x, 0, s.mid().y); add_child(n)
@@ -403,8 +405,8 @@ func _sync_items() -> void:
 	for k in graves_n.keys(): if not here.has(k): graves_n[k][0].queue_free(); graves_n.erase(k)
 func _sync_wheat() -> void:
 	var t: Array = [[], []]; var c: Array = [[], []]      # green shoots, then corn in the ear
-	for s in sim.sites:
-		if s.type != "field": continue
+	for s in (sim.sites if sim.abroad.is_empty() else sim.sites + sim.abroad.filter(func(b): return b.type == "field" and b.mid().distance_to(focus) < zoom)):
+		if s.type != "field" or s.crop.size() < 16: continue
 		for i in 16:
 			var g: float = s.crop[i]
 			if g < 0: continue
@@ -535,17 +537,17 @@ func refresh(dt: float, gs: float) -> void:
 	turn_ += 1; var on_ := is_inside_tree(); var screen_ := get_viewport().get_visible_rect().grow(90) if on_ else Rect2()
 	slow -= dt
 	if slow <= 0: slow = 0.25; _sprouts(); _sync_sites(); _sync_items(); _sync_wheat(); _season(0.06)
-	_light(); _fog(dt); _traffic(dt * maxf(gs, 0.0))
+	_light(); _fog(dt); _traffic(dt * maxf(gs, 0.0)); s_abroad.step(dt)
 	var riding := {}      # who is on what in the playgrounds
 	for u in sim.units: if u.anim == "ride" and u.alive and u.task.has("on"): riding.get_or_add(u.task.b, {})[int(u.task.slot)] = u.task
 	for id in builds: if builds[id].has("fun"): Playground.sway(builds[id].fun, riding.get(id, {}), sim.time, dt * maxf(gs, 0.0))
 	var live := {}; var smooth: bool = sim.time - olds_t < Sim.TICK * 1.5 and sim.time >= olds_t
-	for u in sim.units:
+	for u in sim.all_units():
 		if not u.alive: continue
 		if u.kind in ["nest", "crypt", "camp"]:
 			if not puppets.has(u.id):
 				var m := MeshInstance3D.new(); m.mesh = Models.get_(u.kind); m.position = Vector3(u.pos.x, 0, u.pos.y); m.rotation.y = 0.35; add_child(m); puppets[u.id] = m
-			live[u.id] = true
+			live[u.id] = true; puppets[u.id].visible = sim.seen(Vector2i(u.pos))
 			puppets[u.id].scale = Vector3.ONE * (1.0 + u.hit * 0.3)
 			continue
 		live[u.id] = true; var e: int = sim.era if u.pos.distance_to(sim.start) < reach else maxi(Long.FIRST, sim.era - 1); Puppet.era = Long.k(e); Puppet.ago = mini(0, e)
@@ -561,7 +563,7 @@ func refresh(dt: float, gs: float) -> void:
 			var b: Dictionary = builds[u.task.b]; var q := Playground.seat(b.fun, u.task, sim.time); p.ride = q.duplicate(); p.ride[1] += b.node.rotation.y; var k := smoothstep(0.0, 1.0, clampf(minf(sim.time - u.task.on, u.task.off - sim.time) / 0.5, 0.0, 1.0))
 			to = Vector3(u.pos.x, 0, u.pos.y).lerp(b.node.position + q[0].rotated(Vector3.UP, b.node.rotation.y) - Vector3(0, p.hip(), 0) * (1.0 if q[3] in ["swing", "seesaw", "whee"] else 0.0), k) + Vector3(0, 0.35 * sin(PI * k), 0)
 		p.position = to if p.position.distance_to(to) > 3 else p.position.lerp(to, 1.0 - exp(-dt * 45.0))
-		p.visible = u.inside < 0 and (u.kind == "folk" or sim.seen(Vector2i(u.pos)))
+		p.visible = u.inside < 0 and (u.kind == "folk" and u.team < 0 or sim.seen(Vector2i(u.pos)))
 		p.due += dt
 		if p.visible and (screen_.has_point(cam.unproject_position(p.position)) if on_ else true) and (p.due > 0.03 or (turn_ + u.id) % 2 == 0):      # arms and legs thirty times a second will do, and only where they can be seen
 			if p.due > 0.3: p.strike = 0.0; p.pop = 0.0      # that blow is long over
@@ -614,19 +616,25 @@ func _camera(dt: float) -> void:
 	sun.directional_shadow_max_distance = zoom + 20.0
 
 func _fog(dt: float) -> void:
-	if sim.fog_dirty: fogging = true; sim.fog_dirty = false
+	if sim.fog_dirty: fogging = true; fog_look = true; sim.fog_dirty = false
 	if not fogging: return
 	if D.S > 60:      # a big map takes this in slower steps
 		fog_t += dt; if fog_t < 0.08: return
 		dt = fog_t; fog_t = 0.0
-	var move := false; var b := PackedByteArray(); b.resize(D.S * D.S)
-	for i in D.S * D.S:
-		var x := i % D.S; var y := i / D.S
-		var w := float(sim.fog[i]) if x > 0 and y > 0 and x < D.S - 1 and y < D.S - 1 else 0.0
-		if fog_now[i] < w: fog_now[i] = minf(w, fog_now[i] + dt * 2.2); move = true
-		b[i] = int(fog_now[i] * 255)
-	fog_img.set_data(D.S, D.S, false, Image.FORMAT_L8, b); fog_tex.update(fog_img)
-	fogging = move
+	if fog_look: fog_look = false; _lift()
+	for i in lifting.keys():
+		fog_now[i] = minf(1.0, fog_now[i] + dt * 2.2); fog_b[i] = int(fog_now[i] * 255)
+		if fog_now[i] >= 1.0: lifting.erase(i)
+	fog_img.set_data(D.S, D.S, false, Image.FORMAT_L8, fog_b); fog_tex.update(fog_img)
+	fogging = lifting.size() > 0
+var fog_b := PackedByteArray()
+var fog_look := false
+var lifting := {}                # which squares are still coming out of the mist
+func _lift() -> void:
+	var n: int = D.S; var f: PackedByteArray = sim.fog
+	for y in range(1, n - 1):
+		var a := y * n; if f.find(1, a) >= a + n: continue
+		for i in range(a + 1, a + n - 1): if f[i] == 1 and fog_b[i] < 255 and not lifting.has(i): lifting[i] = true
 
 func ground_at(screen: Vector2) -> Vector2:
 	var o := cam.project_ray_origin(screen); var d := cam.project_ray_normal(screen)
@@ -701,6 +709,7 @@ func event(e: Dictionary) -> void:
 	var v3 := func(p: Vector2, y := 0.6) -> Vector3: return Vector3(p.x, y, p.y)
 	match e.e:
 		"placed": pass
+		"arrow", "turf", "rout", "bell": s_abroad.event(e)
 		"chop":
 			if sim.seen(e.t): burst(v3.call(e.at, 0.5), Color(0.72, 0.55, 0.32) if e.kind == "wood" else Color(0.55, 0.54, 0.52), 5, 1.6, 0.6, "dust")
 		"span": for t in e.ts: _span(t)

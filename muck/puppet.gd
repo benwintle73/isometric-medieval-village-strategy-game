@@ -46,7 +46,9 @@ static func signature(u: U) -> String:
 	if u.fine: return "fine%d%d%d" % [u.look, int(u.girl), era + ago]
 	if u.coat: return "wool" + _sig(u)
 	return _sig(u)
+static var side := -1      # in Havoc Mode, which colour is ours
 static func _sig(u: U) -> String:
+	if u.team >= 0 and u.kind in ["folk", "raider"]: return "%s%s%d%d%s%d" % [u.kind, u.job if u.kind == "folk" else str(u.task.get("job", "")), u.team, u.look, u.girl, int(u.age >= D.ADULT)]
 	if u.kind == "sheep": return "sheep%d%d" % [int(u.ready > 0.45 or u.calf > 0), u.look % 3]
 	if u.kind != "folk": return u.kind + str((u.look % 3 if u.look < 100 else 9) if u.kind == "cow" else (u.look if u.kind in D.PETS else 0))
 	return "%s%d%s%d%d%s" % [u.job, u.look, u.girl, int(u.age >= D.ADULT), int(u.age >= 58), str(era + ago)]
@@ -123,7 +125,12 @@ func _person(u: U) -> void:
 		who = "oldman" if old else ["man", "stout", "man"][l % 3]; var h := (l / 11) % 6
 		on = ["hair_bald" if old or l % 9 == 4 else ["hair_short", "hair_long"][(l / 2) % 2], ["", "cap_felt", "hat_straw", "hood", "", "cap_felt"][h], beard]
 		if on[1] == "hood": on[0] = ""
-	if kind == "raider": main = [Color(0.42, 0.10, 0.38), Color(0.50, 0.14, 0.30), Color(0.34, 0.10, 0.44)][l % 3]; trim = Color(0.86, 0.72, 0.30)
+	if kind == "raider" and u.team >= 0: main = Realm.COLS[u.team % 8].darkened(0.12); trim = Realm.COLS[u.team % 8].lightened(0.35)      # one of theirs, come to help himself
+	elif kind == "folk" and Puppet.side >= 0 and not u.fine:
+		var t_ := u.team if u.team >= 0 and u.team < 8 else Puppet.side
+		if u.job != "": main = Realm.COLS[t_].darkened(0.15)
+		elif t_ != Puppet.side: main = main.lerp(Realm.COLS[t_].darkened(0.15), 0.52)
+	elif kind == "raider": main = [Color(0.42, 0.10, 0.38), Color(0.50, 0.14, 0.30), Color(0.34, 0.10, 0.44)][l % 3]; trim = Color(0.86, 0.72, 0.30)
 	if era > 1 and kind == "folk" and u.job == "": on = on.map(func(a): return {"hood": "", "coif": "fem_bun", "veil": "fem_long", "hat_straw": "cap_felt" if era == 2 else "", "cap_felt": "cap_felt" if era == 2 else ""}.get(a, a))
 	if era > 1 and "" in on and not on.any(func(a): return a.begins_with("hair") or a.begins_with("fem") or a.begins_with("cap")): on.append("hair_short" if not girl else "fem_bun")
 	var ruff := Color(0, 0, 0, 0)

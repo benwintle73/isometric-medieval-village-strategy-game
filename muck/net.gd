@@ -85,6 +85,7 @@ func resume() -> void:
 		how = l.how; room.rate = 0.2 if how == "here" else 0.4; _host(); last = l
 		if how == "relay": _dial(url)
 	else: join(l.get("code", ""))
+func rest() -> void: if room: _keep_room(room.save())
 func _keep_room(b: PackedByteArray) -> void:
 	if b.is_empty(): return
 	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE); if f == null: return

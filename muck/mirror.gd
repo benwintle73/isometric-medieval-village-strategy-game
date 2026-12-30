@@ -28,6 +28,7 @@ func take(d: Dictionary) -> bool:
 	for k in d.get("l", {}): set(k, d.l[k])
 	for k in d.get("p", {}): state[k] = d.p[k]
 	for e in d.get("e", []): events.append(e)
+	for q in d.get("tf", []): ev("turf", {"t": q[0], "g": q[1]})
 	return true
 func _take(d: Dictionary, k: String, kd: String, keys: Array, l: Array, by: Dictionary, kind) -> void:
 	var folk_: bool = kind == U; var mine: bool = k in ["u", "s"]; var moved := false

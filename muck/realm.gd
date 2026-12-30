@@ -468,6 +468,8 @@ func command(i: int, d: Dictionary) -> Dictionary:
 		"dig":
 			var k: String = str(d.get("k", "")); if k in ["path", "unpath", "plant"] or not d.get("on", true): e = River.mark(s, _t(d, "t"), k, bool(d.get("on", true)))
 		"dig_off": River.off(s, str(d.get("k", "path")))
+		"ring": e = Doom.ring(s)
+		"rebuild": Doom.rebuild(s)
 		"cast": if d.get("k") is String and D.SPELL.has(d.k): e = s.cast(_i(d, "u"), d.k, _v(d, "p"))
 		"rally": out = {"n": s.rally(_i(d, "u"))}
 		"price": s.price = clampi(_i(d, "n", 1), 0, 3)

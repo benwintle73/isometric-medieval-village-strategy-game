@@ -41,7 +41,7 @@ static func work(s: Sim, u: U, b: Site, dt: float) -> void:
 	if b == null or s.night() or t.n > 70.0 or u.grown(): s._task(u, {}); return
 	if not t.has("on"):
 		if t.n > 40.0: s.shut[b.tile] = s.time + 40.0; s._task(u, {}); return
-		if not s._walk(u, b.door() if s.open(b.door()) else Vector2i(s._free_near(b.mid())), dt, 1.35): return
+		if not s._walk(u, s._way_in(u, b, b.door()), dt, 1.35): return
 		var took: Array = at(s, b).filter(func(v): return v.task.has("on")).map(func(v): return v.task.slot)
 		var free_ := range(PLACES).filter(func(i): return not i in took)
 		if free_.is_empty(): s._task(u, {}); u.out = s.time + 8.0; return

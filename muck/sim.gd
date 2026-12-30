@@ -1355,6 +1355,13 @@ func _walk(u: U, to: Vector2i, dt: float, k := 1.0, close := 0.2) -> bool:
 	u.anim = "walk"
 	return u.path.is_empty()
 
+## Where to stand when going there. If the way in is blocked they settle on somewhere close by and stick to it: choosing again at every step had them jigging on the spot
+func _way_in(u: U, s: Site, t: Vector2i) -> Vector2i:
+	if open(t): return t
+	if open(s.door()): return s.door()
+	var had: Vector2i = u.task.get("by", Vector2i(-1, -1))
+	if had.x < 0 or not open(had): had = Vector2i(_free_near(s.mid())); u.task["by"] = had
+	return had
 func _beside(u: U, s: Site, dt: float, k := 1.0) -> bool:
 	if s.type in D.FLAT: return _walk(u, Vector2i(s.mid()), dt)
 	var t := s.door()
@@ -1816,7 +1823,7 @@ func _work(u: U, dt: float) -> void:
 			var spot := s.door() + Vector2i(Site.spun(Vector2(slot if s.type in ["gym", "pub"] else 0, 0), s.turn))
 			u.doing = "Off to the %s" % Long.title(s.type, s.style).to_lower()
 			if t.n > 40 and not t.has("in"): u.out = time + 30; _task(u, {}); return
-			if t.has("in") or _walk(u, spot if open(spot) else (s.door() if open(s.door()) else Vector2i(_free_near(s.mid()))), dt):
+			if t.has("in") or _walk(u, _way_in(u, s, spot), dt):
 				if not t.has("in"): t["in"] = true; t["said"] = 0.0
 				u.wait += dt; t.said -= dt
 				if s.type == "gym": u.doing = "Lifting things"; u.anim = "lift"; u.face = Vector2(s.out())
@@ -2030,7 +2037,7 @@ func _young() -> void:
 		note({"dog": "%s has had a puppy. It is called %s and it has already eaten a shoe.", "cat": "%s has had a kitten. It is called %s. It owns the place.", "horse": "%s has had a foal. It is called %s and it is mostly legs."}[k] % [mums[0].name, b.name], "good", b.pos); ev("hearts", {"at": b.pos})
 func _tag_along(p: U, to: Vector2, dt: float, k: float) -> void:      # only looks for a new path once the old one is well out
 	if p.goal.x < 0 or p.path.is_empty() or Vector2(p.goal).distance_to(to) > 2.0: _walk(p, Vector2i(to), dt, k)
-	else: _walk(p, p.goal, dt, k)
+	elif _walk(p, p.goal, dt, k): p.path = []; p.goal = Vector2i(-1, -1)      # got there, so look again for where they are now
 func _do_pet(p: U, dt: float) -> void:
 	if star.get("state", "") == "dog" and p == Maureen.dog(self):      # told to see to her
 		var her := Maureen.cow(self); p.wait = 0; p.hold = Vector2(-1, -1)
@@ -2063,7 +2070,11 @@ func _do_pet(p: U, dt: float) -> void:
 				if p.cool <= 0: p.cool = 1.0; ev("strike", {"id": p.id, "to": foe.id, "zap": false}); ev("bark", {"at": p.pos, "id": p.id}); _hurt(foe, D.UNIT.dog.dmg * (1.0 if p.bunk < 0 else 2.0) * (0.35 if foe.kind == "raider" else 1.0), null)
 			return
 		var o := unit(p.lure)
-		if o and p.wait <= 0 and o.inside < 0 and not night() and p.pos.distance_to(o.pos) > 3.4 and o.pos.distance_to(start) < 26: p.hold = Vector2(-1, -1); _tag_along(p, o.pos, dt, 1.0 if p.pos.distance_to(o.pos) < 8 else 1.4); return
+		var far_ := p.pos.distance_to(o.pos) if o else 0.0; var may_ := o != null and p.wait <= 0 and o.inside < 0 and not night() and o.pos.distance_to(start) < 26
+		if not may_: p.task.erase("tag")
+		elif far_ > 3.4: p.task["tag"] = true
+		elif far_ < 1.7 and p.task.has("tag"): p.task.erase("tag"); p.wait = dice.randf_range(1.5, 4.0); p.anim = "sit" if dice.randf() < 0.6 else "idle"; p.path = []; p.goal = Vector2i(-1, -1); return      # caught up, so have a sit down
+		if p.task.has("tag"): p.hold = Vector2(-1, -1); _tag_along(p, o.pos, dt, 1.0 if p.pos.distance_to(o.pos) < 8 else 1.4); return
 		if o and night() and p.wait <= 0 and p.hold.x < 0:
 			var h := site(o.home); if h and p.pos.distance_to(h.mid()) > 3.0: p.hold = Vector2(h.door()); p.busy = 1.0
 	if p.wait > 0: p.wait -= dt; return
